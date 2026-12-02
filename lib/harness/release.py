@@ -16,6 +16,10 @@
 8. two ``tools/*.lock.json`` assets of the release platforms share a basename (GitHub
    release assets are flat)
 
+A CHANGELOG section too long for a GitHub release body (``NOTES_LIMIT``) is a warning: the
+notes then carry only the section's summary (the text before its first ``###`` heading) and a
+link to the full section in ``CHANGELOG.md`` at TAG.
+
 ``--json`` adds ``prerelease`` for the workflow. ``notes TAG [--dir DIR] [--out FILE]`` prints
 the release notes: the CHANGELOG section of TAG, install lines for the ``.run`` and the bundle,
 the verification commands and, with ``--dir``, the release directory's ``SHA256SUMS``.
@@ -33,6 +37,8 @@ from .upgrade import changelog_section
 from .util import SEMVER_RE, HarnessError, atomic_write, hub_home, is_prerelease, parse_semver, tilde
 
 RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64")
+# GitHub rejects a release body over 125,000 characters; keep headroom for the SHA256SUMS block.
+NOTES_LIMIT = 120000
 _UNRELEASED_RE = re.compile(r"(?ms)^## \[Unreleased\][^\n]*\n(.*?)(?=^## |\Z)")
 
 
@@ -157,6 +163,17 @@ def check(home: str, tag: Optional[str] = None, remote: str = "origin", branch: 
             datetime.datetime.strptime(m.group(1), "%Y-%m-%d")
         except ValueError:
             problems.append("CHANGELOG.md heading for %s has date %r; write YYYY-MM-DD" % (version, m.group(1)))
+    body = changelog_section(log, version) if m else None
+    if body is not None and len(body) > NOTES_LIMIT:
+        if _summary(body):
+            warnings.append("CHANGELOG.md [%s] is %d characters, over the %d release-notes limit; the release "
+                            "notes carry its summary (the text before the first ### heading) and link to "
+                            "CHANGELOG.md at %s" % (version, len(body), NOTES_LIMIT, tag))
+        else:
+            warnings.append("CHANGELOG.md [%s] is %d characters, over the %d release-notes limit, and has no "
+                            "summary; the release notes carry only a link to CHANGELOG.md at %s. Add a short "
+                            "paragraph under the heading, before the first ### heading, in the release PR"
+                            % (version, len(body), NOTES_LIMIT, tag))
     um = _UNRELEASED_RE.search(log)
     if um is None:
         warnings.append("CHANGELOG.md at %s has no '## [Unreleased]' section; add an empty one above [%s]"
@@ -202,6 +219,11 @@ def check(home: str, tag: Optional[str] = None, remote: str = "origin", branch: 
     return done()
 
 
+def _summary(body: str) -> str:
+    """The text of a CHANGELOG section before its first ``###`` heading."""
+    return re.split(r"(?m)^### ", body, maxsplit=1)[0].strip()
+
+
 def _repo_slug(root: str) -> str:
     env = os.environ.get("GITHUB_REPOSITORY", "").strip()
     if env:
@@ -221,6 +243,15 @@ def notes(home: str, tag: str, rel_dir: Optional[str] = None) -> str:
     if body is None:
         raise HarnessError("CHANGELOG.md at %s has no [%s] section; run harness release check %s" % (tag, version, tag))
     slug = _repo_slug(root)
+    if len(body) > NOTES_LIMIT:
+        url = "https://github.com/%s/blob/%s/CHANGELOG.md" % (slug, tag)
+        short = _summary(body)
+        tail = ("The full list of changes in %s (%d characters) is longer than a GitHub release allows; "
+                "read it in [CHANGELOG.md at %s](%s)." % (version, len(body), tag, url))
+        body = (short + "\n\n" + tail) if short else tail
+        if len(body) > NOTES_LIMIT:
+            raise HarnessError("CHANGELOG.md [%s] summary is %d characters, over the %d release-notes limit; "
+                               "shorten the text before its first ### heading" % (version, len(body), NOTES_LIMIT))
     bundle, run = "harness-hub-%s.bundle" % tag, P.run_name(tag)
     have_run = rel_dir is None or os.path.isfile(os.path.join(rel_dir, run))
     lines = ["# harness-hub %s" % tag, ""]

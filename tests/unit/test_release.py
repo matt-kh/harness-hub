@@ -209,6 +209,39 @@ class ReleaseCheckTest(unittest.TestCase):
         with self.assertRaises(HarnessError):
             R.notes(self.repo, "9.9.9")
 
+    def _long_changelog(self, v, summary):
+        bullets = "".join("- change number %d %s\n" % (i, "x" * 80) for i in range(R.NOTES_LIMIT // 90 + 50))
+        lead = (summary + "\n\n") if summary else ""
+        return ("# Changelog\n\n## [Unreleased]\n\n## [%s] - 2026-12-02\n\n%s### Changed\n\n%s\n"
+                "[%s]: https://example.com/releases/tag/%s\n" % (v, lead, bullets, v, v))
+
+    def test_long_section_notes_carry_summary_and_link(self):
+        self.release("1.4.0", changelog=self._long_changelog("1.4.0", "Upgrade summary: run harness apply."))
+        res = self.check("1.4.0", fetch=False)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(any("release-notes limit; the release notes carry its summary" in w
+                            for w in res["warnings"]), res["warnings"])
+        text = R.notes(self.repo, "1.4.0")
+        self.assertLess(len(text), R.NOTES_LIMIT)
+        self.assertIn("Upgrade summary: run harness apply.", text)
+        self.assertNotIn("### Changed", text)
+        self.assertIn("https://github.com/owner/repo/blob/1.4.0/CHANGELOG.md", text)
+        self.assertIn("## Verify", text)
+
+    def test_long_section_without_summary(self):
+        self.release("1.5.0", changelog=self._long_changelog("1.5.0", ""))
+        res = self.check("1.5.0", fetch=False)
+        self.assertTrue(any("has no summary" in w for w in res["warnings"]), res["warnings"])
+        text = R.notes(self.repo, "1.5.0")
+        self.assertLess(len(text), R.NOTES_LIMIT)
+        self.assertIn("read it in [CHANGELOG.md at 1.5.0]", text)
+
+    def test_long_summary_is_an_error(self):
+        self.release("1.6.0", changelog=self._long_changelog("1.6.0", "y" * (R.NOTES_LIMIT + 1)))
+        with self.assertRaises(HarnessError) as cm:
+            R.notes(self.repo, "1.6.0")
+        self.assertIn("shorten the text before its first ### heading", str(cm.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
