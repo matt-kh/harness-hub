@@ -4,7 +4,9 @@ Thanks for helping. harness-hub is used on real machines to keep AI agents insid
 rules, so changes are judged first on *can this make an agent do something it should not*,
 then on everything else. [PRINCIPLES.md](PRINCIPLES.md) is the core,
 [ARCHITECTURE.md](ARCHITECTURE.md) is the normative contract, and this page is the practical
-loop. Agents: start with [AGENTS.md](AGENTS.md).
+loop. Agents: start with [AGENTS.md](AGENTS.md). Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md); how decisions are made and who maintains what is in
+[GOVERNANCE.md](GOVERNANCE.md) and [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Principles first
 
@@ -283,7 +285,9 @@ macOS ships bash 3.2 and BSD userland; CI parses every script with `/bin/bash -n
   keyword for agents, and issue state stays a human decision here too.
 - Subjects in the imperative, ≤ 72 characters, optional scope: `github: deny gh auth token`.
 - Every PR fills the [PR template](.github/PULL_REQUEST_TEMPLATE.md) checklist.
-- No DCO or CLA; by contributing you agree your work is licensed under the MIT license.
+- No DCO or CLA; by contributing you agree your work is licensed under the MIT license
+  (inbound = outbound). The decision and how it could change are in
+  [GOVERNANCE.md](GOVERNANCE.md#contributions-and-licensing).
 - Name the principle(s) served, or "neutral", in the PR description.
 - Add a `CHANGELOG.md` entry under `[Unreleased]`. If you add, rename or remove a config key,
   change a default, or change a guard decision, include a **Migration** paragraph that tells

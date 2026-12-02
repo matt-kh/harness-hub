@@ -227,6 +227,7 @@ call is listed in [SECURITY.md](SECURITY.md).
 | [Architecture](ARCHITECTURE.md) | normative contracts |
 | [AGENTS.md](AGENTS.md) | for agents changing this repo |
 | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) | |
+| [Project governance](GOVERNANCE.md) · [Maintainers](MAINTAINERS.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) | how the project is run, who maintains it, where to get help |
 
 ## License
 

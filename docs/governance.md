@@ -5,6 +5,9 @@ provider lets it ([tiers](reference/capability-matrix.md)). They are deliberatel
 an agent should leave the same trail a careful new colleague would, and never take a
 decision that belongs to a human.
 
+This page is about agents. How the harness-hub project itself is run (maintainers,
+decisions, licensing) is in [GOVERNANCE.md](../GOVERNANCE.md).
+
 The exact decision for every command pattern is generated in the
 [hook policy reference](reference/hook-policy.md). This page explains the model.
 
