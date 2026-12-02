@@ -25,8 +25,8 @@ support and no response-time guarantee, but every issue gets read.
 
 ## Supported versions
 
-Only the latest minor release gets fixes; see
-[distribution](docs/distribution.md#versioning). When you report a bug, include
+Fixes, security fixes included, go to the latest minor release; see
+[SECURITY.md](SECURITY.md#supported-versions). When you report a bug, include
 `harness version` and the provider (and its version) you run.
 
 ## Organisation instances

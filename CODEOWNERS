@@ -1,5 +1,6 @@
 # Code owners per area; MAINTAINERS.md lists the areas and GOVERNANCE.md how owners change.
-# The last matching line wins. Add a maintainer to an area's line(s) when they join it.
+# The last matching line wins. GitHub requests these reviews; it does not require them.
+# Add a maintainer to an area's line(s) when they join it.
 
 # Default: the lead maintainer
 *                               @matt-kh
@@ -10,6 +11,7 @@
 /lib/harness/                   @matt-kh
 /schema/                        @matt-kh
 /templates/                     @matt-kh
+/profiles/                      @matt-kh
 /tests/                         @matt-kh
 
 # Guard and core
@@ -41,8 +43,15 @@
 /bundles/gdoc/                  @matt-kh
 /bundles/lessons/               @matt-kh
 
-# Docs and governance (governance files need every active maintainer: GOVERNANCE.md)
+# Docs and governance (by process, GOVERNANCE.md needs every active maintainer for the
+# governance files; GitHub enforces only that review is requested)
 /docs/                          @matt-kh
+/README.md                      @matt-kh
+/CONTRIBUTING.md                @matt-kh
+/SUPPORT.md                     @matt-kh
+/AGENTS.md                      @matt-kh
+/CLAUDE.md                      @matt-kh
+/LICENSE                        @matt-kh
 /principles/                    @matt-kh
 /PRINCIPLES.md                  @matt-kh
 /ARCHITECTURE.md                @matt-kh

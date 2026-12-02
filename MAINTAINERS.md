@@ -21,14 +21,14 @@ CODEOWNERS name them.
 
 | Area | Paths |
 |---|---|
-| Engine and CLI | `bin/`, `bootstrap`, `lib/harness/`, `schema/`, `templates/`, `tests/unit/`, `tests/smoke/` |
+| Engine and CLI | `bin/`, `bootstrap`, `lib/harness/`, `schema/`, `templates/`, `profiles/`, `tests/` |
 | Guard and core | `bundles/core/` |
 | Providers | `providers/` |
 | SCM and delivery | `bundles/github/`, `bundles/gitlab/`, `bundles/stack/`, `bundles/ticket-workflow/`, `bundles/jira/`, `bundles/repo-bootstrap/` |
 | Infrastructure and operations | `bundles/k8s/`, `bundles/linux/`, `bundles/provision/`, `bundles/obs/` |
 | Security and supply chain | `bundles/supply-chain/`, `tools/`, `SECURITY.md` |
 | Knowledge and documents | `bundles/gdoc/`, `bundles/lessons/` |
-| Docs and governance | `docs/`, `principles/`, `PRINCIPLES.md`, `ARCHITECTURE.md`, `README.md`, community files |
+| Docs and governance | `docs/`, `principles/`, `PRINCIPLES.md`, `ARCHITECTURE.md`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `LICENSE`, `GOVERNANCE.md`, `MAINTAINERS.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `CODEOWNERS` |
 | CI and release | `.github/`, `Makefile`, `CHANGELOG.md`, `VERSION` |
 
 ## Emeritus

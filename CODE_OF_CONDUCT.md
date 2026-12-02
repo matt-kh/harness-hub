@@ -63,8 +63,10 @@ reported to the community leaders responsible for enforcement, the maintainers
 listed in [MAINTAINERS.md](MAINTAINERS.md), through GitHub's private reporting
 form: **Security → Report a vulnerability** on
 <https://github.com/matt-kh/harness-hub/security/advisories/new>. Start the title
-with "Conduct:" so it is not mistaken for a security report. Only the
-maintainers can read it.
+with "Conduct:" so it is not mistaken for a security report. Only repository
+administrators can read it. If the report concerns a maintainer, or you get no
+answer, use GitHub's [report abuse](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)
+instead, which goes to GitHub, not to this project.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
