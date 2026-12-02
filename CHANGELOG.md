@@ -26,8 +26,8 @@ Highlights:
 - **"Humans decide":** guard decisions for merges, approvals and issue or ticket state.
 
 Upgrading from 0.1.0: run `harness upgrade --to 0.2.0`. It prints this section, re-plans,
-applies and runs `harness doctor`. Read the **Migration** list below before you run it. Some
-guard decisions change for every install, for example asks on pipe-to-shell, lease pushes
+applies and runs `harness doctor`. Read the **Migration** list in this section of
+`CHANGELOG.md` before you run it. Some guard decisions change for every install, for example asks on pipe-to-shell, lease pushes
 of `-sub-NN-` branches, and gh, glab and jira state changes. The new config keys are optional
 and the new bundles change nothing until you enable them. `WORK_TICKET_ALLOW_TRANSITION` is
 now a no-op, and `[bundle].tags` is deprecated.
