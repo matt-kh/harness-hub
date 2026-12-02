@@ -310,11 +310,14 @@ Pushing the tag is the release: `.github/workflows/release.yml` runs the
 preflight (`harness release check`), the full CI suite, `harness pack --self-extract` with the
 four tool platforms, a `.run` install smoke, and publishes the GitHub Release with the notes
 from this CHANGELOG section and build provenance. Before 1.0 a minor release may change config
-with migration notes; deprecated keys warn for two minors, then error.
+with migration notes; deprecated keys warn for two minors, then error. The cadence and
+support window users rely on are in [distribution](docs/distribution.md#cadence-and-support).
 
 1. **Release PR** (branch, never `main`): bump `VERSION` to `X.Y.Z`; rename
    `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add an empty `## [Unreleased]` above
-   it; update the compare links at the bottom (`[Unreleased]: …/compare/X.Y.Z...HEAD`,
+   it; write a short summary paragraph under the new heading, before the first `###` (the
+   release notes carry only that summary when the section is longer than a GitHub release
+   allows); update the compare links at the bottom (`[Unreleased]: …/compare/X.Y.Z...HEAD`,
    `[X.Y.Z]: …/releases/tag/X.Y.Z`); `make docs-generate`; `make test lint gate docs`.
 2. **Merge** it (humans merge).
 3. **Tag** the merge commit on an up-to-date `main` and run the preflight:

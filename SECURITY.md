@@ -156,4 +156,6 @@ never contain `local/`, credentials, provider CLIs or MCP packages.
 
 ## Supported versions
 
-Security fixes go to the latest minor release. Run `harness upgrade` to get them.
+Security fixes go to the latest minor release, and to the minor before it until the next
+minor ships. Older minors get no fixes. Run `harness upgrade` to get them. The cadence and the
+deprecation rules are in [distribution](docs/distribution.md#cadence-and-support).
