@@ -26,9 +26,10 @@ Highlights:
 - **"Humans decide":** guard decisions for merges, approvals and issue or ticket state.
 
 Upgrading from 0.1.0: run `harness upgrade --to 0.2.0`. It prints this section, re-plans,
-applies and runs `harness doctor`. Read the **Migration** list in this section of
-`CHANGELOG.md` before you run it. Some guard decisions change for every install, for example asks on pipe-to-shell, lease pushes
-of `-sub-NN-` branches, and gh, glab and jira state changes. The new config keys are optional
+applies and runs `harness doctor`. Before you run it, read the `### Migration` list and the
+**Migration:** paragraphs of the 0.2.0 section in `CHANGELOG.md`. Some guard decisions change
+for every install, for example asks on pipe-to-shell, lease pushes of `-sub-NN-` branches,
+and gh, glab and jira state changes. The new config keys are optional
 and the new bundles change nothing until you enable them. `WORK_TICKET_ALLOW_TRANSITION` is
 now a no-op, and `[bundle].tags` is deprecated.
 
@@ -1135,7 +1136,7 @@ now a no-op, and `[bundle].tags` is deprecated.
 - `harness release notes` stays under GitHub's 125,000-character release-body limit (#115).
   When a CHANGELOG section is longer than that, the notes carry its summary (the text before
   the first `###` heading) and a link to `CHANGELOG.md` at the tag, and `harness release
-  check` warns about it. Before this change, the 0.2.0 notes would have failed
+  check` warns about it, or fails when even the summary is too long. Before this change, the 0.2.0 notes would have failed
   `gh release create` after the tag was pushed.
 
 - provision guard: a command run through `uv run [opts]`, `uv tool run` or `uvx` (also
@@ -1621,8 +1622,8 @@ now a no-op, and `[bundle].tags` is deprecated.
   still fails. A checks-table refinement, so `principles_version` is unchanged.
 
 - [docs/distribution.md](docs/distribution.md#cadence-and-support): release cadence, support
-  window, deprecation and release-notes rules, and how to verify a release; SECURITY.md
-  "Supported versions" matches (#115).
+  policy (latest minor only), deprecation and release-notes rules, and how to verify a
+  release; SECURITY.md "Supported versions" matches (#115).
 
 ## [0.1.0] - 2026-09-30
 

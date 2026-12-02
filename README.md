@@ -98,7 +98,7 @@ git clone harness-hub-X.Y.Z.bundle ~/harness-hub && ~/harness-hub/bootstrap --of
 
 To pin a release, clone with `-b X.Y.Z`, or run `harness upgrade --to X.Y.Z` in an existing
 hub. Releases are on the [releases page](https://github.com/matt-kh/harness-hub/releases): a
-minor about once a month, with security fixes for the latest minor and the one before it.
+minor about once a month, and fixes ship for the latest minor.
 
 Step by step: [getting started](docs/getting-started.md). Tiers, release files, cadence and
 support: [distribution](docs/distribution.md).

@@ -238,9 +238,19 @@ class ReleaseCheckTest(unittest.TestCase):
 
     def test_long_summary_is_an_error(self):
         self.release("1.6.0", changelog=self._long_changelog("1.6.0", "y" * (R.NOTES_LIMIT + 1)))
+        self.assertProblem(self.check("1.6.0", fetch=False), "summary (the text before the first ### heading)")
         with self.assertRaises(HarnessError) as cm:
             R.notes(self.repo, "1.6.0")
-        self.assertIn("shorten the text before its first ### heading", str(cm.exception))
+        self.assertIn("is %d characters" % (R.NOTES_LIMIT + 1), str(cm.exception))
+
+    def test_notes_body_boundary(self):
+        exact = "- a\n" + "x" * (R.NOTES_LIMIT - 4)
+        self.assertEqual(len(exact), R.NOTES_LIMIT)
+        self.assertEqual(R.notes_body(exact, "1.0.0", "1.0.0", "o/r"), exact)
+        over = "Summary.\n\n### Added\n\n" + "x" * R.NOTES_LIMIT
+        got = R.notes_body(over, "1.0.0", "1.0.0", "o/r")
+        self.assertTrue(got.startswith("Summary.\n\nThe full list of changes in 1.0.0"), got[:80])
+        self.assertIn("https://github.com/o/r/blob/1.0.0/CHANGELOG.md", got)
 
 
 if __name__ == "__main__":
