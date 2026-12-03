@@ -8,7 +8,7 @@ prints every one between your applied version and the new one.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-02
+## [0.2.0] - 2026-12-03
 
 0.2.0 is the first tagged release. It holds everything since the 0.1.0 snapshot of
 2026-09-30, which was never tagged.
