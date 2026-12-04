@@ -1,2 +1,67 @@
-# Default owner for everything; add per-bundle owners below as maintainers join.
-*  @matt-kh
+# Code owners per area; MAINTAINERS.md lists the areas and GOVERNANCE.md how owners change.
+# The last matching line wins. GitHub requests these reviews; it does not require them.
+# Add a maintainer to an area's line(s) when they join it.
+
+# Default: the lead maintainer
+*                               @matt-kh
+
+# Engine and CLI
+/bin/                           @matt-kh
+/bootstrap                      @matt-kh
+/lib/harness/                   @matt-kh
+/schema/                        @matt-kh
+/templates/                     @matt-kh
+/profiles/                      @matt-kh
+/tests/                         @matt-kh
+
+# Guard and core
+/bundles/core/                  @matt-kh
+
+# Providers
+/providers/                     @matt-kh
+
+# SCM and delivery
+/bundles/github/                @matt-kh
+/bundles/gitlab/                @matt-kh
+/bundles/stack/                 @matt-kh
+/bundles/ticket-workflow/       @matt-kh
+/bundles/jira/                  @matt-kh
+/bundles/repo-bootstrap/        @matt-kh
+
+# Infrastructure and operations
+/bundles/k8s/                   @matt-kh
+/bundles/linux/                 @matt-kh
+/bundles/provision/             @matt-kh
+/bundles/obs/                   @matt-kh
+
+# Security and supply chain
+/bundles/supply-chain/          @matt-kh
+/tools/                         @matt-kh
+/SECURITY.md                    @matt-kh
+
+# Knowledge and documents
+/bundles/gdoc/                  @matt-kh
+/bundles/lessons/               @matt-kh
+
+# Docs and governance (by process, GOVERNANCE.md needs every active maintainer for the
+# governance files; GitHub enforces only that review is requested)
+/docs/                          @matt-kh
+/README.md                      @matt-kh
+/CONTRIBUTING.md                @matt-kh
+/SUPPORT.md                     @matt-kh
+/AGENTS.md                      @matt-kh
+/CLAUDE.md                      @matt-kh
+/LICENSE                        @matt-kh
+/principles/                    @matt-kh
+/PRINCIPLES.md                  @matt-kh
+/ARCHITECTURE.md                @matt-kh
+/GOVERNANCE.md                  @matt-kh
+/MAINTAINERS.md                 @matt-kh
+/CODE_OF_CONDUCT.md             @matt-kh
+/CODEOWNERS                     @matt-kh
+
+# CI and release
+/.github/                       @matt-kh
+/Makefile                       @matt-kh
+/CHANGELOG.md                   @matt-kh
+/VERSION                        @matt-kh
