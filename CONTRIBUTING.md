@@ -77,7 +77,9 @@ pinned by hash in `tools/lint/requirements.txt`. CI's `lint` job, the pre-commit
   - a **new file** must be clean;
   - a **changed file** may not add findings, though its old ones may stay;
   - when you **fix** findings, run `tools/lint/ruff_ratchet.py --update` and commit the
-    lower counts. The check fails until you do, so the baseline only shrinks.
+    lower counts. The check fails until you do, so the baseline only shrinks;
+  - when you **rename** a file with findings, move its entry in `ruff-baseline.json` to the
+    new path in the same change, or it counts as a new file.
 
   Look at one file with `ruff check --config ruff.toml FILE`. Formatting is not enforced yet.
 - **mypy** checks the files listed in `mypy.ini` against python 3.9, with no baseline. The

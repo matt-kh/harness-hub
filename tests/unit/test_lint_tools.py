@@ -39,9 +39,17 @@ class LintToolPinsTest(unittest.TestCase):
                              "%s: requirements.txt has %s, requirements.in %s; regenerate it with the "
                              "command in its header" % (name, locked.get(name), version))
         reqs = read("tools", "lint", "requirements.txt")
-        for block in re.split(r"\n(?=[A-Za-z])", reqs.split("\n", 2)[-1]):
+        for block in re.split(r"\n(?=[A-Za-z])", reqs):
             if re.match(r"[A-Za-z0-9_.-]+==", block):
                 self.assertIn("--hash=sha256:", block, "every pin carries a hash: %s" % block.split()[0])
+
+    def test_lock_resolves_for_the_python_39_floor(self) -> None:
+        # compiled for 3.9 with --universal, the lock carries the backports older pythons need
+        reqs = read("tools", "lint", "requirements.txt")
+        self.assertIn("--python-version 3.9 ", reqs.splitlines()[1],
+                      "compile requirements.txt with --python-version 3.9 (the command in its header)")
+        self.assertRegex(reqs, r"(?m)^tomli==\S+ ; python_full_version < '3\.11'",
+                         "mypy needs tomli below python 3.11; recompile the lock for 3.9")
 
     def test_pre_commit_hooks_use_the_same_versions(self) -> None:
         wanted = pins(read("tools", "lint", "requirements.in"))

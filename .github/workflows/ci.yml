@@ -59,7 +59,7 @@ jobs:
         # dev-only tools in a throw-away venv; the engine itself stays python stdlib only
         run: |
           python3 -m venv "$RUNNER_TEMP/lint"
-          "$RUNNER_TEMP/lint/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/lint/requirements.txt
+          "$RUNNER_TEMP/lint/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes -r tools/lint/requirements.txt
           echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
       - name: ruff (ratchet on tools/lint/ruff-baseline.json)
         run: python3 tools/lint/ruff_ratchet.py

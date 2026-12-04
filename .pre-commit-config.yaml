@@ -87,7 +87,7 @@ repos:
         entry: python tools/lint/ruff_ratchet.py
         language: python
         additional_dependencies: ["ruff==0.17.6"]
-        types: [python]
+        files: (\.py$|^(ruff\.toml|mypy\.ini|tools/lint/ruff-baseline\.json)$)
         pass_filenames: false
         stages: [pre-commit]
       - id: mypy
@@ -95,6 +95,6 @@ repos:
         entry: mypy
         language: python
         additional_dependencies: ["mypy==1.19.1"]
-        types: [python]
+        files: (\.py$|^(ruff\.toml|mypy\.ini|tools/lint/ruff-baseline\.json)$)
         pass_filenames: false
         stages: [pre-commit]

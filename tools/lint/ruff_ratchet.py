@@ -12,8 +12,9 @@ tools/lint/ruff-baseline.json counts today's findings per file and rule. The che
 
 --update only ever lowers counts. It never raises a count or adds a file: fix the new
 finding instead. If ruff.toml changes the rules, regenerate with --update --reset and
-explain the new baseline in the pull request.
-Run it from anywhere; ruff runs at the repository root with ruff.toml.
+explain the new baseline in the pull request. A renamed legacy file counts as new: move
+its entry in ruff-baseline.json to the new path by hand, in the same change.
+Run it from anywhere; ruff checks the tracked .py files (git ls-files) with ruff.toml.
 """
 import argparse
 import json
@@ -21,10 +22,19 @@ import os
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 BASELINE = os.path.join(ROOT, "tools", "lint", "ruff-baseline.json")
 README = ("Legacy ruff findings per file and rule, written by tools/lint/ruff_ratchet.py --update. "
           "Counts only go down: fix findings, never add entries.")
+
+
+def tracked_python_files():
+    """Tracked .py files, so untracked scratch files never count as new files."""
+    proc = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], cwd=ROOT, capture_output=True,
+                          check=False)
+    if proc.returncode != 0:
+        raise SystemExit("ruff_ratchet: git ls-files failed: %s" % proc.stderr.decode(errors="replace").strip())
+    return [p for p in proc.stdout.decode().split("\0") if p]
 
 
 def run_ruff(ruff):
@@ -32,11 +42,11 @@ def run_ruff(ruff):
     try:
         proc = subprocess.run(
             [ruff, "check", "--config", os.path.join(ROOT, "ruff.toml"), "--output-format", "json",
-             "--exit-zero", "--no-cache", "."],
+             "--exit-zero", "--no-cache", "--force-exclude", "--"] + tracked_python_files(),
             cwd=ROOT, capture_output=True, text=True, check=False)
     except FileNotFoundError:
-        raise SystemExit("ruff_ratchet: %r not found; install the pinned tools: "
-                         "python3 -m pip install --require-hashes -r tools/lint/requirements.txt" % ruff) from None
+        raise SystemExit("ruff_ratchet: %r not found; run `make lint-tools` (installs the pinned tools "
+                         "into .venv-lint) or put ruff on PATH" % ruff) from None
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr)
         raise SystemExit("ruff_ratchet: ruff failed (exit %d)" % proc.returncode)
@@ -93,6 +103,8 @@ def main(argv=None):
                     help="with --update: rewrite the baseline from scratch (only after a rule change)")
     ap.add_argument("--ruff", default=os.environ.get("RUFF", "ruff"), help="ruff executable (default: ruff)")
     args = ap.parse_args(argv)
+    if args.reset and not args.update:
+        ap.error("--reset needs --update")
 
     findings = run_ruff(args.ruff)
     current, baseline = count(findings), load_baseline()

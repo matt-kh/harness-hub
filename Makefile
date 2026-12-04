@@ -26,7 +26,7 @@ lint-python:
 
 lint-tools:
 	@python3 -m venv $(LINT_VENV)
-	@$(LINT_VENV)/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/lint/requirements.txt
+	@$(LINT_VENV)/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes -r tools/lint/requirements.txt
 	@$(LINT_VENV)/bin/ruff --version && $(LINT_VENV)/bin/mypy --version
 
 gate:

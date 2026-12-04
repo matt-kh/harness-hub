@@ -1,7 +1,7 @@
 # ruff lint configuration (dev-only tool; the engine stays python stdlib only).
 # Strict rules: every new Python file passes them with no exemption.
 # Legacy findings are counted in tools/lint/ruff-baseline.json; tools/lint/ruff_ratchet.py fails when
-# a count grows or a new file has findings. Run ruff through that script, not directly.
+# a count grows or a new file has findings. CI, the hooks and make lint run ruff through it.
 # Formatting is not enforced yet (issue #117 decision).
 target-version = "py39"
 line-length = 120
@@ -21,4 +21,3 @@ ignore = [
 [lint.per-file-ignores]
 # tests assert, use fixed temp paths and synthetic secrets
 "**/tests/**" = ["S101", "S105", "S106", "S108"]
-"tests/**" = ["S101", "S105", "S106", "S108"]
