@@ -119,6 +119,27 @@ Reference with every flag: [CLI reference](reference/cli.md). Contract:
 - Principle changes are listed under **Principles** and bump `principles_version` in
   [PRINCIPLES.md](../PRINCIPLES.md).
 
+### Cadence and support
+
+- **Cadence:** a minor release about once a month while `[Unreleased]` holds changes, and patch
+  releases as fixes need them. Nothing is released on a schedule alone: an empty
+  `[Unreleased]` means no release.
+- **Support:** only the latest minor is supported. Fixes, security fixes included, ship as a
+  patch of it (`X.Y.Z+1`) or in the next minor. Releases are tagged on `main` only, so there
+  are no maintenance branches for older minors. On an older minor, `harness upgrade` moves you
+  to the newest release; read its **Migration** notes first.
+  [SECURITY.md](../SECURITY.md#supported-versions) has the same rule.
+- **Deprecation:** a deprecated config key or behaviour is listed under **Deprecated**. It
+  warns for two minors and is then an error, which `harness config migrate` fixes where it
+  can. Removals are listed under **Migration** in the release that makes them.
+- **Release notes:** the GitHub Release carries the version's CHANGELOG section. When that
+  section is longer than a release allows (125,000 characters), the notes carry only its
+  summary, the text before the first `###` heading, and a link to `CHANGELOG.md` at the tag.
+  `harness release check` fails when even that summary is too long.
+- **Verify a release** before you install it: `harness verify FILE.bundle` checks the bundle
+  and `SHA256SUMS` offline, and `gh attestation verify FILE.bundle -R matt-kh/harness-hub`
+  checks its build provenance.
+
 ## Air-gapped flow
 
 ```text

@@ -8,202 +8,30 @@ prints every one between your applied version and the new one.
 
 ## [Unreleased]
 
-### Changed
+## [0.2.0] - 2026-12-04
 
-- Merges you ask for run without a second prompt when they stay off the default branch (#112).
-  In the main thread, one plain line `gh pr merge N [--squash|--merge|--rebase] [-R owner/repo]`
-  or `glab mr merge N [--squash|--rebase] [-y] [-R group/project]` is allowed when the PR/MR is
-  open, not a fork, labelled `agent-worked` and its base is neither the repository's default
-  branch (read with `gh repo view` / `glab repo view`) nor matches `WORK_TICKET_BASE_BRANCH_RE`.
-  Merges into the default branch, of human PRs/MRs, and with `--admin`, `--auto`, `-d`,
-  `--sha`, `--auto-merge` or commit text still ask; a subagent is still denied. The
-  `gh stack merge` gate (#106) now requires `agent-worked` on every part too, instead of any
-  `agent-*` label. As with #106, the labels are read when the guard runs, a few seconds before
-  the merge.
+0.2.0 is the first tagged release. It holds everything since the 0.1.0 snapshot of
+2026-09-30, which was never tagged.
 
-  **Migration:** after `harness apply`, a main-thread `gh pr merge` or `glab mr merge` of an
-  `agent-worked` PR/MR into a ticket or sub branch no longer asks, and the `Bash(gh pr merge:*)`
-  and `Bash(glab mr merge:*)` permissions asks are gone, so the guard decides. A stack whose
-  parts carry only `agent-created` or `agent-drafted` now asks: label them `agent-worked`. Set
-  `WORK_TICKET_LABELED_DECISION=ask` to keep every merge asking. A repository that owns `scm`
-  loses the permissions asks along with the guard section.
+Highlights:
 
-- provision bundle follows provision-hub's kind/backend catalog (#108). Specs are
-  `<root>/<kind>/<name>/spec.toml` items (`prov init os-install/web1 --backend …`) instead of
-  `hosts/<host>/host.toml`. The skill, rule 85, the references and the `provision-planner` agent
-  use `prov kinds|backends|list|schema` and hand over the plan with its render digest. NixOS is
-  now rendered by prov: `references/nixos.md` describes the `nixos-disko` flake, the host-owned
-  `local.nix` and the offline USB installer instead of a hand-written flake. Proxmox VE and Talos
-  are candidate backends. `provision.infra_root` is the repository, which may hold several prov
-  roots. The `prov-cli` doctor check and the `install-prov` step verify with `prov kinds`
-  (`prov distros` no longer exists) and pass when the infrastructure repository pins
-  provision-hub in its `pyproject.toml` and its `.venv` holds `prov` (read only; nothing is
-  synced). The skill runs a pinned prov as `uv run --frozen prov`, so it never re-locks the pin.
-- provision: new optional config key `provision.state_dir` (env `PROVISION_STATE_DIR`), a
-  checkout of the state records that host agents write. When it is set, the skill reports
-  `prov status --state-dir` (lifecycle and sync) after an install. Empty (the default): nothing
-  changes.
+- **New bundles, all opt-in:** `supply-chain`, `linux`, `provision`, `obs`, `lessons`,
+  `repo-bootstrap` and `stack`.
+- **Release tooling:** `harness pack`, `harness verify`, `harness release check` and a
+  tag-driven release workflow with build provenance. `harness upgrade` now moves to the newest
+  release tag by default.
+- **Repository declarations:** `.harness.toml` and `harness repo`.
+- **Component taxonomy:** `harness catalog`.
+- **GitHub Issues as a tracker:** each repository declares its tracker.
+- **"Humans decide":** guard decisions for merges, approvals and issue or ticket state.
 
-- github guard: `gh stack merge` is label-gated in the main thread (#106). One plain
-  `gh stack merge [N] [-y] [--squash|--merge|--rebase|--merge-method M]` line (optionally after
-  `GH_STACK_NO_UPDATE_NOTIFIER=1`) is allowed when the range it merges, resolved read-only through
-  the stacks REST API (a stack number: the whole stack; a PR number: its stack up to that PR; no
-  number: the current branch's stack), sits on a non-default base and every still-open PR in it is
-  a non-fork, agent-labelled `<base>-sub-*` part. So a stack merge the user asked for in the main
-  thread no longer asks a second time. Everything else still asks (human, fork or non `-sub-` PRs,
-  a default-branch base, failed lookups, unknown arguments, compound or wrapped lines, quoted and
-  `gs` / `gh-stack` / `gh extension exec` spellings), and a subagent is still denied. The
-  `Bash(gh stack merge:*)` ask entry leaves the github bundle's permissions; the guard decides.
-
-  The check reads the stack just before the merge runs: a part added in between is not checked.
-
-  **Migration:** run `harness apply` to re-render the permissions and the guard. To keep the old
-  always-ask behaviour, set `WORK_TICKET_LABELED_DECISION=ask` (it also makes the other
-  label-gated agent writes ask). Without the permissions entry, nothing asks for
-  `gh stack merge` where the guard does not run: a repository whose `.harness.toml` owns `scm`
-  (or this section) now decides it with its own rules.
-
-### Fixed
-
-- provision guard: a command run through `uv run [opts]`, `uv tool run` or `uvx` (also
-  `prov@<version>` and wrappers after uv) is judged like the bare command (#108).
-  `uv run prov plan … | sh` and `eval "$(uv run prov plan …)"` passed before; they now ask, as do
-  `uv run qm destroy …` and `uvx nixos-anywhere …`. An unknown uv option is assumed to take a
-  value when the next word is `prov`, so a new uv option cannot hide it. The permissions allow
-  `uv run --frozen prov` (a plain `uv run prov` may re-lock the pin, so it still prompts).
-
-  **Migration:** run `harness apply` to re-render the skill, agent, rule, permissions and guard.
-  If you run prov from an infrastructure repository that pins it, nothing else is needed. To
-  have the skill read observed state, set `[provision] state_dir` in `local/harness.toml`.
-
-### Docs
-
-- `/work-ticket` CI recommendations for GitHub stacks (part 03 of #93): the Actions wording in
-  `references/github.md` §6 gated heavy jobs with a bare `github.base_ref == …default_branch`,
-  which also skips them on `push` and `workflow_dispatch`; it now names the event-aware
-  condition, the `edited` trigger for parts retargeted to the default branch and the separate
-  `concurrency` group that keeps PR-body rewrites from cancelling a full run.
-  `references/mr-description.md` points GitHub repositories there. The hub's own `ci.yml`
-  follows it: the full `test` job runs one Python per row (ubuntu with 3.12 and with the newest
-  release, 3.15; macOS with the stock `/usr/bin/python3`) with `harness test --jobs auto`, only
-  on PRs into `main`, pushes, dispatches and release calls; stack parts run lint, gate and docs.
-  The 3.9 floor is no longer a setup-python build: `ubuntu-latest` moved to 26.04, which has no
-  3.9 (end-of-life upstream), so the floor is tested where it is a real system python, and the
-  macOS row warns when Apple's stock python3 moves past the floor. The `smoke` job folds into `test` (its suites
-  already ran there; the entry-point bootstrap step moves over) and `render` into `docs`.
-- Governance text for the GitHub Issues close-on-merge exception (part 04 of #80): every
-  statement that said closing keywords are denied everywhere now names the one exception (the
-  PR to the default branch of a repository whose tracker is GitHub Issues may close its
-  `agent-worked` `#N` when `github.close_issue_on_merge` is on) and keeps the rest
-  mention-only (Jira keys, commits, PR titles, sub PRs, issue text, API payloads, GitLab, the
-  fork flow). [governance §4](docs/governance.md#4-closing-keywords-are-denied) gains the
-  exception bullet; [getting started](docs/getting-started.md),
-  [repository-level harnesses](docs/repo-level.md) (`tracker`), `SECURITY.md` (closing-keyword
-  row), the github and ticket-workflow bundle pages (deny list, troubleshooting row "An issue
-  closed itself on merge") follow. `/create-ticket`: non-negotiable 5 and the `render-ticket.py`
-  docstring say issue text only mentions `#N`. The `Auto` agent's brief, the
-  ticket-workflow rule (`rules/75-ticket-workflow.md`) and the `bootstrap-repo` skill and
-  standard (PR template row) state the exception.
-- [docs/bundles/supply-chain.md](docs/bundles/supply-chain.md): the hand-written body (the
-  `supply` verbs and exit codes, skills and agents, guard section 38, the optional tools, a
-  `[supply_chain]` example with documentation values) and Troubleshooting rows for audit
-  `unavailable`/`partial` (exit 1) and exit 3 (no detected ecosystem could be audited, and the
-  other unsupported inputs), `supply verify` exit 2 (identity, anchoring, `unverifiable`,
-  `--github`), `supply ci` false positives and tags flagged by `supply pins`. `SECURITY.md`: a
-  threat-model row for unpinned or unverified code, outbound-call rows for `supply audit`,
-  `supply verify` and `supply sbom IMAGE`, and `security` among the domains a repository can
-  own (every rule of section 38; the `~/.sigstore/` key deny never yields).
-  [docs/roadmap.md](docs/roadmap.md): `supply-chain` shipped (experimental; the section keeps
-  the design as planned and points to the bundle page), bands `38` and `35` (pipe-to-shell)
-  in use, its config keys moved to the shipped list,
-  S4b covers `supply-architect`;
-  [docs/reference/security.md](docs/reference/security.md) marks it shipped; README names
-  the supply chain and the security track.
-- [docs/roadmap.md](docs/roadmap.md): the Security track. `supply-chain` (#51) is its first
-  bundle and supersedes the planned `toolchain` (guard band `38`; the P2 row becomes a pointer,
-  the proposed `code` domain is dropped, `toolchain.*` keys become `supply_chain.*`, env prefix
-  `SUPPLY_`); candidates `appsec`, `vuln`, `iam`, `privacy` and `compliance` reserve bands `39`,
-  `42`–`44` and `46`; the SAST and SBOM rows of the rejected table say what replaces them.
-- [docs/reference/security.md](docs/reference/security.md): the framing for the security bundle
-  family. Nine disciplines mapped to domain, function and posture with their architect /
-  develop / operate components and what is out of scope for a user-level harness; the rule for
-  `security` versus a system's own domain (`secrets` stays `base`, Kubernetes posture review
-  stays `kubernetes`); a NIST CSF crosswalk to the `function` facet (no new values); the
-  invariants every security bundle keeps; the family with guard bands `38`, `39`, `42`–`44`,
-  `46` and config and env prefixes; and author guidance for verification-bypass denies and their
-  test rows. Linked from the README reference row and from `SECURITY.md`.
-- [docs/bundles/lessons.md](docs/bundles/lessons.md): the lessons loop (signals, review,
-  reflect and record, reuse, human promotion), the lifecycle of a record, the per-provider
-  matrix (claude and gemini enforce both hooks, copilot the prompt hook only, codex and
-  opencode advisory) and troubleshooting. Principle 6 "What it means in this repo" names the
-  loop as the routine form of the steering loop, with two "How it is checked" rows (no
-  `principles_version` bump); ARCHITECTURE §3 and the roadmap list prefix `15` (rule only).
-- [docs/roadmap.md](docs/roadmap.md): planned bundles and extensions by tranche (P0 coverage
-  gaps and lint sensors; core git and shell hygiene, `run-checks`, `worktree`, Jira Cloud, the
-  `ci` bundle; then the secret-tooling, toolchain, containers, release, cloud, iac, db, hosts
-  and digest bundles), the guard prefix bands reserved for them, two proposed taxonomy domains and the
-  rejected candidates. Linked from README and ARCHITECTURE §3.
-- [docs/roadmap.md](docs/roadmap.md): the SRE track — three new bundles (`obs` for
-  observability backends, `incident` for triage, timelines, postmortems and runbooks, `slo`
-  for SLOs, burn-rate rules and backup/DR review), the `operations` taxonomy domain, guard
-  prefixes 32–34, the pull-forward order `ci` → `iac` → `cloud`, the `k8s` and `core`
-  extensions and the slice plan; the observability row is un-deferred as `obs` and the
-  ADR/runbook row reshaped into `/draft-adr` and `incident runbook`.
-- CONTRIBUTING: "Stability levels" (experimental, beta, stable, deprecated), linked from
-  concepts "Bundles".
-- Principle 6 open questions: declaring inferential sensors that live in provider features is
-  resolved by the `provider-feature` sensor kind. Principle 2 open questions: the bootstrap
-  smoke's elapsed seconds and bootstrap's remaining-minutes line are the time-to-first-useful-
-  session proxies. Doc-only: the normative statements are unchanged, so `principles_version`
-  stays 1.
-- Principle 6 "How it is checked" (part 05 of #80): the `issue` gate row describes
-  `--base-is-default`. In a PR into the default branch a closing keyword is accepted only
-  before the bare `#N` of the body's first `Issue: #N` line; every other closing reference
-  still fails. A checks-table refinement, so `principles_version` is unchanged.
-
-### Principles
-
-- `principles_version: 1`: principles 1–7 (lightweight; developer-first; a platform for
-  everyone; installed as a platform, distributable air-gapped; distributed as a git
-  repository; harness engineering; extensible core). `PRINCIPLES.md` is the summary and index,
-  `principles/NN-*.md` holds one document per principle.
-- `principles_version: 2`: principle 8, **User-level by design: repository-level wins** —
-  every hub component yields wholesale to an equivalent repository-level harness, declared
-  in `.harness.toml` or found by name or text; only the developer's own credentials never
-  yield: the credential-file denies (`core/guard.d/20-credentials`, `core/permissions`) and
-  the `# never-yields:` preludes (commands that print a stored credential, the ask on writing
-  `.harness.toml`). Checks: the `yields` taxonomy facet and lint rule, guard rows for
-  `.harness.toml`, `harness repo`.
-- `principles_version: 3`: principles 9 and 10. **Deterministic by construction** — any
-  output reproducible from structured input (ticket bodies, facts JSON, rendered files,
-  release artifacts, the built guard) is produced by a script with goldens or unit tests and
-  named in the skill as the only way; the model supplies judgement and input, and judgement
-  outputs keep a shape a script or guard row checks. **Composable bundles** — one canonical
-  source per component, shared through declared dependencies, other bundles' CLIs and
-  inlined marked blocks kept identical by `bundles/core/lib/sync_inline.py`; skill fragments
-  are for org overlays only. Existing checks: render-determinism smoke, guard-build `cmp`,
-  pack unit tests, create-ticket and k8s goldens, `stability` and `fragments-target` lint,
-  `sync_inline.py --check`. Follow-ups (roadmap): `work-ticket` and `gdoc` suites,
-  `stability` at `beta`, helper bodies outside markers, shared Jira facts, `tests-boilerplate`.
-  Resolves the principle 1 open question on a shared python helper library.
-- `principles_version: 4`: principle 2, **humans decide; an agent acts on an explicit
-  main-thread request** — replaces "agents never merge PRs/MRs and never change ticket or issue
-  state". Merging, approving, closing, reopening or readying a PR/MR, closing or reopening an
-  issue and transitioning a ticket stay human decisions; an agent carries one out only when the
-  user explicitly asks for it in the main thread, and the guard confirms every such call (ask).
-  Subagents never do it: the guard denies when the hook input identifies a subagent caller and
-  falls back to ask on providers that cannot identify one. Closing keywords stay denied.
-  Checks: guard sections 50, 60, 70 rows (main ask, subagent deny), landing with the guard
-  change; until then the current guard decisions apply. Follow-ups (#67): guard, rules and
-  docs, skills.
-- `principles_version: 5`: principle 2, "Closing keywords stay denied" gains its one
-  exception (part 04 of #80): in a repository whose tracker is GitHub Issues, the one PR to the
-  default branch may close its `agent-worked` issue, because the issue then closes only when a
-  human merges that PR. A compliant example, a narrower non-compliant one (commits, PR titles,
-  sub PRs, issue text, Jira keys) and a "How it is checked" row (section 41 rows, the
-  `issue.close_on_merge` goldens) come with it. The summary statement in `PRINCIPLES.md`
-  ("humans decide … issue and ticket state") is unchanged. Principle 9's read-back example
-  now names the `closingIssuesReferences` read-back.
+Upgrading from 0.1.0: run `harness upgrade --to 0.2.0`. It prints this section, re-plans,
+applies and runs `harness doctor`. Before you run it, read the `### Migration` list and the
+**Migration:** paragraphs of the 0.2.0 section in `CHANGELOG.md`. Some guard decisions change
+for every install, for example asks on pipe-to-shell, lease pushes of `-sub-NN-` branches,
+and gh, glab and jira state changes. The new config keys are optional
+and the new bundles change nothing until you enable them. `WORK_TICKET_ALLOW_TRANSITION` is
+now a no-op, and `[bundle].tags` is deprecated.
 
 ### Added
 
@@ -869,97 +697,60 @@ prints every one between your applied version and the new one.
   `features` lists `permission-prompt` with `ask = false` or `docs/providers/<name>.md`
   states another tier than the capabilities give.
 
-### Taxonomy
-
-- New domain value `infrastructure` ("hosts, operating systems, provisioning, cloud accounts,
-  containers, databases and IaC outside Kubernetes"): `schema/bundle.schema.json`,
-  `lib/harness/taxonomy.py` `FACETS`, the `[owns] domains` enum of `schema/repo.schema.json`,
-  the hand-written domain lists in `ARCHITECTURE.md`, `docs/concepts.md` and
-  `docs/repo-level.md`, and the `--domain` choices of `harness catalog` and `harness lessons`.
-  It lands one PR ahead of its first user, the `linux` bundle (#64), followed by `provision`;
-  the vocabulary row reads `0` until that bundle ships. The roadmap's proposed-values table
-  shows it as adopted.
-- New domain value `security` ("security posture of code, dependencies, artefacts and
-  credentials: supply chain, appsec, vulnerabilities"): `schema/bundle.schema.json`,
-  `lib/harness/taxonomy.py` `FACETS`, the `[owns] domains` enum of `schema/repo.schema.json` and
-  the `--domain` choices of `harness catalog` and `harness lessons`. It lands one PR ahead of its
-  first user, the `supply-chain` bundle (#51), as the roadmap's Security track names it; the
-  vocabulary row reads `0` until that bundle ships. "Adding a value" in
-  [taxonomy](docs/reference/taxonomy.md) now names `schema/repo.schema.json`, the hand-written
-  domain lists in `ARCHITECTURE.md`, `docs/concepts.md` and `docs/repo-level.md`, and the
-  one-PR-ahead allowance; a unit test (`test_handwritten_domain_lists`) keeps those lists equal
-  to `FACETS`.
-- New component kind `hook` (hook scripts of `[[provides.hooks]]`): id `<bundle>/hooks/<name>`,
-  function fixed to `govern`, no posture, yields `n/a`; listed by `harness catalog` and
-  `docs/catalog.md` ("Hook scripts"), and `[taxonomy.components]` accepts `hooks/<name>` keys.
-- New domain value `operations` ("running systems: signals, incidents, reliability
-  targets"), first used by `obs`: `schema/bundle.schema.json`, `lib/harness/taxonomy.py`
-  `FACETS`, and the `[owns] domains` enum of `schema/repo.schema.json`, so a repository's
-  `.harness.toml` can declare `domains = ["operations"]` and every `obs` component yields there
-  (except the key-file prelude).
-
-### Deprecated
-
-- `[bundle].tags` in `bundle.toml`: free-form and never read; `harness lint` warns
-  "bundle.tags: is deprecated; use taxonomy.domain". Classify the bundle with `[taxonomy]`.
-
-### Fixed
-- Closing-keyword denies (`gitlab` section 40, `github` section 41) now also match the forms
-  they missed: an attached `-Ro/r` before the noun or the verb and `gh pr new` (gh); a repo flag
-  before the noun or the verb, attached or not (`glab -R g/p mr update`, `glab mr -Rg/p update`,
-  `glab -R g/p api`) and `glab mr new` (glab); a repo flag given twice; and a quoted or `$VAR`
-  noun or verb (`gh "pr" edit`, `glab $m update`). Since #67 sections 50 and 60 denied the alias
-  and attached-flag forms, and asked on quoted or `$VAR` words, but they yield when a repository
-  owns `scm`, so a repository that owns `scm` and not `tracker` lost the closing-keyword deny for
-  these spellings (#76). The duplicate checks in 50 and 60 are removed; section 60 uses 41's
-  repo-flag pattern, which already matched the attached forms there.
-- `repo-bootstrap`: `scripts/repoboot.py` is now committed executable. Before, the
-  `~/.local/bin/repoboot` link failed with "Permission denied" and `harness doctor` reported
-  `link-repoboot` and `repo-bootstrap/repoboot-cli` as FAIL (the golden suite calls the script
-  through `python3`, so it never noticed). Run `harness apply` after updating. `harness lint`
-  (rule `manifest`) now errors on a `[provides] bin` target that is missing or not executable,
-  with the `git update-index --chmod=+x` command to fix it.
-- Model names per provider: agent and skill front matter no longer carries the Claude aliases
-  of `core.model_policy` (`fable`, `opus`) into providers that do not know them. Before,
-  Copilot's agents and skills were written with `model: fable` / `model: opus`. A provider
-  now declares `capabilities.models = "core"` to read the core aliases (claude does); any
-  other provider takes `[providers.<name>].model_policy` (its own model names, which also wins
-  for claude), and a role without a value drops the `model:` line, so the file runs on the
-  session model. `harness plan` notes the dropped lines per provider. Prose that names the
-  policy is unchanged.
-- `ticket-workflow`: the retro check of `/create-ticket` (Step 9) and `/work-ticket` (Step 8)
-  failed with "unrecognized arguments: --config …" (rc 2, so the retro was silently skipped)
-  when the agent's shell is zsh, which does not word-split `${cfg:+--config "$cfg"}`; the
-  config now goes through `HARNESS_CONFIG`. The milestone flags of `glab mr create`,
-  `gh issue create` and `gh pr create` in `/work-ticket` had the same flaw and are now one
-  quoted `--milestone=…` word. CONTRIBUTING states the rule for snippets in skill Markdown and
-  a unit test (`test_skill_snippets`) fails on a multi-word `${VAR:+…}` alternate (#55).
-- `core` redact block (`redact_text`, so `k8s redact`, `pod`, `workload` and `helm --values`):
-  a mid-line `key: value` / `key=value` whose value starts with an HTTP auth scheme word
-  (`Bearer`, `Basic`, `Token`, `Digest`, `Negotiate`, `SSWS`, `OAuth`, `ApiKey` or
-  `Api-Key`; any case) now masks the scheme word and the token after it as one value. Before, only the
-  scheme word was masked and the credential after it leaked
-  (`… Authorization: ***REDACTED*** <token>`). Lines that start with the key were already
-  fully masked. `extra_re` now runs after the built-in rules (a pattern naming a key or scheme
-  word, e.g. `(?i)bearer`, hid the token from them), never touches Secret `<N bytes>` sizes,
-  and is ignored with one stderr warning when it matches the empty string. `k8s` compiles
-  `k8s.redact_extra_re` on first use, so an invalid value fails only the redacting commands
-  (`not a valid Python regex`) instead of every command; `redact.py` rejects one with exit 1.
-  k8s goldens `redact-text`, `redact-extra-re`, `pod-md` and `pod-json` gain one fixture line.
-- `bin/harness` runs the checkout it lives in: an inherited `HARNESS_HOME` naming another checkout
-  is ignored with a note instead of silently making a worktree's pre-commit hooks and `make`
-  targets lint and test the main checkout. `python3 -m harness` and rendered scripts still read
-  the variable; `--home DIR` remains the explicit override.
-- `harness test` drops git's repository-discovery variables (`GIT_DIR`, `GIT_WORK_TREE`,
-  `GIT_INDEX_FILE`, …) from every suite's environment, and the pack unit tests drop them too.
-  Git exports them to hooks, so the pre-push hook's unit run pointed the pack fixture
-  repositories at the real checkout and failed (in a worktree, with the whole hub staged for
-  deletion); the suites now pass from hooks as they do from a shell.
-- The work-ticket GitHub preflight no longer expands an empty candidate-branch list as
-  `"${candidates[@]}"`, which bash 3.2 under `set -u` reports as an unbound variable when no
-  branch is passed.
-
 ### Changed
+
+- Merges you ask for run without a second prompt when they stay off the default branch (#112).
+  In the main thread, one plain line `gh pr merge N [--squash|--merge|--rebase] [-R owner/repo]`
+  or `glab mr merge N [--squash|--rebase] [-y] [-R group/project]` is allowed when the PR/MR is
+  open, not a fork, labelled `agent-worked` and its base is neither the repository's default
+  branch (read with `gh repo view` / `glab repo view`) nor matches `WORK_TICKET_BASE_BRANCH_RE`.
+  Merges into the default branch, of human PRs/MRs, and with `--admin`, `--auto`, `-d`,
+  `--sha`, `--auto-merge` or commit text still ask; a subagent is still denied. The
+  `gh stack merge` gate (#106) now requires `agent-worked` on every part too, instead of any
+  `agent-*` label. As with #106, the labels are read when the guard runs, a few seconds before
+  the merge.
+
+  **Migration:** after `harness apply`, a main-thread `gh pr merge` or `glab mr merge` of an
+  `agent-worked` PR/MR into a ticket or sub branch no longer asks, and the `Bash(gh pr merge:*)`
+  and `Bash(glab mr merge:*)` permissions asks are gone, so the guard decides. A stack whose
+  parts carry only `agent-created` or `agent-drafted` now asks: label them `agent-worked`. Set
+  `WORK_TICKET_LABELED_DECISION=ask` to keep every merge asking. A repository that owns `scm`
+  loses the permissions asks along with the guard section.
+
+- provision bundle follows provision-hub's kind/backend catalog (#108). Specs are
+  `<root>/<kind>/<name>/spec.toml` items (`prov init os-install/web1 --backend …`) instead of
+  `hosts/<host>/host.toml`. The skill, rule 85, the references and the `provision-planner` agent
+  use `prov kinds|backends|list|schema` and hand over the plan with its render digest. NixOS is
+  now rendered by prov: `references/nixos.md` describes the `nixos-disko` flake, the host-owned
+  `local.nix` and the offline USB installer instead of a hand-written flake. Proxmox VE and Talos
+  are candidate backends. `provision.infra_root` is the repository, which may hold several prov
+  roots. The `prov-cli` doctor check and the `install-prov` step verify with `prov kinds`
+  (`prov distros` no longer exists) and pass when the infrastructure repository pins
+  provision-hub in its `pyproject.toml` and its `.venv` holds `prov` (read only; nothing is
+  synced). The skill runs a pinned prov as `uv run --frozen prov`, so it never re-locks the pin.
+- provision: new optional config key `provision.state_dir` (env `PROVISION_STATE_DIR`), a
+  checkout of the state records that host agents write. When it is set, the skill reports
+  `prov status --state-dir` (lifecycle and sync) after an install. Empty (the default): nothing
+  changes.
+
+- github guard: `gh stack merge` is label-gated in the main thread (#106). One plain
+  `gh stack merge [N] [-y] [--squash|--merge|--rebase|--merge-method M]` line (optionally after
+  `GH_STACK_NO_UPDATE_NOTIFIER=1`) is allowed when the range it merges, resolved read-only through
+  the stacks REST API (a stack number: the whole stack; a PR number: its stack up to that PR; no
+  number: the current branch's stack), sits on a non-default base and every still-open PR in it is
+  a non-fork, agent-labelled `<base>-sub-*` part. So a stack merge the user asked for in the main
+  thread no longer asks a second time. Everything else still asks (human, fork or non `-sub-` PRs,
+  a default-branch base, failed lookups, unknown arguments, compound or wrapped lines, quoted and
+  `gs` / `gh-stack` / `gh extension exec` spellings), and a subagent is still denied. The
+  `Bash(gh stack merge:*)` ask entry leaves the github bundle's permissions; the guard decides.
+
+  The check reads the stack just before the merge runs: a part added in between is not checked.
+
+  **Migration:** run `harness apply` to re-render the permissions and the guard. To keep the old
+  always-ask behaviour, set `WORK_TICKET_LABELED_DECISION=ask` (it also makes the other
+  label-gated agent writes ask). Without the permissions entry, nothing asks for
+  `gh stack merge` where the guard does not run: a repository whose `.harness.toml` owns `scm`
+  (or this section) now decides it with its own rules.
 
 - `harness test` runs each guard row once (part 01 of #93): the guard runner
   (`bundles/core/guard/tests/run.sh`) gains the knob `HARNESS_TEST_ROWS=a,b`, which runs only
@@ -1335,6 +1126,85 @@ prints every one between your applied version and the new one.
   decisions are unchanged and `docs/reference/hook-policy.md` is byte-identical. New `tr`
   rows in each bundle's `guard.d/tests.sh` pin the wording.
 
+### Deprecated
+
+- `[bundle].tags` in `bundle.toml`: free-form and never read; `harness lint` warns
+  "bundle.tags: is deprecated; use taxonomy.domain". Classify the bundle with `[taxonomy]`.
+
+### Fixed
+
+- `harness release notes` stays under GitHub's 125,000-character release-body limit (#115).
+  When a CHANGELOG section is longer than that, the notes carry its summary (the text before
+  the first `###` heading) and a link to `CHANGELOG.md` at the tag, and `harness release
+  check` warns about it, or fails when even the summary is too long. Before this change, the 0.2.0 notes would have failed
+  `gh release create` after the tag was pushed.
+
+- provision guard: a command run through `uv run [opts]`, `uv tool run` or `uvx` (also
+  `prov@<version>` and wrappers after uv) is judged like the bare command (#108).
+  `uv run prov plan … | sh` and `eval "$(uv run prov plan …)"` passed before; they now ask, as do
+  `uv run qm destroy …` and `uvx nixos-anywhere …`. An unknown uv option is assumed to take a
+  value when the next word is `prov`, so a new uv option cannot hide it. The permissions allow
+  `uv run --frozen prov` (a plain `uv run prov` may re-lock the pin, so it still prompts).
+
+  **Migration:** run `harness apply` to re-render the skill, agent, rule, permissions and guard.
+  If you run prov from an infrastructure repository that pins it, nothing else is needed. To
+  have the skill read observed state, set `[provision] state_dir` in `local/harness.toml`.
+
+- Closing-keyword denies (`gitlab` section 40, `github` section 41) now also match the forms
+  they missed: an attached `-Ro/r` before the noun or the verb and `gh pr new` (gh); a repo flag
+  before the noun or the verb, attached or not (`glab -R g/p mr update`, `glab mr -Rg/p update`,
+  `glab -R g/p api`) and `glab mr new` (glab); a repo flag given twice; and a quoted or `$VAR`
+  noun or verb (`gh "pr" edit`, `glab $m update`). Since #67 sections 50 and 60 denied the alias
+  and attached-flag forms, and asked on quoted or `$VAR` words, but they yield when a repository
+  owns `scm`, so a repository that owns `scm` and not `tracker` lost the closing-keyword deny for
+  these spellings (#76). The duplicate checks in 50 and 60 are removed; section 60 uses 41's
+  repo-flag pattern, which already matched the attached forms there.
+- `repo-bootstrap`: `scripts/repoboot.py` is now committed executable. Before, the
+  `~/.local/bin/repoboot` link failed with "Permission denied" and `harness doctor` reported
+  `link-repoboot` and `repo-bootstrap/repoboot-cli` as FAIL (the golden suite calls the script
+  through `python3`, so it never noticed). Run `harness apply` after updating. `harness lint`
+  (rule `manifest`) now errors on a `[provides] bin` target that is missing or not executable,
+  with the `git update-index --chmod=+x` command to fix it.
+- Model names per provider: agent and skill front matter no longer carries the Claude aliases
+  of `core.model_policy` (`fable`, `opus`) into providers that do not know them. Before,
+  Copilot's agents and skills were written with `model: fable` / `model: opus`. A provider
+  now declares `capabilities.models = "core"` to read the core aliases (claude does); any
+  other provider takes `[providers.<name>].model_policy` (its own model names, which also wins
+  for claude), and a role without a value drops the `model:` line, so the file runs on the
+  session model. `harness plan` notes the dropped lines per provider. Prose that names the
+  policy is unchanged.
+- `ticket-workflow`: the retro check of `/create-ticket` (Step 9) and `/work-ticket` (Step 8)
+  failed with "unrecognized arguments: --config …" (rc 2, so the retro was silently skipped)
+  when the agent's shell is zsh, which does not word-split `${cfg:+--config "$cfg"}`; the
+  config now goes through `HARNESS_CONFIG`. The milestone flags of `glab mr create`,
+  `gh issue create` and `gh pr create` in `/work-ticket` had the same flaw and are now one
+  quoted `--milestone=…` word. CONTRIBUTING states the rule for snippets in skill Markdown and
+  a unit test (`test_skill_snippets`) fails on a multi-word `${VAR:+…}` alternate (#55).
+- `core` redact block (`redact_text`, so `k8s redact`, `pod`, `workload` and `helm --values`):
+  a mid-line `key: value` / `key=value` whose value starts with an HTTP auth scheme word
+  (`Bearer`, `Basic`, `Token`, `Digest`, `Negotiate`, `SSWS`, `OAuth`, `ApiKey` or
+  `Api-Key`; any case) now masks the scheme word and the token after it as one value. Before, only the
+  scheme word was masked and the credential after it leaked
+  (`… Authorization: ***REDACTED*** <token>`). Lines that start with the key were already
+  fully masked. `extra_re` now runs after the built-in rules (a pattern naming a key or scheme
+  word, e.g. `(?i)bearer`, hid the token from them), never touches Secret `<N bytes>` sizes,
+  and is ignored with one stderr warning when it matches the empty string. `k8s` compiles
+  `k8s.redact_extra_re` on first use, so an invalid value fails only the redacting commands
+  (`not a valid Python regex`) instead of every command; `redact.py` rejects one with exit 1.
+  k8s goldens `redact-text`, `redact-extra-re`, `pod-md` and `pod-json` gain one fixture line.
+- `bin/harness` runs the checkout it lives in: an inherited `HARNESS_HOME` naming another checkout
+  is ignored with a note instead of silently making a worktree's pre-commit hooks and `make`
+  targets lint and test the main checkout. `python3 -m harness` and rendered scripts still read
+  the variable; `--home DIR` remains the explicit override.
+- `harness test` drops git's repository-discovery variables (`GIT_DIR`, `GIT_WORK_TREE`,
+  `GIT_INDEX_FILE`, …) from every suite's environment, and the pack unit tests drop them too.
+  Git exports them to hooks, so the pre-push hook's unit run pointed the pack fixture
+  repositories at the real checkout and failed (in a worktree, with the whole hub staged for
+  deletion); the suites now pass from hooks as they do from a shell.
+- The work-ticket GitHub preflight no longer expands an empty candidate-branch list as
+  `"${candidates[@]}"`, which bash 3.2 under `set -u` reports as an unbound variable when no
+  branch is passed.
+
 ### Stability
 
 - `ticket-workflow` and `gdoc`: `stable` → `beta`; their coverage notes admit a missing test
@@ -1593,9 +1463,171 @@ prints every one between your applied version and the new one.
   `harness apply`; no guard decision changes. `harness uninstall` keeps
   `~/.local/state/harness/{lessons,journal,retro}/`.
 
+### Taxonomy
+
+- New domain value `infrastructure` ("hosts, operating systems, provisioning, cloud accounts,
+  containers, databases and IaC outside Kubernetes"): `schema/bundle.schema.json`,
+  `lib/harness/taxonomy.py` `FACETS`, the `[owns] domains` enum of `schema/repo.schema.json`,
+  the hand-written domain lists in `ARCHITECTURE.md`, `docs/concepts.md` and
+  `docs/repo-level.md`, and the `--domain` choices of `harness catalog` and `harness lessons`.
+  It lands one PR ahead of its first user, the `linux` bundle (#64), followed by `provision`;
+  the vocabulary row reads `0` until that bundle ships. The roadmap's proposed-values table
+  shows it as adopted.
+- New domain value `security` ("security posture of code, dependencies, artefacts and
+  credentials: supply chain, appsec, vulnerabilities"): `schema/bundle.schema.json`,
+  `lib/harness/taxonomy.py` `FACETS`, the `[owns] domains` enum of `schema/repo.schema.json` and
+  the `--domain` choices of `harness catalog` and `harness lessons`. It lands one PR ahead of its
+  first user, the `supply-chain` bundle (#51), as the roadmap's Security track names it; the
+  vocabulary row reads `0` until that bundle ships. "Adding a value" in
+  [taxonomy](docs/reference/taxonomy.md) now names `schema/repo.schema.json`, the hand-written
+  domain lists in `ARCHITECTURE.md`, `docs/concepts.md` and `docs/repo-level.md`, and the
+  one-PR-ahead allowance; a unit test (`test_handwritten_domain_lists`) keeps those lists equal
+  to `FACETS`.
+- New component kind `hook` (hook scripts of `[[provides.hooks]]`): id `<bundle>/hooks/<name>`,
+  function fixed to `govern`, no posture, yields `n/a`; listed by `harness catalog` and
+  `docs/catalog.md` ("Hook scripts"), and `[taxonomy.components]` accepts `hooks/<name>` keys.
+- New domain value `operations` ("running systems: signals, incidents, reliability
+  targets"), first used by `obs`: `schema/bundle.schema.json`, `lib/harness/taxonomy.py`
+  `FACETS`, and the `[owns] domains` enum of `schema/repo.schema.json`, so a repository's
+  `.harness.toml` can declare `domains = ["operations"]` and every `obs` component yields there
+  (except the key-file prelude).
+
+### Principles
+
+- `principles_version: 1`: principles 1–7 (lightweight; developer-first; a platform for
+  everyone; installed as a platform, distributable air-gapped; distributed as a git
+  repository; harness engineering; extensible core). `PRINCIPLES.md` is the summary and index,
+  `principles/NN-*.md` holds one document per principle.
+- `principles_version: 2`: principle 8, **User-level by design: repository-level wins** —
+  every hub component yields wholesale to an equivalent repository-level harness, declared
+  in `.harness.toml` or found by name or text; only the developer's own credentials never
+  yield: the credential-file denies (`core/guard.d/20-credentials`, `core/permissions`) and
+  the `# never-yields:` preludes (commands that print a stored credential, the ask on writing
+  `.harness.toml`). Checks: the `yields` taxonomy facet and lint rule, guard rows for
+  `.harness.toml`, `harness repo`.
+- `principles_version: 3`: principles 9 and 10. **Deterministic by construction** — any
+  output reproducible from structured input (ticket bodies, facts JSON, rendered files,
+  release artifacts, the built guard) is produced by a script with goldens or unit tests and
+  named in the skill as the only way; the model supplies judgement and input, and judgement
+  outputs keep a shape a script or guard row checks. **Composable bundles** — one canonical
+  source per component, shared through declared dependencies, other bundles' CLIs and
+  inlined marked blocks kept identical by `bundles/core/lib/sync_inline.py`; skill fragments
+  are for org overlays only. Existing checks: render-determinism smoke, guard-build `cmp`,
+  pack unit tests, create-ticket and k8s goldens, `stability` and `fragments-target` lint,
+  `sync_inline.py --check`. Follow-ups (roadmap): `work-ticket` and `gdoc` suites,
+  `stability` at `beta`, helper bodies outside markers, shared Jira facts, `tests-boilerplate`.
+  Resolves the principle 1 open question on a shared python helper library.
+- `principles_version: 4`: principle 2, **humans decide; an agent acts on an explicit
+  main-thread request** — replaces "agents never merge PRs/MRs and never change ticket or issue
+  state". Merging, approving, closing, reopening or readying a PR/MR, closing or reopening an
+  issue and transitioning a ticket stay human decisions; an agent carries one out only when the
+  user explicitly asks for it in the main thread, and the guard confirms every such call (ask).
+  Subagents never do it: the guard denies when the hook input identifies a subagent caller and
+  falls back to ask on providers that cannot identify one. Closing keywords stay denied.
+  Checks: guard sections 50, 60, 70 rows (main ask, subagent deny), landing with the guard
+  change; until then the current guard decisions apply. Follow-ups (#67): guard, rules and
+  docs, skills.
+- `principles_version: 5`: principle 2, "Closing keywords stay denied" gains its one
+  exception (part 04 of #80): in a repository whose tracker is GitHub Issues, the one PR to the
+  default branch may close its `agent-worked` issue, because the issue then closes only when a
+  human merges that PR. A compliant example, a narrower non-compliant one (commits, PR titles,
+  sub PRs, issue text, Jira keys) and a "How it is checked" row (section 41 rows, the
+  `issue.close_on_merge` goldens) come with it. The summary statement in `PRINCIPLES.md`
+  ("humans decide … issue and ticket state") is unchanged. Principle 9's read-back example
+  now names the `closingIssuesReferences` read-back.
+
+### Docs
+
+- `/work-ticket` CI recommendations for GitHub stacks (part 03 of #93): the Actions wording in
+  `references/github.md` §6 gated heavy jobs with a bare `github.base_ref == …default_branch`,
+  which also skips them on `push` and `workflow_dispatch`; it now names the event-aware
+  condition, the `edited` trigger for parts retargeted to the default branch and the separate
+  `concurrency` group that keeps PR-body rewrites from cancelling a full run.
+  `references/mr-description.md` points GitHub repositories there. The hub's own `ci.yml`
+  follows it: the full `test` job runs one Python per row (ubuntu with 3.12 and with the newest
+  release, 3.15; macOS with the stock `/usr/bin/python3`) with `harness test --jobs auto`, only
+  on PRs into `main`, pushes, dispatches and release calls; stack parts run lint, gate and docs.
+  The 3.9 floor is no longer a setup-python build: `ubuntu-latest` moved to 26.04, which has no
+  3.9 (end-of-life upstream), so the floor is tested where it is a real system python, and the
+  macOS row warns when Apple's stock python3 moves past the floor. The `smoke` job folds into `test` (its suites
+  already ran there; the entry-point bootstrap step moves over) and `render` into `docs`.
+- Governance text for the GitHub Issues close-on-merge exception (part 04 of #80): every
+  statement that said closing keywords are denied everywhere now names the one exception (the
+  PR to the default branch of a repository whose tracker is GitHub Issues may close its
+  `agent-worked` `#N` when `github.close_issue_on_merge` is on) and keeps the rest
+  mention-only (Jira keys, commits, PR titles, sub PRs, issue text, API payloads, GitLab, the
+  fork flow). [governance §4](docs/governance.md#4-closing-keywords-are-denied) gains the
+  exception bullet; [getting started](docs/getting-started.md),
+  [repository-level harnesses](docs/repo-level.md) (`tracker`), `SECURITY.md` (closing-keyword
+  row), the github and ticket-workflow bundle pages (deny list, troubleshooting row "An issue
+  closed itself on merge") follow. `/create-ticket`: non-negotiable 5 and the `render-ticket.py`
+  docstring say issue text only mentions `#N`. The `Auto` agent's brief, the
+  ticket-workflow rule (`rules/75-ticket-workflow.md`) and the `bootstrap-repo` skill and
+  standard (PR template row) state the exception.
+- [docs/bundles/supply-chain.md](docs/bundles/supply-chain.md): the hand-written body (the
+  `supply` verbs and exit codes, skills and agents, guard section 38, the optional tools, a
+  `[supply_chain]` example with documentation values) and Troubleshooting rows for audit
+  `unavailable`/`partial` (exit 1) and exit 3 (no detected ecosystem could be audited, and the
+  other unsupported inputs), `supply verify` exit 2 (identity, anchoring, `unverifiable`,
+  `--github`), `supply ci` false positives and tags flagged by `supply pins`. `SECURITY.md`: a
+  threat-model row for unpinned or unverified code, outbound-call rows for `supply audit`,
+  `supply verify` and `supply sbom IMAGE`, and `security` among the domains a repository can
+  own (every rule of section 38; the `~/.sigstore/` key deny never yields).
+  [docs/roadmap.md](docs/roadmap.md): `supply-chain` shipped (experimental; the section keeps
+  the design as planned and points to the bundle page), bands `38` and `35` (pipe-to-shell)
+  in use, its config keys moved to the shipped list,
+  S4b covers `supply-architect`;
+  [docs/reference/security.md](docs/reference/security.md) marks it shipped; README names
+  the supply chain and the security track.
+- [docs/roadmap.md](docs/roadmap.md): the Security track. `supply-chain` (#51) is its first
+  bundle and supersedes the planned `toolchain` (guard band `38`; the P2 row becomes a pointer,
+  the proposed `code` domain is dropped, `toolchain.*` keys become `supply_chain.*`, env prefix
+  `SUPPLY_`); candidates `appsec`, `vuln`, `iam`, `privacy` and `compliance` reserve bands `39`,
+  `42`–`44` and `46`; the SAST and SBOM rows of the rejected table say what replaces them.
+- [docs/reference/security.md](docs/reference/security.md): the framing for the security bundle
+  family. Nine disciplines mapped to domain, function and posture with their architect /
+  develop / operate components and what is out of scope for a user-level harness; the rule for
+  `security` versus a system's own domain (`secrets` stays `base`, Kubernetes posture review
+  stays `kubernetes`); a NIST CSF crosswalk to the `function` facet (no new values); the
+  invariants every security bundle keeps; the family with guard bands `38`, `39`, `42`–`44`,
+  `46` and config and env prefixes; and author guidance for verification-bypass denies and their
+  test rows. Linked from the README reference row and from `SECURITY.md`.
+- [docs/bundles/lessons.md](docs/bundles/lessons.md): the lessons loop (signals, review,
+  reflect and record, reuse, human promotion), the lifecycle of a record, the per-provider
+  matrix (claude and gemini enforce both hooks, copilot the prompt hook only, codex and
+  opencode advisory) and troubleshooting. Principle 6 "What it means in this repo" names the
+  loop as the routine form of the steering loop, with two "How it is checked" rows (no
+  `principles_version` bump); ARCHITECTURE §3 and the roadmap list prefix `15` (rule only).
+- [docs/roadmap.md](docs/roadmap.md): planned bundles and extensions by tranche (P0 coverage
+  gaps and lint sensors; core git and shell hygiene, `run-checks`, `worktree`, Jira Cloud, the
+  `ci` bundle; then the secret-tooling, toolchain, containers, release, cloud, iac, db, hosts
+  and digest bundles), the guard prefix bands reserved for them, two proposed taxonomy domains and the
+  rejected candidates. Linked from README and ARCHITECTURE §3.
+- [docs/roadmap.md](docs/roadmap.md): the SRE track — three new bundles (`obs` for
+  observability backends, `incident` for triage, timelines, postmortems and runbooks, `slo`
+  for SLOs, burn-rate rules and backup/DR review), the `operations` taxonomy domain, guard
+  prefixes 32–34, the pull-forward order `ci` → `iac` → `cloud`, the `k8s` and `core`
+  extensions and the slice plan; the observability row is un-deferred as `obs` and the
+  ADR/runbook row reshaped into `/draft-adr` and `incident runbook`.
+- CONTRIBUTING: "Stability levels" (experimental, beta, stable, deprecated), linked from
+  concepts "Bundles".
+- Principle 6 open questions: declaring inferential sensors that live in provider features is
+  resolved by the `provider-feature` sensor kind. Principle 2 open questions: the bootstrap
+  smoke's elapsed seconds and bootstrap's remaining-minutes line are the time-to-first-useful-
+  session proxies. Doc-only: the normative statements are unchanged, so `principles_version`
+  stays 1.
+- Principle 6 "How it is checked" (part 05 of #80): the `issue` gate row describes
+  `--base-is-default`. In a PR into the default branch a closing keyword is accepted only
+  before the bare `#N` of the body's first `Issue: #N` line; every other closing reference
+  still fails. A checks-table refinement, so `principles_version` is unchanged.
+
+- [docs/distribution.md](docs/distribution.md#cadence-and-support): release cadence, support
+  policy (latest minor only), deprecation and release-notes rules, and how to verify a
+  release; SECURITY.md "Supported versions" matches (#115).
+
 ## [0.1.0] - 2026-09-30
 
-Initial public release.
+Initial public release (not tagged; 0.2.0 is the first tagged release).
 
 ### Added
 
@@ -1617,5 +1649,5 @@ Initial public release.
 - Documentation: getting started, concepts, governance, per-bundle and per-provider pages
   with generated regions, runbooks and reference pages.
 
-[Unreleased]: https://github.com/matt-kh/harness-hub/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/matt-kh/harness-hub/releases/tag/v0.1.0
+[Unreleased]: https://github.com/matt-kh/harness-hub/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/matt-kh/harness-hub/releases/tag/0.2.0
