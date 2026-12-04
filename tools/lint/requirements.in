@@ -2,3 +2,4 @@
 # .pre-commit-config.yaml in step). Regenerate requirements.txt after changing this file.
 ruff==0.17.6
 mypy==1.19.1
+zizmor==1.33.1 ; python_version >= "3.11"  # workflow linter; needs 3.11+, CI runs 3.12

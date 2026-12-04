@@ -51,7 +51,7 @@ git clone git@github.com:<you>/harness-hub.git && cd harness-hub
 git config user.email "<id>+<login>@users.noreply.github.com"   # the gate rejects other addresses
 make install        # pre-commit hooks: pre-commit, commit-msg, pre-push (unit + smoke only)
 make test           # bin/harness test — guard rows, engine unit tests, bundle tests (~5 min serial; `bin/harness test --jobs auto` runs them in parallel; run before pushing guard/skill changes)
-make lint-tools     # once: pinned ruff + mypy into .venv-lint (dev-only, never an install path)
+make lint-tools     # once: pinned ruff, mypy, zizmor into .venv-lint (dev-only, never an install path)
 make lint           # ruff ratchet + mypy, bin/harness lint, Markdown link check
 make gate           # private-identifier gate + its self-test
 make docs           # bin/harness docs check (generated regions are current)
@@ -82,6 +82,10 @@ pinned by hash in `tools/lint/requirements.txt`. CI's `lint` job, the pre-commit
     new path in the same change, or it counts as a new file.
 
   Look at one file with `ruff check --config ruff.toml FILE`. Formatting is not enforced yet.
+- **zizmor** audits `.github/workflows/` for security problems (template injection,
+  persisted credentials, unpinned or impostor actions). It needs python 3.11 or newer, so
+  `make lint` skips it on older pythons; CI always runs it, with the online audits. A finding
+  that is intended gets an inline `# zizmor: ignore[<rule>]` with the reason.
 - **mypy** checks the files listed in `mypy.ini` against python 3.9, with no baseline. The
   pin stays below mypy 2, the first release that cannot target 3.9.
   `tests/unit/test_lint_tools.py` keeps the pre-commit versions equal to
@@ -340,8 +344,10 @@ Versioning is [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html): annotated tag
 Tags are bare SemVer, no `v` prefix; a `v`-prefixed tag is ignored by the release workflow.
 Pushing the tag is the release: `.github/workflows/release.yml` runs the
 preflight (`harness release check`), the full CI suite, `harness pack --self-extract` with the
-four tool platforms, a `.run` install smoke, and publishes the GitHub Release with the notes
-from this CHANGELOG section and build provenance. Before 1.0 a minor release may change config
+four tool platforms, an SPDX SBOM (scanned by osv-scanner), a `.run` install smoke, and
+publishes the GitHub Release with the notes from this CHANGELOG section, build-provenance and
+SBOM attestations, and a keyless cosign signature for every asset (SECURITY.md "Verifying a
+release"). Before 1.0 a minor release may change config
 with migration notes; deprecated keys warn for two minors, then error. The cadence and
 support window users rely on are in [distribution](docs/distribution.md#cadence-and-support).
 
@@ -356,9 +362,23 @@ support window users rely on are in [distribution](docs/distribution.md#cadence-
 
    ```sh
    git switch main && git pull --ff-only
-   git tag -a X.Y.Z -m "harness-hub X.Y.Z"
+   git tag -s X.Y.Z -m "harness-hub X.Y.Z"    # signed; plain -a still releases, with a warning
    make release-check TAG=X.Y.Z
    ```
+
+   A signed tag must verify against a key committed in the repository; the release check
+   fails on one that does not. Set signing up once, then add your public key in a PR:
+
+   ```sh
+   # SSH key (what GitHub uses for commit signing too)
+   git config --global gpg.format ssh
+   git config --global user.signingkey ~/.ssh/id_ed25519.pub
+   echo "<id>+<login>@users.noreply.github.com $(cut -d' ' -f1,2 ~/.ssh/id_ed25519.pub)" >> .github/allowed_signers
+   # or OpenPGP: gpg --armor --export <key id> >> .github/release-keys.asc
+   ```
+
+   Every listed key may sign any release tag: the check does not match the principal to the
+   tagger, so adding a key to either file is a maintainer decision reviewed like code.
 
 4. **Push the tag**: `git push origin X.Y.Z`. The `release` workflow does the rest; a tag
    name that is not bare SemVer 2.0.0 (`v1.2.3` included) ends green with every job skipped.
@@ -370,6 +390,8 @@ support window users rely on are in [distribution](docs/distribution.md#cadence-
    gh attestation verify /tmp/rel/harness-hub-X.Y.Z.bundle -R matt-kh/harness-hub
    sh /tmp/rel/harness-hub-X.Y.Z.run --check && (cd /tmp/rel && shasum -a 256 -c SHA256SUMS)
    ```
+
+   Then run the `cosign verify-blob` and SBOM lines from SECURITY.md "Verifying a release".
 
 Pre-releases: `VERSION` must equal the pre-release string exactly (`1.3.0-rc.1`) and the
 CHANGELOG section is `## [1.3.0-rc.1] - YYYY-MM-DD`; the GitHub release is marked

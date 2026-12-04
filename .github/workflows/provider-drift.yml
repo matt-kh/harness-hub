@@ -25,11 +25,14 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
       - name: Install the latest provider CLIs
-        run: |
+        # unpinned on purpose: this job exists to compare the newest releases with provider.toml
+        run: |  # zizmor: ignore[adhoc-packages]
           for pkg in @anthropic-ai/claude-code @google/gemini-cli @github/copilot @openai/codex opencode-ai; do
             npm install -g --no-fund --no-audit "$pkg" || echo "::warning::npm install $pkg failed"
           done

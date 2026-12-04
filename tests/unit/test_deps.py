@@ -3,7 +3,9 @@ and the shell scanner behind the `dependencies` lint rule finds what scripts inv
 from __future__ import annotations
 
 import ast
+import glob
 import os
+import re
 import sys
 import unittest
 
@@ -114,6 +116,25 @@ myfn() { inner; }
         rep = lint.Report()
         lint.lint_dependencies(hub, rep)
         self.assertEqual(rep.warnings, [])
+
+
+
+class VendoredMetadataTest(unittest.TestCase):
+    """The release SBOM finds the vendored tomli through its dist-info; the versions agree."""
+
+    def test_tomli_dist_info_matches_the_copy(self):
+        vendor = os.path.join(ENGINE, "_vendor")
+        infos = glob.glob(os.path.join(vendor, "tomli-*.dist-info"))
+        self.assertEqual(len(infos), 1, infos)
+        with open(os.path.join(infos[0], "METADATA"), encoding="utf-8") as fh:
+            meta = fh.read()
+        with open(os.path.join(vendor, "tomli", "__init__.py"), encoding="utf-8") as fh:
+            code = re.search(r'__version__ = "([^"]+)"', fh.read()).group(1)
+        with open(os.path.join(vendor, "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()
+        self.assertIn("Version: %s\n" % code, meta)
+        self.assertTrue(infos[0].endswith("tomli-%s.dist-info" % code), infos[0])
+        self.assertIn("| `tomli/` | %s |" % code, readme)
 
 
 if __name__ == "__main__":

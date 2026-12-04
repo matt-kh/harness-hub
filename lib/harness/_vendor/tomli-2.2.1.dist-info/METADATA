@@ -1,0 +1,6 @@
+Metadata-Version: 2.1
+Name: tomli
+Version: 2.2.1
+Summary: A lil' TOML parser (vendored copy, unmodified; see ../README.md)
+Home-page: https://github.com/hukkin/tomli
+License: MIT

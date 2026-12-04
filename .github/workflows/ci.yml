@@ -8,8 +8,12 @@ on:
     # (the test job ignores every other edit)
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
-  # called by release.yml (job checks) so a release runs the same suite; secrets: inherit there
+  # called by release.yml (job checks) so a release runs the same suite; the gate's secret is passed explicitly
   workflow_call:
+    secrets:
+      GATE_PRIVATE_DENYLIST:  # pragma: allowlist secret
+        description: "private-identifier patterns for the gate job (optional)"
+        required: false
 
 permissions:
   contents: read
@@ -30,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -65,6 +71,19 @@ jobs:
         run: python3 tools/lint/ruff_ratchet.py
       - name: mypy
         run: mypy
+      - name: zizmor (workflow security lint, online audits with the job token)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor .github/workflows/
+      - name: Install osv-scanner from tools/osv-scanner.lock.json (sha256-verified)
+        env:
+          HARNESS_OFFLINE: "0"  # this step downloads the pinned archive
+        run: |
+          bin/harness install osv-scanner --dest "$RUNNER_TEMP/bin" --yes --config "$CI_CONFIG"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: osv-scanner (known vulnerabilities in the hash-pinned dev tools)
+        # the engine has no dependencies; the release workflow scans the SBOM of the shipped tree
+        run: osv-scanner scan source -L tools/lint/requirements.txt
       - name: harness lint
         run: bin/harness lint
       - name: Markdown links
@@ -95,6 +114,8 @@ jobs:
             python: system
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: matrix.python != 'system'
         with:
@@ -151,6 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -201,6 +223,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
