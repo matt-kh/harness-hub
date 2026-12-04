@@ -212,7 +212,7 @@ def _secret_sizes(obj):
     return out
 
 
-_EXTRA_WARNED = []
+_EXTRA_WARNED: list = []
 
 
 def _usable_extra(extra_re):
@@ -286,7 +286,7 @@ def redact_text(text, extra_re=None):
 
 # extra token shapes (k8s.redact_extra_re) every redacted output also replaces. Compiled on
 # first use by a redacting path, so a bad value only fails the commands that redact.
-_EXTRA_RE_CACHE = []
+_EXTRA_RE_CACHE: list = []
 
 
 def _extra_re():

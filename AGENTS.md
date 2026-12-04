@@ -16,7 +16,8 @@ symlink to this file.
 ```sh
 make install        # pre-commit hooks (pre-commit, commit-msg, pre-push)
 make test           # bin/harness test: guard rows, unit, bundle, skill, provider, smoke suites
-make lint           # bin/harness lint + tools/gate/check-links.sh
+make lint-tools     # once: pinned ruff + mypy into .venv-lint (dev-only)
+make lint           # ruff ratchet + mypy (lint-python), bin/harness lint, tools/gate/check-links.sh
 make gate           # tools/gate/private-ids.sh, companions.sh (vs origin/main) + their self-tests
 make docs           # bin/harness docs check (generated regions are current)
 make docs-generate  # bin/harness docs generate, after changing manifests, CLI or guard rules
@@ -40,6 +41,7 @@ make render-check   # render twice into one fresh HOME; diff must be empty
 | `profiles/` | named bundle and provider selections |
 | `tools/*.lock.json` | pinned tool downloads (version, URL, sha256 per os/arch) |
 | `tools/gate/` | private-identifier gate, companion-file gate and Markdown link check |
+| `tools/lint/` | dev-only ruff and mypy pins (hash-locked) and the ruff ratchet baseline; see CONTRIBUTING "Python lint and types" |
 | `tests/` | unit tests, fakes, fixtures, smoke scripts |
 | `docs/` | hand-written pages with generated regions |
 | `principles/` | one document per principle |

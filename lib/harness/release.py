@@ -207,10 +207,10 @@ def check(home: str, tag: Optional[str] = None, remote: str = "origin", branch: 
                         % ((head or "?")[:7], (commit or "?")[:7]))
     # 7. on REMOTE/BRANCH
     if fetch:
-        rc, _o, e = _git(root, ["fetch", "--quiet", remote, branch])
+        rc, _o, err = _git(root, ["fetch", "--quiet", remote, branch])
         if rc != 0:
             warnings.append("git fetch %s %s failed (%s); checked the local %s/%s ref"
-                            % (remote, branch, (e.strip().splitlines() or ["rc=%d" % rc])[-1], remote, branch))
+                            % (remote, branch, (err.strip().splitlines() or ["rc=%d" % rc])[-1], remote, branch))
         ref = "refs/remotes/%s/%s" % (remote, branch)
         if not _rev(root, ref):
             problems.append("%s/%s is unknown; fetch it (git fetch %s %s) or pass --no-remote for a local rehearsal"

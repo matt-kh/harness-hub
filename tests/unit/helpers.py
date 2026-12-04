@@ -12,6 +12,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from typing import Optional
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LIB = os.path.join(REPO, "lib")
@@ -27,7 +28,7 @@ _ENV_KEYS = ("HOME", "HARNESS_BUNDLES_ROOT", "HARNESS_CONFIG", "HARNESS_HOME", "
 class HubTestCase(unittest.TestCase):
     """Temp HOME + copied fixture bundles + a config file in the temp dir."""
 
-    config_text = None  # override per test class; default = fixtures/harness.fixture.toml
+    config_text: Optional[str] = None  # override per test class; default = fixtures/harness.fixture.toml
 
     def setUp(self) -> None:
         # commands print progress; keep the unittest output readable (HARNESS_TEST_VERBOSE=1 shows it)

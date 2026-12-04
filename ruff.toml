@@ -1,0 +1,24 @@
+# ruff lint configuration (dev-only tool; the engine stays python stdlib only).
+# Strict rules: every new Python file passes them with no exemption.
+# Legacy findings are counted in tools/lint/ruff-baseline.json; tools/lint/ruff_ratchet.py fails when
+# a count grows or a new file has findings. Run ruff through that script, not directly.
+# Formatting is not enforced yet (issue #117 decision).
+target-version = "py39"
+line-length = 120
+extend-exclude = [
+  # pack templates: files with {{ placeholders }}, rendered by repoboot, not Python code here
+  "bundles/repo-bootstrap/skills/bootstrap-repo/scripts/tests/packs",
+]
+
+[lint]
+# pyflakes, pycodestyle errors, bugbear, bandit (security)
+select = ["E4", "E7", "E9", "F", "B", "S"]
+ignore = [
+  "S603",  # subprocess call without shell=True: these CLIs run tools by design, with argv lists
+  "S607",  # partial executable path: tools are resolved from PATH on purpose (git, gh, kubectl)
+]
+
+[lint.per-file-ignores]
+# tests assert, use fixed temp paths and synthetic secrets
+"**/tests/**" = ["S101", "S105", "S106", "S108"]
+"tests/**" = ["S101", "S105", "S106", "S108"]

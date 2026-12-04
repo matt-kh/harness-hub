@@ -77,9 +77,9 @@ def run(ctx: Any, matrix: bool = False) -> int:
     hub = ctx.hub()
     from . import sync
 
-    rows = sync.classify(hub, hub.active_providers)
+    sync_rows = sync.classify(hub, hub.active_providers)
     counts: Dict[str, int] = {}
-    for r in rows:
+    for r in sync_rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
     rc, rev, _ = run_argv(["git", "-C", hub.home, "rev-parse", "--short", "HEAD"], timeout=5)
     info = {
@@ -105,7 +105,7 @@ def run(ctx: Any, matrix: bool = False) -> int:
     for p in hub.active_providers:
         print("applied    %-9s %s" % (p.name, info["applied"][p.name] or "never"))
     print("drift      " + ", ".join("%d %s" % (counts.get(k, 0), k) for k in ("clean", "drifted", "missing", "foreign")))
-    for r in rows:
+    for r in sync_rows:
         if r["status"] in ("drifted", "missing"):
             print("           %s %s" % (r["status"], tilde(r["path"])))
     return 0

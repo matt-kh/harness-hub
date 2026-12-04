@@ -55,6 +55,16 @@ jobs:
           exit $rc
       - name: py_compile
         run: git ls-files -z -- '*.py' | xargs -0 -r python3 -m py_compile
+      - name: Install Python lint tools (pinned by hash)
+        # dev-only tools in a throw-away venv; the engine itself stays python stdlib only
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/lint/requirements.txt
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+      - name: ruff (ratchet on tools/lint/ruff-baseline.json)
+        run: python3 tools/lint/ruff_ratchet.py
+      - name: mypy
+        run: mypy
       - name: harness lint
         run: bin/harness lint
       - name: Markdown links

@@ -255,7 +255,7 @@ def lint_bundle(b: M.Bundle, all_bundles: Dict[str, M.Bundle], schema: Dict[str,
     step_ids = [s.get("id") for s in b.manual_steps]
     check_ids = [c.get("id") for c in b.doctor_checks]
     for label, ids in (("manual_steps", step_ids), ("doctor_checks", check_ids)):
-        dup = sorted(set(i for i in ids if ids.count(i) > 1))
+        dup = sorted(set(i for i in ids if ids.count(i) > 1), key=str)
         for d in dup:
             rep.err("%s: duplicate %s id %s" % (where, label, d))
     for c in b.doctor_checks:
@@ -281,9 +281,9 @@ def lint_bundle(b: M.Bundle, all_bundles: Dict[str, M.Bundle], schema: Dict[str,
             name = os.path.basename(rel.rstrip("/"))
             if meta.get("name") and meta["name"] != name:
                 rep.warn("%s: %s/SKILL.md name %r differs from the directory" % (where, rel, meta["name"]))
-    for rel in (b.permissions_file(), b.mcp_file()):
-        if rel and not os.path.isfile(b.rel(rel)):
-            rep.err("%s: provides %s which does not exist" % (where, rel))
+    for opt_rel in (b.permissions_file(), b.mcp_file()):
+        if opt_rel and not os.path.isfile(b.rel(opt_rel)):
+            rep.err("%s: provides %s which does not exist" % (where, opt_rel))
     for name, target in b.bins():
         if not os.path.isfile(b.rel(target)):
             rep.err("%s: bin %s -> %s does not exist" % (where, name, target))
@@ -299,10 +299,10 @@ def lint_bundle(b: M.Bundle, all_bundles: Dict[str, M.Bundle], schema: Dict[str,
         if rc != 0:
             rep.err("%s: bash -n %s: %s" % (where, rel, err.strip().splitlines()[0] if err.strip() else rc))
         for i, line in enumerate((read_text(full) or "").splitlines(), 1):
-            s = line.strip()
-            if not s.startswith("# rule:"):
+            text_line = line.strip()
+            if not text_line.startswith("# rule:"):
                 continue
-            m = RULE_LINE_RE.match(s)
+            m = RULE_LINE_RE.match(text_line)
             if not m:
                 rep.err("%s: %s:%d malformed rule comment (want '# rule: <pattern> -> <decision> : <reason>')" % (where, rel, i))
             elif m.group("dec") in ("deny", "ask") and not ALTERNATIVE_RE.search(m.group("reason")):
@@ -956,17 +956,17 @@ def lint_yields(b: M.Bundle, rep: Report) -> None:
                 s = line.strip()
                 if not re.match(r"^#\s*repo-override:", s):
                     continue
-                m = T.REPO_OVERRIDE_RE.match(s)
-                if not m:
+                ov = T.REPO_OVERRIDE_RE.match(s)
+                if not ov:
                     rep.err("%s %s:%d malformed repo-override comment; write "
                             "`# repo-override: NAME = \"default\" -> effect`" % (where, c.ref, i))
-                elif m.group("name") in T.REPO_OVERRIDE_DENY:
+                elif ov.group("name") in T.REPO_OVERRIDE_DENY:
                     rep.err("%s %s:%d %s is a client/engine path or credential setting, settable only from the "
-                            "developer's own environment; remove the comment" % (where, c.ref, i, m.group("name")))
-                elif not T.REPO_OVERRIDE_PREFIX_RE.match(m.group("name")):
+                            "developer's own environment; remove the comment" % (where, c.ref, i, ov.group("name")))
+                elif not T.REPO_OVERRIDE_PREFIX_RE.match(ov.group("name")):
                     rep.err("%s %s:%d %s cannot be a repo override: a repository may set only WORK_TICKET_* names; "
                             "rename it WORK_TICKET_<NAME>, or leave it settable from the developer's environment "
-                            "only and remove the comment" % (where, c.ref, i, m.group("name")))
+                            "only and remove the comment" % (where, c.ref, i, ov.group("name")))
             if c.yields == "declaration" and lines:
                 head = T.guard_head(text)
                 for ln, code in head["stray"]:
@@ -1168,7 +1168,7 @@ def lint_hooks_events(b: M.Bundle, providers: Optional[Dict[str, M.Provider]], s
     where = "%s: hooks-events:" % b.name
     used: Set[str] = set()
     leaves = set(C.schema_leaf_keys(schema))
-    declared = set()
+    declared: Set[str] = set()
     for p in (providers or {}).values():
         declared.update(((p.target("hooks") or {}).get("events") or {}).keys())
     reserved = reserved_hook_names(providers)

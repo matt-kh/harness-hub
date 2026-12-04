@@ -1,20 +1,33 @@
 # harness-hub developer loop. Every target delegates to bin/harness or tools/gate.
-.PHONY: all test lint gate docs docs-generate render-check install release-check release-build
+.PHONY: all test lint lint-python lint-tools gate docs docs-generate render-check install release-check release-build
 
 HARNESS    ?= bin/harness
 CI_CONFIG  ?= tests/fixtures/harness.ci.toml
 RENDER_TMP ?= $(or $(TMPDIR),/tmp)/harness-render-check
 TAG        ?=
 TOOLS      ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64
+# dev-only Python lint tools (ruff, mypy), pinned by hash; never part of an install path
+LINT_VENV  ?= .venv-lint
 
 all: lint test gate docs
 
 test:
 	@$(HARNESS) test
 
-lint:
+lint: lint-python
 	@$(HARNESS) lint
 	@tools/gate/check-links.sh
+
+# ruff through the ratchet (tools/lint/ruff-baseline.json only goes down) and mypy (mypy.ini).
+# Uses the tools from `make lint-tools` when present, else ruff and mypy on PATH.
+lint-python:
+	@PATH="$(CURDIR)/$(LINT_VENV)/bin:$$PATH" python3 tools/lint/ruff_ratchet.py
+	@PATH="$(CURDIR)/$(LINT_VENV)/bin:$$PATH" mypy
+
+lint-tools:
+	@python3 -m venv $(LINT_VENV)
+	@$(LINT_VENV)/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/lint/requirements.txt
+	@$(LINT_VENV)/bin/ruff --version && $(LINT_VENV)/bin/mypy --version
 
 gate:
 	@tools/gate/private-ids.sh

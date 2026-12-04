@@ -8,6 +8,20 @@ prints every one between your applied version and the new one.
 
 ## [Unreleased]
 
+### Added
+
+- **Python lint and types in CI** (#117). The `lint` job, the pre-commit hooks and
+  `make lint` now run ruff and mypy over the engine, the bundle CLIs, the tests and the tools.
+  Both are dev-only, pinned by hash in `tools/lint/requirements.txt`, and target python 3.9;
+  the engine stays standard-library only.
+  - ruff's 137 legacy findings are counted in `tools/lint/ruff-baseline.json`. New files must
+    be clean, changed files may not add findings, and the counts only go down.
+  - mypy runs with no baseline. The few existing type errors were fixed, with no behaviour
+    change.
+
+  `make lint-tools` installs the pinned tools into `.venv-lint`. See CONTRIBUTING "Python
+  lint and types".
+
 ## [0.2.0] - 2026-12-04
 
 0.2.0 is the first tagged release. It holds everything since the 0.1.0 snapshot of

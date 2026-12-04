@@ -447,7 +447,7 @@ def cli_body() -> str:
     try:
         parser = cli.build_parser()
         parts = ["### harness\n", "```text\n%s```\n" % _help(parser)]
-        sub = [a for a in parser._actions if a.__class__.__name__ == "_SubParsersAction"][0]
+        sub: Any = [a for a in parser._actions if a.__class__.__name__ == "_SubParsersAction"][0]
         for name, _h in cli.COMMANDS:
             sp = sub.choices[name]
             parts.append("### harness %s\n" % name)

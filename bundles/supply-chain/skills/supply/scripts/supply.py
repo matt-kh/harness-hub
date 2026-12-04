@@ -177,7 +177,7 @@ def _secret_sizes(obj):
     return out
 
 
-_EXTRA_WARNED = []
+_EXTRA_WARNED: list = []
 
 
 def _usable_extra(extra_re):
@@ -377,8 +377,8 @@ def red_deep(o):
     return walk(o)
 
 
-_EXCLUDE = []
-_REGISTRIES = []
+_EXCLUDE: list = []
+_REGISTRIES: list = []
 
 
 def exclude_re():

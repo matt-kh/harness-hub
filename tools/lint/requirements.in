@@ -1,0 +1,4 @@
+# Dev-only Python lint tools for make lint-python, CI and pre-commit (keep the versions in
+# .pre-commit-config.yaml in step). Regenerate requirements.txt after changing this file.
+ruff==0.17.6
+mypy==1.19.1

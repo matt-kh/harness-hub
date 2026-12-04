@@ -62,7 +62,7 @@ def execute(plan: Plan, hub: Any, homes: Dict[str, str], dry_run: bool = False,
             log=print) -> Dict[str, Any]:
     """Write every item with ``write``; update the state of every item. Returns a report."""
     root = backup_root()
-    report = {"written": 0, "removed": 0, "backups": 0, "backup_dir": None}
+    report: Dict[str, Any] = {"written": 0, "removed": 0, "backups": 0, "backup_dir": None}
     if dry_run:
         return report
     stop_at = [os.path.expanduser(h) for h in homes.values() if h]
