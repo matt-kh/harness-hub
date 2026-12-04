@@ -15,7 +15,7 @@ from harness import release as R
 from harness.util import HarnessError
 
 GIT_ENV = {
-    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
+    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "0",
     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
 }
@@ -144,27 +144,69 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertEqual(res["signature"], "unverifiable")
         self.assertTrue(any(".github/allowed_signers does not exist" in w for w in res["warnings"]), res["warnings"])
 
-    def test_openpgp_signed_tag_verifies_against_release_keys(self):
+    def gpg_key(self, name):
+        """A fresh OpenPGP key in its own GNUPGHOME; returns (env for signing, armoured public key)."""
         if not shutil.which("gpg"):
             self.skipTest("gpg not on PATH")
-        home = os.path.join(self.tmp, "gnupg")
+        home = os.path.join(self.tmp, "gnupg-" + name)
         os.mkdir(home, 0o700)
         env = dict(os.environ, GNUPGHOME=home)
         if shutil.which("gpgconf"):  # stop the agent the key generation starts
             self.addCleanup(subprocess.run, ["gpgconf", "--kill", "all"], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        uid = "%s <%s@example.com>" % (name, name)
         gpg = ["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", ""]
-        subprocess.run(gpg + ["--quick-gen-key", "t <t@example.com>", "ed25519", "sign", "never"],
+        subprocess.run(gpg + ["--quick-gen-key", uid, "ed25519", "sign", "never"],
                        env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        pub = subprocess.run(["gpg", "--batch", "--armor", "--export", "t@example.com"], env=env, check=True,
-                             stdout=subprocess.PIPE).stdout.decode()
-        self.write(".github/release-keys.asc", pub)
-        self.release("1.3.0", tag=False)
-        subprocess.run(["git", "tag", "-s", "1.3.0", "-m", "harness-hub 1.3.0"], cwd=self.repo, env=env,
-                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        pub = subprocess.run(["gpg", "--batch", "--armor", "--export", "%s@example.com" % name], env=env,
+                             check=True, stdout=subprocess.PIPE).stdout.decode()
+        return env, pub
+
+    def gpg_signed_release(self, version, signer_env, keys):
+        self.write(".github/release-keys.asc", keys)
+        self.release(version, tag=False)
+        signer = os.path.basename(signer_env["GNUPGHOME"])[len("gnupg-"):] + "@example.com"
+        subprocess.run(["git", "tag", "-u", signer, "-m", "harness-hub " + version, version], cwd=self.repo,
+                       env=signer_env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def test_openpgp_signed_tag_verifies_against_release_keys(self):
+        env, pub = self.gpg_key("release")
+        self.gpg_signed_release("1.3.0", env, pub)
         res = self.check("1.3.0")  # verified with a throw-away keyring, not the signer's GNUPGHOME
         self.assertEqual(res["signature"], "ok", res)
+        self.assertTrue(res["ok"], res)
+
+    def test_openpgp_signed_tag_by_an_unlisted_key_is_a_problem(self):
+        env, _pub = self.gpg_key("intruder")
+        _other, listed = self.gpg_key("release")
+        self.gpg_signed_release("1.3.0", env, listed)
+        res = self.check("1.3.0")
+        self.assertEqual(res["signature"], "bad", res)
+        self.assertProblem(res, "does not verify")
+
+    def test_developer_trust_policy_does_not_fail_a_good_signature(self):
+        env, pub = self.gpg_key("release")
+        self.gpg_signed_release("1.3.0", env, pub)
+        policy = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "gpg.minTrustLevel", "GIT_CONFIG_VALUE_0": "fully"}
+        old = {k: os.environ.get(k) for k in policy}
+        os.environ.update(policy)
+        try:
+            res = self.check("1.3.0")
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertEqual(res["signature"], "ok", res)
+
+    def test_signature_marker_in_the_message_is_not_a_signature(self):
+        self.release("1.3.0", tag=False)
+        self.git("tag", "-a", "1.3.0", "-m", "quote:\n-----BEGIN PGP SIGNATURE-----\nnot one\n\nmore text")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        res = self.check("1.3.0")
+        self.assertEqual(res["signature"], "unsigned", res)
         self.assertTrue(res["ok"], res)
 
     def test_lightweight_tag(self):

@@ -3,7 +3,9 @@ and the shell scanner behind the `dependencies` lint rule finds what scripts inv
 from __future__ import annotations
 
 import ast
+import glob
 import os
+import re
 import sys
 import unittest
 
@@ -121,9 +123,6 @@ class VendoredMetadataTest(unittest.TestCase):
     """The release SBOM finds the vendored tomli through its dist-info; the versions agree."""
 
     def test_tomli_dist_info_matches_the_copy(self):
-        import glob
-        import re
-
         vendor = os.path.join(ENGINE, "_vendor")
         infos = glob.glob(os.path.join(vendor, "tomli-*.dist-info"))
         self.assertEqual(len(infos), 1, infos)

@@ -97,6 +97,11 @@ jobs:
       - name: The selected ref is the tagged commit (workflow_dispatch)
         if: github.event_name == 'workflow_dispatch'
         run: |
+          # the signer identity cosign certifies is release.yml@$GITHUB_REF: it must be the tag
+          if [ "$GITHUB_REF" != "refs/tags/$TAG" ]; then
+            echo "::error::dispatched on $GITHUB_REF, not refs/tags/$TAG; re-run with --ref $TAG"
+            exit 1
+          fi
           tagged=$(git rev-parse "$TAG^{commit}")
           if [ "$tagged" != "$GITHUB_SHA" ]; then
             echo "::error::the selected ref ($GITHUB_SHA) is not $TAG ($tagged); re-run with --ref $TAG so the CI suite tests the tagged commit"
@@ -179,16 +184,18 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: SBOM (SPDX JSON) of the shipped tree
         # What the bundle and the .run ship: the source at the tag (the vendored tomli is declared
-        # by its dist-info). Tests and the dev-only lint tools are not shipped content. The pinned
+        # by its dist-info). Tests, workflows and the dev-only lint tools are excluded: they are
+        # shipped in the bundle but are not runtime content. The pinned
         # gh/glab archives are upstream artefacts listed with their sha256 in SHA256SUMS.
         env:
           SYFT_CHECK_FOR_APP_UPDATE: "false"
         run: |
           name="harness-hub-${TAG:-dev}.spdx.json"
           syft scan dir:. --source-name harness-hub --source-version "${TAG:-dev}" \
-            --exclude './.git/**' --exclude './tests/**' --exclude './**/tests/**' --exclude './tools/lint/**' \
-            -o "spdx-json=$RUNNER_TEMP/rel/$name"
-          jq -e '.spdxVersion and (.packages | length > 0)' "$RUNNER_TEMP/rel/$name" > /dev/null
+            --exclude './.git/**' --exclude './.github/**' --exclude './tests/**' --exclude './**/tests/**' --exclude './tools/lint/**' \
+            -o "spdx-json@2.3=$RUNNER_TEMP/rel/$name"
+          jq -e '.spdxVersion == "SPDX-2.3" and any(.packages[]; .name == "tomli")' "$RUNNER_TEMP/rel/$name" > /dev/null \
+            || { echo "::error::SBOM is not SPDX 2.3 or misses the vendored tomli"; exit 1; }
           jq -r '"SBOM: " + (.packages | length | tostring) + " package(s)"' "$RUNNER_TEMP/rel/$name"
       - name: Install osv-scanner from tools/osv-scanner.lock.json (sha256-verified)
         run: bin/harness install osv-scanner --dest "$RUNNER_TEMP/bin" --yes --config "$CI_CONFIG"

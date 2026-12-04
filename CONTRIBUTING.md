@@ -377,6 +377,9 @@ support window users rely on are in [distribution](docs/distribution.md#cadence-
    # or OpenPGP: gpg --armor --export <key id> >> .github/release-keys.asc
    ```
 
+   Every listed key may sign any release tag: the check does not match the principal to the
+   tagger, so adding a key to either file is a maintainer decision reviewed like code.
+
 4. **Push the tag**: `git push origin X.Y.Z`. The `release` workflow does the rest; a tag
    name that is not bare SemVer 2.0.0 (`v1.2.3` included) ends green with every job skipped.
 5. **Verify** the published release:

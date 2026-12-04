@@ -73,53 +73,73 @@ def sbom_name(tag: str) -> str:
     return "harness-hub-%s.spdx.json" % tag
 
 
+def _signature_block(raw: str) -> str:
+    """The trailing signature block of a tag object (git appends it after the message), or ''."""
+    i = raw.rfind("\n-----BEGIN ")
+    if i < 0:
+        return ""
+    block = raw[i + 1:]
+    return block if block.rstrip().endswith("-----") else ""
+
+
 def verify_tag_signature(root: str, tag: str) -> Tuple[str, str]:
     """Return ``(status, detail)`` for TAG's signature: ``unsigned``, ``ok``, ``bad`` or
-    ``unverifiable`` (signed, but there is no key file at TAG or no tool to check it with)."""
-    _rc, raw, _e = _git(root, ["cat-file", "tag", "refs/tags/%s" % tag])
-    if "-----BEGIN SSH SIGNATURE-----" in raw:
-        fmt, keyfile = "ssh", ALLOWED_SIGNERS
-    elif "-----BEGIN PGP SIGNATURE-----" in raw:
-        fmt, keyfile = "openpgp", RELEASE_KEYS
-    elif "-----BEGIN" in raw and "SIGNATURE-----" in raw:
-        return "unverifiable", "signature format is neither SSH nor OpenPGP; sign with an SSH or OpenPGP key"
+    ``unverifiable`` (signed, but no key file at TAG, no tool, a timeout or an unsupported format).
+
+    The keys are read from TAG's own tree, which is trustworthy only because check 7 requires
+    TAG's commit to be on REMOTE/BRANCH (a reviewed main). The two checks depend on each other.
+    The verifier ignores the developer's own signing config (programs, trust level, keyring)."""
+    ref = "refs/tags/%s" % tag
+    _rc, raw, _e = _git(root, ["cat-file", "tag", ref])
+    block = _signature_block(raw)
+    if block.startswith("-----BEGIN SSH SIGNATURE-----"):
+        fmt, keyfile, tool = "ssh", ALLOWED_SIGNERS, "ssh-keygen"
+    elif block.startswith("-----BEGIN PGP SIGNATURE-----"):
+        fmt, keyfile, tool = "openpgp", RELEASE_KEYS, "gpg"
+    elif block.startswith("-----BEGIN SIGNED MESSAGE-----"):
+        return "unverifiable", "X.509 (gpgsm) signatures are not checked; sign with an SSH or OpenPGP key"
     else:
         return "unsigned", ""
-    keys = _show(root, "%s:%s" % (tag, keyfile))
+    keys = _show(root, "%s:%s" % (ref, keyfile))
     if not keys or not keys.strip():
         return "unverifiable", ("%s-signed, but %s does not exist at %s; commit the signer's public key "
                                 "there (CONTRIBUTING \"Releases\")" % (fmt, keyfile, tag))
-    tool = "ssh-keygen" if fmt == "ssh" else "gpg"
-    if not shutil.which(tool):
+    program = shutil.which(tool)
+    if not program:
         return "unverifiable", "%s-signed, but %s is not on PATH to check it" % (fmt, tool)
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     tmp = tempfile.mkdtemp(prefix="harness-tagsig-")
+    gnupg_home = None
     try:
-        args = ["git"]
+        # pin what git runs: the tool found above, no trust-level policy of the developer's
+        args = ["git", "-c", "gpg.minTrustLevel=undefined"]
+        path = os.path.join(tmp, "keys")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(keys)
         if fmt == "ssh":
-            path = os.path.join(tmp, "allowed_signers")
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(keys)
-            args += ["-c", "gpg.ssh.allowedSignersFile=%s" % path]
+            args += ["-c", "gpg.ssh.program=%s" % program, "-c", "gpg.ssh.allowedSignersFile=%s" % path]
         else:
-            # a throw-away keyring holding only the committed release keys
-            home = os.path.join(tmp, "gnupg")
-            os.mkdir(home, 0o700)
-            env["GNUPGHOME"] = home  # never the developer's own keyring
-            path = os.path.join(tmp, "release-keys.asc")
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(keys)
-            rc, out, err = run_argv(["gpg", "--batch", "--quiet", "--import", path], timeout=60, env=env)
+            # a throw-away keyring holding only the committed release keys, never the developer's
+            gnupg_home = os.path.join(tmp, "gnupg")
+            os.mkdir(gnupg_home, 0o700)
+            env["GNUPGHOME"] = gnupg_home
+            args += ["-c", "gpg.openpgp.program=%s" % program, "-c", "gpg.program=%s" % program]
+            rc, out, err = run_argv([program, "--batch", "--quiet", "--import", path], timeout=60, env=env)
             if rc != 0:
                 return "unverifiable", "gpg could not import %s at %s: %s" % (
                     keyfile, tag, ((err or out).strip().splitlines() or ["rc=%d" % rc])[-1])
-        rc, out, err = run_argv(args + ["tag", "-v", tag], cwd=root, timeout=60, env=env)
+        rc, out, err = run_argv(args + ["verify-tag", "--verbose", ref], cwd=root, timeout=60, env=env)
     finally:
-        if env.get("GNUPGHOME", "").startswith(tmp) and shutil.which("gpgconf"):  # stop the temp keyring's agent
+        if gnupg_home and shutil.which("gpgconf"):  # stop the temp keyring's agent, never the developer's
             run_argv(["gpgconf", "--kill", "all"], timeout=10, env=env)
         shutil.rmtree(tmp, ignore_errors=True)
-    last = ((err or out).strip().splitlines() or ["(no output)"])[-1]
-    return ("ok" if rc == 0 else "bad"), "%s signature, checked against %s: %s" % (fmt, keyfile, last)
+    lines = (err or out).strip().splitlines()
+    why = next((ln for ln in lines if re.search(r"Good|BAD|Can't check|No principal|ERROR|error", ln)),
+               (lines or ["(no output)"])[-1])
+    detail = "%s signature, checked against %s: %s" % (fmt, keyfile, why.strip())
+    if rc in (124, 127):  # timeout, or the program vanished: not evidence of a bad signature
+        return "unverifiable", detail
+    return ("ok" if rc == 0 else "bad"), detail
 
 
 def _show(root: str, rev_path: str) -> Optional[str]:

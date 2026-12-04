@@ -169,7 +169,7 @@ never contain `local/`, credentials, provider CLIs or MCP packages.
 With `TAG=X.Y.Z`, in the directory holding the downloaded assets:
 
 ```sh
-shasum -a 256 -c SHA256SUMS                       # offline: every file is the one released
+shasum -a 256 -c --ignore-missing SHA256SUMS      # offline: every listed file is the one released
 harness verify harness-hub-$TAG.bundle            # offline: git bundle verify + SHA256SUMS
 gh attestation verify harness-hub-$TAG.run -R matt-kh/harness-hub             # build provenance
 gh attestation verify harness-hub-$TAG.run -R matt-kh/harness-hub \
@@ -177,8 +177,13 @@ gh attestation verify harness-hub-$TAG.run -R matt-kh/harness-hub \
 cosign verify-blob harness-hub-$TAG.run --bundle harness-hub-$TAG.run.sigstore.json \
   --certificate-identity "https://github.com/matt-kh/harness-hub/.github/workflows/release.yml@refs/tags/$TAG" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com        # Sigstore signature
-git tag -v "$TAG"                                  # in a clone, if the tag is signed
+bin/harness release check "$TAG" --no-remote       # in a clone: the tag signature, if signed
 ```
+
+`SHA256SUMS` lists the bundle, the `.run`, `INSTALL.txt` and the tool archives; the SBOM and
+the `.sigstore.json` files are produced after it and are covered by their cosign signatures
+instead. A signed tag verifies against the keys committed at the tag
+(`.github/allowed_signers` for SSH, `.github/release-keys.asc` for OpenPGP).
 
 Use the same `cosign verify-blob` line for any other asset (`.bundle`, `.spdx.json`,
 `SHA256SUMS`, `INSTALL.txt`, a tool archive). Install cosign as a pinned, checksum-verified
