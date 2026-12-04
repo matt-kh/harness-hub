@@ -22,6 +22,17 @@ prints every one between your applied version and the new one.
   `make lint-tools` installs the pinned tools into `.venv-lint`. See CONTRIBUTING "Python
   lint and types".
 
+### Taxonomy
+
+- New domain value `product` ("product requirements, roadmaps, prioritisation and release
+  communication"): `schema/bundle.schema.json`, `lib/harness/taxonomy.py` `FACETS`, the
+  `[owns] domains` enum of `schema/repo.schema.json`, the hand-written domain lists in
+  `ARCHITECTURE.md`, `docs/concepts.md` and `docs/repo-level.md`, and the `--domain` choices of
+  `harness catalog` and `harness lessons`. Its first user is the `product` bundle (#124). Guard
+  band `77` is reserved for it (ARCHITECTURE §3, [roadmap](docs/roadmap.md#product-track)),
+  with no section in v1. A repository that runs its own product workflow can now declare
+  `[owns] domains = ["product"]`.
+
 ## [0.2.0] - 2026-12-04
 
 0.2.0 is the first tagged release. It holds everything since the 0.1.0 snapshot of
