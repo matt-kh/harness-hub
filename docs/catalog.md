@@ -227,7 +227,6 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`obs/doctor/obs-keys`](bundles/obs.md#doctor-checks) | sensor | operations | every backend's key file exists |
 | [`obs/doctor/obs-reach`](bundles/obs.md#doctor-checks) | sensor | operations | every backend reachable and accepts its key |
 | [`product/doctor/product-config`](bundles/product.md#doctor-checks) | sensor | product | product.* config is valid (PRD sections, release-note categories, prioritisation model, roadmap buckets) |
-| [`product/doctor/product-tracker`](bundles/product.md#doctor-checks) | sensor | product | A tracker CLI is on PATH (jira or gh) |
 | [`provision/doctor/infra-root`](bundles/provision.md#doctor-checks) | sensor | infrastructure | provision.infra_root is set and is a git repository |
 | [`provision/doctor/kvm`](bundles/provision.md#doctor-checks) | sensor | infrastructure | /dev/kvm is writable (fast local VM tests; without it QEMU falls back to slow TCG) |
 | [`provision/doctor/nix`](bundles/provision.md#doctor-checks) | sensor | infrastructure | nix installed (optional: locking and building nixos-disko flakes, the installer ISO, nixos-anywhere --vm-test) |

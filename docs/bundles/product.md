@@ -9,11 +9,13 @@ apply unchanged.
 Who it is for: an engineer or tech lead who writes the PRD, breaks the epic down, keeps the
 roadmap and writes the release notes next to the code. The agent drafts; you decide.
 
-**Agents draft, humans decide.** The rule (`77-product`) keeps priorities, roadmap and due
-dates, Jira Rank and Priority, and every publication with you: tags, GitHub/GitLab releases,
-sending mail. Every artefact the agent creates carries a provenance label or marker
-(`agent-drafted` on tickets and issues, the Drive marker `agent_provenance` on documents).
-Closing keywords it finds in source text are written as plain mentions.
+**Agents draft, humans decide.** The rule (`77-product`) says Rank, Priority, due dates and
+fixVersions are human decisions: the agent never sets them on its own initiative; it prints the
+exact command, and runs it only on your explicit request in the main thread. Roadmap dates and
+every publication (tags, GitHub/GitLab releases, sending mail) stay with you too. Every
+artefact the agent creates carries a provenance label or marker (`agent-drafted` on tickets and
+issues, the Drive marker `agent_provenance` on documents). Closing keywords it finds in source
+text are written as plain mentions.
 
 Planned skills, arriving in the following parts of the work (#124):
 
@@ -24,16 +26,21 @@ Planned skills, arriving in the following parts of the work (#124):
 - **`/plan-epic`** — an epic broken down into drafted child tickets or issues, placed on the
   roadmap horizons of `product.roadmap.buckets` (now, next, later).
 - **`/prioritise`** — a backlog scored with `product.prioritisation.model` (RICE), inputs
-  shown so you can change one and re-rank; the agent never writes Rank or Priority.
+  shown so you can change one and re-rank; Rank and Priority stay your decision.
 
-This release ships the rule, the four config keys, the doctor checks that validate them and
-the guard band `77` reservation (no guard section in v1: the jira `70`, gdoc `80`, github `60`
-and gitlab `50` sections already sense every write).
+This release ships the rule, the four config keys, the doctor check that validates them and
+the guard band `77` reservation. There is no guard section in v1. Publishing a GitHub or GitLab
+release asks (github `60`, gitlab `50`), writes to human tickets, issues, MRs/PRs and documents
+ask (jira `70`, github `60`, gitlab `50`, gdoc `80`), and closing keywords are denied. Setting
+Priority, Rank, due dates or fixVersion on an `agent-worked` Jira ticket, and creating or
+pushing tags, are guide-only for now (the rule); band `77` is reserved for those asks.
 
 Needs **one tracker** (`jira` or `github`); the bundle refuses to resolve otherwise
-(`any_of`). `gitlab`, `gdoc` and `ticket-workflow` are recommended. A repository that runs its
-own product workflow declares `[owns] domains = ["product"]` in `.harness.toml`, and the rule
-yields there ([repository-level harnesses](../repo-level.md)).
+(`any_of`). `gitlab`, `gdoc` and `ticket-workflow` are recommended. The rule yields by its
+closing sentence: a repository's own instructions for the same action replace it. `[owns]
+domains = ["product"]` in `.harness.toml` takes effect for the skills once they land; no
+component of this bundle yields by declaration yet
+([repository-level harnesses](../repo-level.md)).
 
 ## Configuration
 
@@ -46,7 +53,11 @@ prd_sections = [
 ]
 
 [product.release_notes]
-categories = { enhancement = "Added", bug = "Fixed", security = "Security" }
+categories = [
+  { label = "enhancement", heading = "Added" },
+  { label = "bug", heading = "Fixed" },
+  { label = "security", heading = "Security" },
+]
 
 [product.prioritisation]
 model = "rice"
@@ -55,19 +66,19 @@ model = "rice"
 buckets = { now = ["1.4.0"], next = ["1.5.0"], later = [] }
 ```
 
-`prd_sections` and each roadmap bucket replace the default whole; `categories` merges with the
-default label by label. Full descriptions: [config schema](../reference/config-schema.md).
+`prd_sections`, `categories` and each roadmap bucket replace the default whole; sections and
+categories are used in the order written. Full descriptions:
+[config schema](../reference/config-schema.md).
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| "no tracker bundle active" during bootstrap | `any_of` unmet | enable `jira` or `github` |
-| `harness doctor`: product-tracker fails | neither `jira` nor `gh` is on PATH | activate the `jira` or `github` bundle (`hub.bundles`), then `harness apply` |
+| `bundle product needs at least one of: jira, github — add one to [hub].bundles` | `any_of` unmet | add `jira` or `github` to `[hub].bundles`, then `harness apply` |
 | `harness doctor`: product-config fails | a `[product]` value is malformed; the first line names the key | fix that key in `harness.toml` as the message says, then `harness apply` and `harness doctor` |
-| product-config says the config could not be read as JSON | a templated value broke the JSON, e.g. a quote in `product.prioritisation.model` | use one of the listed models; headings may contain any text |
-| A release-note label you removed still appears | `categories` merges with the default key by key | set that label's heading explicitly, or name the default labels you want under other headings |
-| The rule does not appear in one repository | the repository owns domain `product` or has its own instructions | expected: repository-level conventions win (`harness repo`) |
+| product-config says the config could not be read as JSON | a templated value broke the JSON, e.g. a quote in `product.prioritisation.model` | use one of the listed models |
+| A default release-note category is missing | `categories` replaces the default whole | list every category you want, defaults included |
+| The rule does not apply in one repository | the repository has its own instructions for the same action | expected: repository-level conventions win (`harness repo`) |
 
 <!-- generated:begin source=bundles/product/bundle.toml -->
 ## Summary
@@ -101,7 +112,7 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 
 - `product/permissions` — function: govern · decisions: empty (no rules) · yields: config
 
-**Doctor checks** (function: setup · posture: read-only; table below): `product/doctor/product-config`, `product/doctor/product-tracker`
+**Doctor checks** (function: setup · posture: read-only; table below): `product/doctor/product-config`
 
 ## Requirements
 
@@ -118,9 +129,9 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 | key | type | required | default | description |
 |---|---|---|---|---|
 | `product.prd_sections` | array | no | `[{"id": "problem", "heading": "Problem", "required": true}, {"id": "users", "heading": "Users", "required": true}, {"id": "goals", "heading": "Goals", "required": true}, {"id": "non_goals", "heading": "Non-goals", "required": true}, {"id": "success_metrics", "heading": "Success metrics", "required": true}, {"id": "open_questions", "heading": "Open questions", "required": false}]` | Sections of a product requirement document, in order, as /write-prd drafts it: id (lower-case snake_case, unique), heading (the rendered heading) and required (true: the draft stops and asks when the section cannot be filled from the source; false: left as a marked gap). The array replaces the default whole. Checked by the product-config doctor check. |
-| `product.prioritisation.model` | string | no | `"rice"` | Scoring model /prioritise drafts scores with: rice = (Reach x Impact x Confidence) / Effort. The scores are a draft for the human; the agent never writes Jira Rank or Priority. |
-| `product.release_notes.categories` | object | no | `{"enhancement": "Added", "bug": "Fixed", "documentation": "Documentation"}` | Release-note sections by label: each key is an issue or MR/PR label (or Jira issue type), each value the heading /write-release-notes files matching items under, in the order written. Items with no matching label go under Other. Merged key by key with the default: set a label to change its heading or add one. |
-| `product.roadmap.buckets` | object | no | `{"now": [], "next": [], "later": []}` | Roadmap horizons for /plan-epic: exactly the keys now, next and later, each an array of Jira fixVersion or GitHub/GitLab milestone names that belong to that horizon. Empty arrays (the default) mean the skill asks which horizon an epic targets. Dates stay a human decision. |
+| `product.prioritisation.model` | string | no | `"rice"` | Scoring model /prioritise drafts scores with: rice = (Reach x Impact x Confidence) / Effort. The scores are a draft for the human. Rank, Priority, due dates and fixVersions are human decisions: the agent never sets them on its own initiative; it prints the exact command, and runs it only on the user's explicit request in the main thread. |
+| `product.release_notes.categories` | array | no | `[{"label": "enhancement", "heading": "Added"}, {"label": "bug", "heading": "Fixed"}, {"label": "documentation", "heading": "Documentation"}]` | Release-note sections, in the order written: label is an issue or MR/PR label (or Jira issue type), heading the section /write-release-notes files matching items under. Labels are unique; items with no listed label go under Other (an empty array puts everything there). The array replaces the default whole. Checked by the product-config doctor check. |
+| `product.roadmap.buckets` | object | no | `{"now": [], "next": [], "later": []}` | Roadmap horizons for /plan-epic: exactly the keys now, next and later, each an array of Jira fixVersion or GitHub/GitLab milestone names that belong to that horizon (a name in one bucket only). Empty arrays (the default) mean the skill asks which horizon an epic targets. Dates stay a human decision. |
 
 ### Secrets (never in harness.toml)
 
@@ -134,7 +145,6 @@ _none_
 
 | id | severity | offline | fix |
 |---|---|---|---|
-| `product-tracker` | fail | runs | `Activate the jira or github bundle next to product (hub.bundles) and run harness apply` |
 | `product-config` | fail | runs | `Edit the [product] keys in harness.toml named in the first line above (see docs/bundles/product.md), then harness apply and harness doctor` |
 
 ## Guides and sensors
@@ -144,11 +154,11 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
 | guide | rule | `rules/77-product.md` | agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions | `doctor_checks`, `tests/run.sh`, `yields` |
-| sensor | doctor | `doctor_checks` | a tracker CLI on PATH (product-tracker); the product.* config is valid (product-config, lib/check-config.sh) | `rules/77-product.md` |
-| sensor | test | `tests/run.sh` | lib/check-config.sh per input: valid defaults and overrides, unknown model, bad bucket key or value, non-map categories, empty or malformed PRD sections, unparsable input | `rules/77-product.md` |
+| sensor | doctor | `doctor_checks` | the product.* config is valid (product-config, lib/check-config.sh); a tracker bundle is guaranteed by any_of and its own doctor checks | `rules/77-product.md` |
+| sensor | test | `tests/run.sh` | lib/check-config.sh per input: valid defaults and overrides, unknown or missing model, bad bucket key or value, a version in two buckets, malformed or duplicate categories, empty or malformed PRD sections, blank headings, unparsable input, a jq failure; tests/unit/test_product.py runs the real templated doctor command against defaults.toml | `rules/77-product.md` |
 | sensor | lint | `yields` | the rule's repository sentence | `rules/77-product.md` |
 
-**Not covered:** The product rule (rules/77-product.md) has no guard section in v1: every write it governs goes through the jira, gdoc, github and gitlab CLIs, whose guard sections (70-jira, 80-gdoc, 60-github, 50-gitlab, plus the 40/41 closing-keyword sections) sense them; band 77 is reserved. Whether a draft PRD, roadmap or score is good stays judgement (human review). The skills and their suites arrive in later parts.
+**Not covered:** The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap or score is good stays judgement (human review). The taxonomy posture (label-gated) and function (workflow) describe the planned skills, which arrive with their suites in later parts.
 
 ## Uninstall
 

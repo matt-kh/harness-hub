@@ -1,6 +1,5 @@
 # Defaults for bundle `product` (lowest layer; override in local/harness.toml).
-# Tables merge key by key with your config: a categories label you set adds to or replaces
-# one of these; arrays (prd_sections, each roadmap bucket) are replaced whole.
+# Arrays (prd_sections, categories, each roadmap bucket) are replaced whole by your config.
 
 [product]
 prd_sections = [
@@ -13,7 +12,11 @@ prd_sections = [
 ]
 
 [product.release_notes]
-categories = { enhancement = "Added", bug = "Fixed", documentation = "Documentation" }
+categories = [
+  { label = "enhancement", heading = "Added" },
+  { label = "bug", heading = "Fixed" },
+  { label = "documentation", heading = "Documentation" },
+]
 
 [product.prioritisation]
 model = "rice"

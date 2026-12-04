@@ -49,28 +49,33 @@ schema = { minItems = 1 }
 type = "object"
 additionalProperties = false
 required = ["id", "heading"]
-properties = { id = { type = "string", pattern = "^[a-z][a-z0-9_]*$", description = "Section id, lower-case snake_case, unique" }, heading = { type = "string", minLength = 1, description = "Heading rendered in the document" }, required = { type = "boolean", default = true, description = "true: the draft asks when the section cannot be filled; false: a marked gap" } }
+properties = { id = { type = "string", pattern = "^[a-z][a-z0-9_]*$", description = "Section id, lower-case snake_case, unique" }, heading = { type = "string", pattern = '\S', description = "Heading rendered in the document, not blank" }, required = { type = "boolean", default = true, description = "true: the draft asks when the section cannot be filled; false: a marked gap" } }
 
 [requires.config."product.release_notes.categories"]
+type = "array"
+default = [{ label = "enhancement", heading = "Added" }, { label = "bug", heading = "Fixed" }, { label = "documentation", heading = "Documentation" }]
+description = "Release-note sections, in the order written: label is an issue or MR/PR label (or Jira issue type), heading the section /write-release-notes files matching items under. Labels are unique; items with no listed label go under Other (an empty array puts everything there). The array replaces the default whole. Checked by the product-config doctor check."
+examples = [[{ label = "enhancement", heading = "Added" }, { label = "bug", heading = "Fixed" }, { label = "security", heading = "Security" }, { label = "breaking-change", heading = "Changed" }]]
+
+[requires.config."product.release_notes.categories".items]
 type = "object"
-default = { enhancement = "Added", bug = "Fixed", documentation = "Documentation" }
-description = "Release-note sections by label: each key is an issue or MR/PR label (or Jira issue type), each value the heading /write-release-notes files matching items under, in the order written. Items with no matching label go under Other. Merged key by key with the default: set a label to change its heading or add one."
-example = { enhancement = "Added", bug = "Fixed", security = "Security", breaking-change = "Changed" }
-schema = { additionalProperties = { type = "string", minLength = 1 } }
+additionalProperties = false
+required = ["label", "heading"]
+properties = { label = { type = "string", pattern = '\S', description = "Issue or MR/PR label (or Jira issue type), not blank, unique" }, heading = { type = "string", pattern = '\S', description = "Release-note section heading, not blank" } }
 
 [requires.config."product.prioritisation.model"]
 type = "string"
 default = "rice"
 enum = ["rice"]
-description = "Scoring model /prioritise drafts scores with: rice = (Reach x Impact x Confidence) / Effort. The scores are a draft for the human; the agent never writes Jira Rank or Priority."
+description = "Scoring model /prioritise drafts scores with: rice = (Reach x Impact x Confidence) / Effort. The scores are a draft for the human. Rank, Priority, due dates and fixVersions are human decisions: the agent never sets them on its own initiative; it prints the exact command, and runs it only on the user's explicit request in the main thread."
 example = "rice"
 
 [requires.config."product.roadmap.buckets"]
 type = "object"
 default = { now = [], next = [], later = [] }
-description = "Roadmap horizons for /plan-epic: exactly the keys now, next and later, each an array of Jira fixVersion or GitHub/GitLab milestone names that belong to that horizon. Empty arrays (the default) mean the skill asks which horizon an epic targets. Dates stay a human decision."
+description = "Roadmap horizons for /plan-epic: exactly the keys now, next and later, each an array of Jira fixVersion or GitHub/GitLab milestone names that belong to that horizon (a name in one bucket only). Empty arrays (the default) mean the skill asks which horizon an epic targets. Dates stay a human decision."
 example = { now = ["1.4.0"], next = ["1.5.0", "1.6.0"], later = ["2.0.0"] }
-schema = { required = ["now", "next", "later"], propertyNames = { enum = ["now", "next", "later"] }, additionalProperties = { type = "array", items = { type = "string", minLength = 1 } } }
+schema = { required = ["now", "next", "later"], propertyNames = { enum = ["now", "next", "later"] }, additionalProperties = { type = "array", items = { type = "string", pattern = '\S' } } }
 
 [provides]
 rules = ["rules/77-product.md"]
@@ -83,20 +88,11 @@ mcp = ""
 bin = []
 
 [[doctor_checks]]
-id = "product-tracker"
-title = "A tracker CLI is on PATH (jira or gh)"
-severity = "fail"
-cmd = "command -v jira >/dev/null 2>&1 || command -v gh >/dev/null 2>&1"
-expect = { exit = 0 }
-offline_skip = false
-fix = "Activate the jira or github bundle next to product (hub.bundles) and run harness apply"
-
-[[doctor_checks]]
 id = "product-config"
 title = "product.* config is valid (PRD sections, release-note categories, prioritisation model, roadmap buckets)"
 severity = "fail"
 cmd = '''bash "${HARNESS_HOME:-$HOME/harness-hub}/bundles/product/lib/check-config.sh" <<'HARNESS_PRODUCT'
-{"prd_sections": [{{ product.prd_sections }}], "categories": {{ product.release_notes.categories }}, "model": "{{ product.prioritisation.model }}", "buckets": {{ product.roadmap.buckets }}}
+{"prd_sections": [{{ product.prd_sections }}], "categories": [{{ product.release_notes.categories }}], "model": "{{ product.prioritisation.model }}", "buckets": {{ product.roadmap.buckets }}}
 HARNESS_PRODUCT'''
 expect = { exit = 0 }
 offline_skip = false
@@ -114,12 +110,12 @@ function = "workflow"
 
 # Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
 [harness]
-coverage_note = "The product rule (rules/77-product.md) has no guard section in v1: every write it governs goes through the jira, gdoc, github and gitlab CLIs, whose guard sections (70-jira, 80-gdoc, 60-github, 50-gitlab, plus the 40/41 closing-keyword sections) sense them; band 77 is reserved. Whether a draft PRD, roadmap or score is good stays judgement (human review). The skills and their suites arrive in later parts."
+coverage_note = "The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap or score is good stays judgement (human review). The taxonomy posture (label-gated) and function (workflow) describe the planned skills, which arrive with their suites in later parts."
 guides = [
   { kind = "rule", ref = "rules/77-product.md", checks = ["doctor_checks", "tests/run.sh", "yields"], note = "agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions" },
 ]
 sensors = [
-  { kind = "doctor", ref = "doctor_checks", note = "a tracker CLI on PATH (product-tracker); the product.* config is valid (product-config, lib/check-config.sh)" },
-  { kind = "test", ref = "tests/run.sh", note = "lib/check-config.sh per input: valid defaults and overrides, unknown model, bad bucket key or value, non-map categories, empty or malformed PRD sections, unparsable input" },
+  { kind = "doctor", ref = "doctor_checks", note = "the product.* config is valid (product-config, lib/check-config.sh); a tracker bundle is guaranteed by any_of and its own doctor checks" },
+  { kind = "test", ref = "tests/run.sh", note = "lib/check-config.sh per input: valid defaults and overrides, unknown or missing model, bad bucket key or value, a version in two buckets, malformed or duplicate categories, empty or malformed PRD sections, blank headings, unparsable input, a jq failure; tests/unit/test_product.py runs the real templated doctor command against defaults.toml" },
   { kind = "lint", ref = "yields", note = "the rule's repository sentence" },
 ]
