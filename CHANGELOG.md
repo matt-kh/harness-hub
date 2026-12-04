@@ -10,6 +10,24 @@ prints every one between your applied version and the new one.
 
 ### Added
 
+- **`product` bundle skeleton** (#124, experimental). A workflow layer over `jira`, `github`,
+  `gitlab` and `gdoc` for engineers doing product work: PRDs, epic breakdown and roadmap,
+  prioritisation and release notes. This part ships the rule `77-product` (agents draft;
+  humans decide priorities, roadmap dates, Jira Rank and Priority and every publication;
+  every created artefact carries an `agent-*` provenance label or marker; closing keywords in
+  source text become mentions), four config keys, and two doctor checks: `product-tracker`
+  (`jira` or `gh` on PATH) and `product-config` (`lib/check-config.sh` validates the keys).
+  The skills `/write-release-notes`, `/write-prd`, `/plan-epic` and `/prioritise` follow in
+  later parts. Guard band `77` is reserved with no section: writes go through the jira, gdoc,
+  github and gitlab sections. Docs: [product](docs/bundles/product.md).
+
+  **Migration:** new config keys `product.prd_sections` (default: problem, users, goals,
+  non_goals, success_metrics, open_questions), `product.release_notes.categories` (default
+  `enhancement` -> Added, `bug` -> Fixed, `documentation` -> Documentation),
+  `product.prioritisation.model` (default `rice`, the only model) and
+  `product.roadmap.buckets` (default `now`, `next`, `later` all empty). They are read only
+  when the `product` bundle is active; no action is needed unless you want to override them.
+
 - **Python lint and types in CI** (#117). The `lint` job, the pre-commit hooks and
   `make lint` now run ruff and mypy over the engine, the bundle CLIs, the tests and the tools.
   Both are dev-only, pinned by hash in `tools/lint/requirements.txt`, and target python 3.9;
