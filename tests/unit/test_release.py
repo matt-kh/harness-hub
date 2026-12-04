@@ -148,16 +148,20 @@ class ReleaseCheckTest(unittest.TestCase):
         """A fresh OpenPGP key in its own GNUPGHOME; returns (env for signing, armoured public key)."""
         if not shutil.which("gpg"):
             self.skipTest("gpg not on PATH")
-        home = os.path.join(self.tmp, "gnupg-" + name)
-        os.mkdir(home, 0o700)
-        env = dict(os.environ, GNUPGHOME=home)
+        # a short home: gpg-agent's socket path must fit sun_path (104 bytes on macOS, whose
+        # $TMPDIR alone is ~50)
+        home = tempfile.mkdtemp(prefix="g", dir="/tmp" if os.path.isdir("/tmp") else None)
+        self.addCleanup(shutil.rmtree, home, True)
+        env = dict(os.environ, GNUPGHOME=home, TEST_SIGNER="%s@example.com" % name)
         if shutil.which("gpgconf"):  # stop the agent the key generation starts
             self.addCleanup(subprocess.run, ["gpgconf", "--kill", "all"], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         uid = "%s <%s@example.com>" % (name, name)
         gpg = ["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", ""]
-        subprocess.run(gpg + ["--quick-gen-key", uid, "ed25519", "sign", "never"],
-                       env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        gen = subprocess.run(gpg + ["--quick-gen-key", uid, "ed25519", "sign", "never"],
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if gen.returncode != 0:
+            self.skipTest("gpg cannot generate a key here: %s" % gen.stderr.decode(errors="replace").strip()[:200])
         pub = subprocess.run(["gpg", "--batch", "--armor", "--export", "%s@example.com" % name], env=env,
                              check=True, stdout=subprocess.PIPE).stdout.decode()
         return env, pub
@@ -165,7 +169,7 @@ class ReleaseCheckTest(unittest.TestCase):
     def gpg_signed_release(self, version, signer_env, keys):
         self.write(".github/release-keys.asc", keys)
         self.release(version, tag=False)
-        signer = os.path.basename(signer_env["GNUPGHOME"])[len("gnupg-"):] + "@example.com"
+        signer = signer_env["TEST_SIGNER"]
         subprocess.run(["git", "tag", "-u", signer, "-m", "harness-hub " + version, version], cwd=self.repo,
                        env=signer_env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
