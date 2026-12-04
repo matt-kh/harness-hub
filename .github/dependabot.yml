@@ -1,5 +1,5 @@
-# The engine is python stdlib only and vendors what it needs; only Actions are updated.
-# Actions are pinned by commit sha with the version as a comment; Dependabot bumps both.
+# The engine is python stdlib only and vendors what it needs. Dependabot updates the Actions
+# and the dev-only Python lint tools; Actions are pinned by commit sha with the version as a comment.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -13,5 +13,23 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  # Dev-only Python lint tools (tools/lint/requirements.txt, compiled with hashes from
+  # requirements.in). Never part of an install path.
+  - package-ecosystem: pip
+    directory: /tools/lint
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      lint-tools:
+        patterns: ["*"]
+    ignore:
+      # mypy 2.x dropped the python 3.9 target, which the engine still supports
+      - dependency-name: mypy
+        versions: [">=2"]
     commit-message:
       prefix: ci

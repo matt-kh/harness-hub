@@ -147,8 +147,8 @@ def run(ctx: Any, ns: Any) -> int:
               require_config=not ctx.dry_run)
     for dep, by in sorted(hub.resolution.added.items()):
         print("resolve: + %s (required by %s)" % (dep, by))
-    for rec, by in sorted(hub.resolution.recommended.items()):
-        print("resolve: %s is recommended by %s (add it to [hub].bundles to enable)" % (rec, ", ".join(by)))
+    for rec, rec_by in sorted(hub.resolution.recommended.items()):
+        print("resolve: %s is recommended by %s (add it to [hub].bundles to enable)" % (rec, ", ".join(rec_by)))
     res = hub.config.validate()
     for w in res.warnings:
         print("WARN  %s" % w)

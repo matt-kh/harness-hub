@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import re
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .util import HarnessError, read_text
 
@@ -539,10 +539,11 @@ def repo_overrides(bundles: Any) -> List[Dict[str, str]]:
         for line in (read_text(b.rel(rel)) or "").splitlines():
             m = REPO_OVERRIDE_RE.match(line.strip())
             if m:
-                out.append(OrderedDict([("name", m.group("name")), ("default", m.group("default")),
-                                        ("effect", m.group("effect")), ("section", "%s/%s" % (bname, component_id(rel))),
-                                        ("bundle", bname),
-                                        ("deprecated", bool(REPO_OVERRIDE_DEPRECATED_RE.match(m.group("effect"))))]))
+                fields: List[Tuple[str, Any]] = [
+                    ("name", m.group("name")), ("default", m.group("default")), ("effect", m.group("effect")),
+                    ("section", "%s/%s" % (bname, component_id(rel))), ("bundle", bname),
+                    ("deprecated", bool(REPO_OVERRIDE_DEPRECATED_RE.match(m.group("effect"))))]
+                out.append(OrderedDict(fields))
     return out
 
 

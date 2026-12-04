@@ -76,7 +76,7 @@ def _secret_sizes(obj):
     return out
 
 
-_EXTRA_WARNED = []
+_EXTRA_WARNED: list = []
 
 
 def _usable_extra(extra_re):

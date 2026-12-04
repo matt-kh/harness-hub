@@ -262,7 +262,7 @@ def collisions(root: Optional[str], bundles: List[Any], providers: List[Any]) ->
 
 
 def _settings(root: Optional[str], providers: List[Any]) -> List[Tuple[str, Dict[str, Any]]]:
-    out = []
+    out: List[Tuple[str, Dict[str, Any]]] = []
     if not root:
         return out
     for p in providers:
@@ -308,13 +308,13 @@ def effective_overrides(decl: Declaration, overrides: List[Dict[str, str]], envi
         seen.setdefault(o["name"], o["default"])
         if o.get("deprecated"):
             old.add(o["name"])
-    out = []
+    out: List[Dict[str, Any]] = []
     for name, default in sorted(seen.items()):
         chain = []
         if name in environ:
             chain.append(("environment", environ[name]))
         for where, data in settings:
-            env = data.get("env") if isinstance(data.get("env"), dict) else {}
+            env: Dict[str, Any] = data["env"] if isinstance(data.get("env"), dict) else {}
             if name in env:
                 chain.append(("%s env" % where, str(env[name])))
         if name in decl.overrides and name not in T.REPO_OVERRIDE_DENY:

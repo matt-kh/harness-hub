@@ -5,6 +5,10 @@
 /.state/
 __pycache__/
 *.pyc
+# dev-only Python lint tools (make lint-tools) and their caches
+/.venv-lint/
+.mypy_cache/
+.ruff_cache/
 # Editors / OS
 .DS_Store
 *.swp

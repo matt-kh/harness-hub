@@ -12,7 +12,7 @@ import argparse
 import json
 import os
 import sys
-from typing import Any, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from . import __version__
 from .util import HarnessError, eprint
@@ -498,7 +498,7 @@ def cmd_version(ctx: Ctx) -> int:
     from . import state as S
     from .util import hub_home, run_argv
 
-    info = {"harness": __version__, "home": hub_home(), "python": platform.python_version()}
+    info: Dict[str, Any] = {"harness": __version__, "home": hub_home(), "python": platform.python_version()}
     rc, out, _ = run_argv(["bash", "-c", "echo $BASH_VERSION"], timeout=5)
     info["bash"] = out.strip() if rc == 0 else "missing"
     try:

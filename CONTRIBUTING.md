@@ -51,7 +51,8 @@ git clone git@github.com:<you>/harness-hub.git && cd harness-hub
 git config user.email "<id>+<login>@users.noreply.github.com"   # the gate rejects other addresses
 make install        # pre-commit hooks: pre-commit, commit-msg, pre-push (unit + smoke only)
 make test           # bin/harness test — guard rows, engine unit tests, bundle tests (~5 min serial; `bin/harness test --jobs auto` runs them in parallel; run before pushing guard/skill changes)
-make lint           # bin/harness lint + Markdown link check
+make lint-tools     # once: pinned ruff + mypy into .venv-lint (dev-only, never an install path)
+make lint           # ruff ratchet + mypy, bin/harness lint, Markdown link check
 make gate           # private-identifier gate + its self-test
 make docs           # bin/harness docs check (generated regions are current)
 make render-check   # render twice into fresh HOMEs, diff -r must be empty
@@ -62,6 +63,33 @@ your account's primary email instead. Before you merge a pull request in the bro
 both switches under GitHub *Settings → Emails*: **Keep my email addresses private** and
 **Block command line pushes that expose my email**. Without them the merge commit carries the
 primary address and the `gate` job on the default branch fails.
+
+### Python lint and types
+
+The Python code (engine, bundle CLIs, tests, tools) is checked by
+[ruff](https://docs.astral.sh/ruff/) and [mypy](https://mypy.readthedocs.io/), dev-only tools
+pinned by hash in `tools/lint/requirements.txt`. CI's `lint` job, the pre-commit hooks and
+`make lint` all run them:
+
+- **ruff** uses the rules in `ruff.toml` (pyflakes, error-level pycodestyle, bugbear, bandit;
+  target python 3.9). Legacy findings are counted per file and rule in
+  `tools/lint/ruff-baseline.json`, and `tools/lint/ruff_ratchet.py` holds them to a ratchet:
+  - a **new file** must be clean;
+  - a **changed file** may not add findings, though its old ones may stay;
+  - when you **fix** findings, run `tools/lint/ruff_ratchet.py --update` and commit the
+    lower counts. The check fails until you do, so the baseline only shrinks;
+  - when you **rename** a file with findings, move its entry in `ruff-baseline.json` to the
+    new path in the same change, or it counts as a new file.
+
+  Look at one file with `ruff check --config ruff.toml FILE`. Formatting is not enforced yet.
+- **mypy** checks the files listed in `mypy.ini` against python 3.9, with no baseline. The
+  pin stays below mypy 2, the first release that cannot target 3.9.
+  `tests/unit/test_lint_tools.py` keeps the pre-commit versions equal to
+  `tools/lint/requirements.in`.
+
+To bump a tool, edit `tools/lint/requirements.in`, regenerate `requirements.txt` with the
+command in its header, and update the two `additional_dependencies` in
+`.pre-commit-config.yaml`. Dependabot proposes the first two steps.
 
 Work against a throw-away home so nothing touches your real provider directories:
 

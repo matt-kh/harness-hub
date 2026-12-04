@@ -109,7 +109,9 @@ class LessonsCase(unittest.TestCase):
     def guard_id(self) -> str:
         from harness.hub import Hub
 
-        return L.GuardMap(Hub(home=REPO, config_path=self.cfg, require_config=False)).guard_id
+        gid = L.GuardMap(Hub(home=REPO, config_path=self.cfg, require_config=False)).guard_id
+        assert gid is not None
+        return gid
 
     def golden(self, name: str, text: str) -> None:
         path = os.path.join(GOLD, name)

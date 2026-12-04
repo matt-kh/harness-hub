@@ -79,3 +79,22 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+      # Python lint and types (issue #117). Same pinned versions as tools/lint/requirements.txt,
+      # which CI installs with --require-hashes. ruff runs through the ratchet: new files must be
+      # clean and no file may add findings (tools/lint/ruff-baseline.json only goes down).
+      - id: ruff-ratchet
+        name: ruff (ratchet on tools/lint/ruff-baseline.json)
+        entry: python tools/lint/ruff_ratchet.py
+        language: python
+        additional_dependencies: ["ruff==0.17.6"]
+        files: (\.py$|^(ruff\.toml|mypy\.ini|tools/lint/ruff-baseline\.json)$)
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: mypy
+        name: mypy (files and settings in mypy.ini)
+        entry: mypy
+        language: python
+        additional_dependencies: ["mypy==1.19.1"]
+        files: (\.py$|^(ruff\.toml|mypy\.ini|tools/lint/ruff-baseline\.json)$)
+        pass_filenames: false
+        stages: [pre-commit]

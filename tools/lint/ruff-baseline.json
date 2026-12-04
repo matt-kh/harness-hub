@@ -1,0 +1,134 @@
+{
+ "_readme": "Legacy ruff findings per file and rule, written by tools/lint/ruff_ratchet.py --update. Counts only go down: fix findings, never add entries.",
+ "files": {
+  "bundles/core/guard/tests/stubs/gdoc-stub.py": {
+   "E401": 1
+  },
+  "bundles/core/guard/tests/stubs/jira-stub.py": {
+   "E401": 1
+  },
+  "bundles/core/lib/sync_inline.py": {
+   "B023": 1
+  },
+  "bundles/gdoc/skills/gdoc/scripts/gdoc.py": {
+   "E402": 4,
+   "S105": 1,
+   "S110": 1,
+   "S310": 3
+  },
+  "bundles/jira/skills/jira/scripts/jira.py": {
+   "E741": 1,
+   "S310": 6
+  },
+  "bundles/k8s/skills/k8s/scripts/k8s.py": {
+   "B023": 4,
+   "B904": 3,
+   "E741": 1,
+   "F841": 2
+  },
+  "bundles/linux/skills/linux/scripts/lx.py": {
+   "B904": 3,
+   "E741": 17,
+   "S104": 1
+  },
+  "bundles/obs/skills/obs/scripts/obs.py": {
+   "B904": 4,
+   "S310": 2
+  },
+  "bundles/repo-bootstrap/skills/bootstrap-repo/scripts/repoboot.py": {
+   "B904": 4
+  },
+  "bundles/stack/skills/stk/scripts/stk.py": {
+   "B904": 5
+  },
+  "bundles/supply-chain/skills/supply/scripts/supply.py": {
+   "B904": 18
+  },
+  "bundles/ticket-workflow/skills/create-ticket/scripts/render-ticket.py": {
+   "E741": 3
+  },
+  "lib/harness/apply.py": {
+   "B007": 1,
+   "F401": 1
+  },
+  "lib/harness/bootstrap.py": {
+   "B007": 1,
+   "S606": 1
+  },
+  "lib/harness/cli.py": {
+   "S110": 1
+  },
+  "lib/harness/config.py": {
+   "B904": 5,
+   "S101": 1
+  },
+  "lib/harness/docsgen.py": {
+   "F401": 3,
+   "F841": 1
+  },
+  "lib/harness/hub.py": {
+   "S324": 1
+  },
+  "lib/harness/init.py": {
+   "B904": 1,
+   "F401": 1,
+   "S101": 1
+  },
+  "lib/harness/lessons.py": {
+   "B007": 1,
+   "B023": 3,
+   "B904": 1,
+   "S202": 1
+  },
+  "lib/harness/lint.py": {
+   "S112": 1
+  },
+  "lib/harness/manifest.py": {
+   "B904": 3
+  },
+  "lib/harness/pack.py": {
+   "S103": 1
+  },
+  "lib/harness/plan.py": {
+   "F841": 1
+  },
+  "lib/harness/release.py": {
+   "B904": 1
+  },
+  "lib/harness/render.py": {
+   "B904": 4
+  },
+  "lib/harness/state.py": {
+   "B904": 1
+  },
+  "lib/harness/status.py": {
+   "F401": 1
+  },
+  "lib/harness/sync.py": {
+   "F401": 1
+  },
+  "lib/harness/taxonomy.py": {
+   "B007": 1
+  },
+  "lib/harness/tools.py": {
+   "B904": 3,
+   "S101": 1,
+   "S310": 1
+  },
+  "tests/fakes/http_fixture.py": {
+   "S310": 1
+  },
+  "tests/unit/test_build_dir.py": {
+   "S324": 1
+  },
+  "tests/unit/test_doctor.py": {
+   "S103": 1
+  },
+  "tests/unit/test_render.py": {
+   "S103": 2
+  },
+  "tests/unit/test_taxonomy.py": {
+   "B007": 1
+  }
+ }
+}

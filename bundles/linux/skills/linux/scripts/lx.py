@@ -199,7 +199,7 @@ def _secret_sizes(obj):
     return out
 
 
-_EXTRA_WARNED = []
+_EXTRA_WARNED: list = []
 
 
 def _usable_extra(extra_re):
@@ -272,7 +272,7 @@ def redact_text(text, extra_re=None):
 
 
 # extra token shapes (linux.redact_extra_re), compiled on first use by a redacting path.
-_EXTRA_RE_CACHE = []
+_EXTRA_RE_CACHE: list = []
 
 
 def _extra_re():
