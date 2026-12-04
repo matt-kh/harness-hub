@@ -151,8 +151,50 @@ never contain `local/`, credentials, provider CLIs or MCP packages.
 - **Provenance (online)**: releases published by the `release` workflow carry GitHub build
   provenance for every asset: `gh attestation verify FILE -R matt-kh/harness-hub`. Verify on
   the connected side before carrying files across an air gap.
-- Release tags are annotated; signed tags are optional and reported by
-  `harness release check`.
+- **SBOM**: `harness-hub-X.Y.Z.spdx.json` (SPDX 2.3, made by the pinned syft) lists what the
+  bundle and the `.run` ship: the source tree at the tag, including the vendored `tomli`.
+  The pinned `gh`/`glab` archives are upstream artefacts, listed with their sha256 in
+  `SHA256SUMS`. osv-scanner checks the SBOM before publishing, and a known vulnerability stops
+  the release.
+- **Signatures**: every asset, the SBOM and `SHA256SUMS` included, has a keyless Sigstore
+  signature, `<asset>.sigstore.json`. It is made by cosign with the release workflow's GitHub
+  OIDC identity and recorded in the Rekor transparency log. No long-lived signing key exists.
+- **Release tags** are annotated. A signed tag must verify against the keys committed in the
+  repository: `.github/allowed_signers` (SSH) or `.github/release-keys.asc` (OpenPGP).
+  `harness release check` fails on a signature that does not verify, and warns on an unsigned
+  tag.
+
+### Verifying a release
+
+With `TAG=X.Y.Z`, in the directory holding the downloaded assets:
+
+```sh
+shasum -a 256 -c SHA256SUMS                       # offline: every file is the one released
+harness verify harness-hub-$TAG.bundle            # offline: git bundle verify + SHA256SUMS
+gh attestation verify harness-hub-$TAG.run -R matt-kh/harness-hub             # build provenance
+gh attestation verify harness-hub-$TAG.run -R matt-kh/harness-hub \
+  --predicate-type https://spdx.dev/Document/v2.3                              # SBOM attestation
+cosign verify-blob harness-hub-$TAG.run --bundle harness-hub-$TAG.run.sigstore.json \
+  --certificate-identity "https://github.com/matt-kh/harness-hub/.github/workflows/release.yml@refs/tags/$TAG" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com        # Sigstore signature
+git tag -v "$TAG"                                  # in a clone, if the tag is signed
+```
+
+Use the same `cosign verify-blob` line for any other asset (`.bundle`, `.spdx.json`,
+`SHA256SUMS`, `INSTALL.txt`, a tool archive). Install cosign as a pinned, checksum-verified
+tool with `harness install cosign`. `supply verify` (supply-chain bundle) wraps the same
+checks. The release notes repeat these commands for their tag.
+
+### Continuous scanning
+
+- **CI `lint` job:** ruff and mypy on the Python code; zizmor on the workflows (template
+  injection, credential persistence, unpinned or impostor actions); osv-scanner on the
+  hash-pinned dev tools.
+- **CodeQL** (`codeql.yml`): the Python code and the workflows, on every pull request and weekly.
+- **OpenSSF Scorecard** (`scorecard.yml`): the repository posture, weekly and on each push to
+  `main`. The results are public, behind the README badge.
+
+Alerts appear under the repository's Security tab.
 
 ## Supported versions
 

@@ -23,6 +23,8 @@ lint: lint-python
 lint-python:
 	@PATH="$(CURDIR)/$(LINT_VENV)/bin:$$PATH" python3 tools/lint/ruff_ratchet.py
 	@PATH="$(CURDIR)/$(LINT_VENV)/bin:$$PATH" mypy
+	@PATH="$(CURDIR)/$(LINT_VENV)/bin:$$PATH"; if command -v zizmor >/dev/null; then zizmor --offline --quiet .github/workflows/; \
+	  else echo "lint-python: zizmor needs python >= 3.11 for make lint-tools; CI runs it"; fi
 
 lint-tools:
 	@python3 -m venv $(LINT_VENV)

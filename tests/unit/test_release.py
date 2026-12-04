@@ -89,11 +89,83 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertEqual((res["version"], res["prerelease"]), ("1.2.3", False))
         self.assertEqual(res["commit"], self.git("rev-parse", "HEAD").strip())
-        self.assertTrue(any("annotated" in i for i in res["info"]))
+        self.assertEqual(res["signature"], "unsigned")
         # no origin remote is configured: the fetch only warns, the local ref decides
         self.assertTrue(any("git fetch origin main failed" in w for w in res["warnings"]), res["warnings"])
         json.dumps(res)
         self.assertTrue(R.check(self.repo, None, fetch=False)["ok"])  # the tag on HEAD
+
+    def test_unsigned_tag_is_a_warning(self):
+        res = self.check("1.2.3")
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["signature"], "unsigned")
+        self.assertTrue(any("is not signed" in w and "git tag -s 1.2.3" in w for w in res["warnings"]), res["warnings"])
+
+    def ssh_key(self, name):
+        """A fresh ed25519 key pair; returns (private key path, public key text)."""
+        if not shutil.which("ssh-keygen"):
+            self.skipTest("ssh-keygen not on PATH")
+        key = os.path.join(self.tmp, name)
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", key],
+                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        with open(key + ".pub", encoding="utf-8") as fh:
+            return key, fh.read().strip()
+
+    def ssh_signed_release(self, version, signer_key, allowed_pub):
+        """Commit VERSION/CHANGELOG (+ allowed signers when given) and tag it signed by signer_key."""
+        if allowed_pub is not None:
+            self.write(".github/allowed_signers", "t@example.com %s\n" % " ".join(allowed_pub.split()[:2]))
+        self.release(version, tag=False)
+        self.git("-c", "gpg.format=ssh", "-c", "user.signingkey=%s" % signer_key,
+                 "tag", "-s", version, "-m", "harness-hub " + version)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def test_ssh_signed_tag_verifies_against_allowed_signers(self):
+        key, pub = self.ssh_key("release")
+        self.ssh_signed_release("1.3.0", key, pub)
+        res = self.check("1.3.0")
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["signature"], "ok", res)
+        self.assertTrue(any(i.startswith("signed tag: ssh signature") for i in res["info"]), res["info"])
+
+    def test_ssh_signed_tag_by_an_unlisted_key_is_a_problem(self):
+        key, _pub = self.ssh_key("intruder")
+        _other, listed = self.ssh_key("release")
+        self.ssh_signed_release("1.3.0", key, listed)
+        res = self.check("1.3.0")
+        self.assertEqual(res["signature"], "bad", res)
+        self.assertProblem(res, "does not verify")
+
+    def test_signed_tag_without_a_key_file_is_a_warning(self):
+        key, _pub = self.ssh_key("release")
+        self.ssh_signed_release("1.3.0", key, None)
+        res = self.check("1.3.0")
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["signature"], "unverifiable")
+        self.assertTrue(any(".github/allowed_signers does not exist" in w for w in res["warnings"]), res["warnings"])
+
+    def test_openpgp_signed_tag_verifies_against_release_keys(self):
+        if not shutil.which("gpg"):
+            self.skipTest("gpg not on PATH")
+        home = os.path.join(self.tmp, "gnupg")
+        os.mkdir(home, 0o700)
+        env = dict(os.environ, GNUPGHOME=home)
+        if shutil.which("gpgconf"):  # stop the agent the key generation starts
+            self.addCleanup(subprocess.run, ["gpgconf", "--kill", "all"], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        gpg = ["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", ""]
+        subprocess.run(gpg + ["--quick-gen-key", "t <t@example.com>", "ed25519", "sign", "never"],
+                       env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        pub = subprocess.run(["gpg", "--batch", "--armor", "--export", "t@example.com"], env=env, check=True,
+                             stdout=subprocess.PIPE).stdout.decode()
+        self.write(".github/release-keys.asc", pub)
+        self.release("1.3.0", tag=False)
+        subprocess.run(["git", "tag", "-s", "1.3.0", "-m", "harness-hub 1.3.0"], cwd=self.repo, env=env,
+                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        res = self.check("1.3.0")  # verified with a throw-away keyring, not the signer's GNUPGHOME
+        self.assertEqual(res["signature"], "ok", res)
+        self.assertTrue(res["ok"], res)
 
     def test_lightweight_tag(self):
         self.git("tag", "-d", "1.2.3")
@@ -196,6 +268,11 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertIn("sh harness-hub-1.2.3.run --check", text)
         self.assertIn("git clone -b 1.2.3 harness-hub-1.2.3.bundle ~/harness-hub", text)
         self.assertIn("gh attestation verify harness-hub-1.2.3.bundle -R owner/repo", text)
+        self.assertIn("cosign verify-blob harness-hub-1.2.3.bundle --bundle harness-hub-1.2.3.bundle.sigstore.json", text)
+        self.assertIn("--certificate-identity https://github.com/owner/repo/.github/workflows/release.yml"
+                      "@refs/tags/1.2.3", text)
+        self.assertIn("--predicate-type https://spdx.dev/Document/v2.3", text)
+        self.assertIn("harness-hub-1.2.3.spdx.json", text)
         self.assertIn("## SHA256SUMS\n\n```\n", text)
         with open(os.path.join(rel, "SHA256SUMS"), encoding="utf-8") as fh:
             self.assertIn(fh.read().rstrip("\n"), text)
