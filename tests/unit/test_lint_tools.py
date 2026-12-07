@@ -33,7 +33,7 @@ class LintToolPinsTest(unittest.TestCase):
     def test_requirements_txt_is_hash_pinned_and_matches_the_input(self) -> None:
         wanted = pins(read("tools", "lint", "requirements.in"))
         locked = pins(read("tools", "lint", "requirements.txt"))
-        self.assertEqual(set(wanted), {"ruff", "mypy"})
+        self.assertEqual(set(wanted), {"ruff", "mypy", "zizmor"})
         for name, version in wanted.items():
             self.assertEqual(locked.get(name), version,
                              "%s: requirements.txt has %s, requirements.in %s; regenerate it with the "

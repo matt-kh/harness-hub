@@ -4,8 +4,11 @@
 
 1. TAG is not bare SemVer 2.0.0 (``X.Y.Z`` or ``X.Y.Z-pre.N``; a ``v`` prefix is rejected), or carries
    ``+build`` metadata (tag names stay comparable across forges)
-2. TAG does not exist or is lightweight (releases need an annotated tag; a signed tag is
-   reported, not required)
+2. TAG does not exist or is lightweight (releases need an annotated tag), or TAG is signed and
+   its signature does not verify against the keys committed at TAG: ``.github/allowed_signers``
+   (SSH, git's allowed-signers format) or ``.github/release-keys.asc`` (OpenPGP). An unsigned
+   tag, or a signed one with no key file to check it against, is a warning: signing is
+   recommended, not required (see CONTRIBUTING "Releases")
 3. ``VERSION`` at TAG (and in the working tree when HEAD is the tag commit) is not TAG
 4. ``CHANGELOG.md`` at TAG has no ``## [X.Y.Z] - YYYY-MM-DD`` heading with a valid date, or
    its ``[Unreleased]`` section still holds entries (warning: the ``[X.Y.Z]: …`` link line
@@ -30,11 +33,13 @@ import datetime
 import json
 import os
 import re
-from typing import Any, Dict, List, Optional
+import shutil
+import tempfile
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import pack as P
 from .upgrade import changelog_section
-from .util import SEMVER_RE, HarnessError, atomic_write, hub_home, is_prerelease, parse_semver, tilde
+from .util import SEMVER_RE, HarnessError, atomic_write, hub_home, is_prerelease, parse_semver, run_argv, tilde
 
 RELEASE_PLATFORMS = ("linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64")
 # GitHub rejects a release body over 125,000 characters. The CHANGELOG part stays under
@@ -46,6 +51,95 @@ _UNRELEASED_RE = re.compile(r"(?ms)^## \[Unreleased\][^\n]*\n(.*?)(?=^## |\Z)")
 
 def _git(root: str, args: List[str]):
     return P._git(args, cwd=root, timeout=120)
+
+
+# Keys that may sign release tags, read from the tagged tree (the commit is on main, so a change
+# to them went through a reviewed pull request like any other).
+ALLOWED_SIGNERS = ".github/allowed_signers"   # SSH keys: "<principal> <key-type> <base64-key>"
+RELEASE_KEYS = ".github/release-keys.asc"     # OpenPGP public keys, ASCII-armoured
+
+
+# Keyless signatures (cosign sign-blob in release.yml) carry the workflow's GitHub OIDC identity.
+OIDC_ISSUER = "https://token.actions.githubusercontent.com"
+SPDX_PREDICATE = "https://spdx.dev/Document/v2.3"
+
+
+def signer_identity(slug: str, tag: str) -> str:
+    """The certificate identity of the release workflow run that signed TAG's assets."""
+    return "https://github.com/%s/.github/workflows/release.yml@refs/tags/%s" % (slug, tag)
+
+
+def sbom_name(tag: str) -> str:
+    return "harness-hub-%s.spdx.json" % tag
+
+
+def _signature_block(raw: str) -> str:
+    """The trailing signature block of a tag object (git appends it after the message), or ''."""
+    i = raw.rfind("\n-----BEGIN ")
+    if i < 0:
+        return ""
+    block = raw[i + 1:]
+    return block if block.rstrip().endswith("-----") else ""
+
+
+def verify_tag_signature(root: str, tag: str) -> Tuple[str, str]:
+    """Return ``(status, detail)`` for TAG's signature: ``unsigned``, ``ok``, ``bad`` or
+    ``unverifiable`` (signed, but no key file at TAG, no tool, a timeout or an unsupported format).
+
+    The keys are read from TAG's own tree, which is trustworthy only because check 7 requires
+    TAG's commit to be on REMOTE/BRANCH (a reviewed main). The two checks depend on each other.
+    The verifier ignores the developer's own signing config (programs, trust level, keyring)."""
+    ref = "refs/tags/%s" % tag
+    _rc, raw, _e = _git(root, ["cat-file", "tag", ref])
+    block = _signature_block(raw)
+    if block.startswith("-----BEGIN SSH SIGNATURE-----"):
+        fmt, keyfile, tool = "ssh", ALLOWED_SIGNERS, "ssh-keygen"
+    elif block.startswith("-----BEGIN PGP SIGNATURE-----"):
+        fmt, keyfile, tool = "openpgp", RELEASE_KEYS, "gpg"
+    elif block.startswith("-----BEGIN SIGNED MESSAGE-----"):
+        return "unverifiable", "X.509 (gpgsm) signatures are not checked; sign with an SSH or OpenPGP key"
+    else:
+        return "unsigned", ""
+    keys = _show(root, "%s:%s" % (ref, keyfile))
+    if not keys or not keys.strip():
+        return "unverifiable", ("%s-signed, but %s does not exist at %s; commit the signer's public key "
+                                "there (CONTRIBUTING \"Releases\")" % (fmt, keyfile, tag))
+    program = shutil.which(tool)
+    if not program:
+        return "unverifiable", "%s-signed, but %s is not on PATH to check it" % (fmt, tool)
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    tmp = tempfile.mkdtemp(prefix="harness-tagsig-")
+    gnupg_home = None
+    try:
+        # pin what git runs: the tool found above, no trust-level policy of the developer's
+        args = ["git", "-c", "gpg.minTrustLevel=undefined"]
+        path = os.path.join(tmp, "keys")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(keys)
+        if fmt == "ssh":
+            args += ["-c", "gpg.ssh.program=%s" % program, "-c", "gpg.ssh.allowedSignersFile=%s" % path]
+        else:
+            # a throw-away keyring holding only the committed release keys, never the developer's
+            gnupg_home = os.path.join(tmp, "gnupg")
+            os.mkdir(gnupg_home, 0o700)
+            env["GNUPGHOME"] = gnupg_home
+            args += ["-c", "gpg.openpgp.program=%s" % program, "-c", "gpg.program=%s" % program]
+            rc, out, err = run_argv([program, "--batch", "--quiet", "--import", path], timeout=60, env=env)
+            if rc != 0:
+                return "unverifiable", "gpg could not import %s at %s: %s" % (
+                    keyfile, tag, ((err or out).strip().splitlines() or ["rc=%d" % rc])[-1])
+        rc, out, err = run_argv(args + ["verify-tag", "--verbose", ref], cwd=root, timeout=60, env=env)
+    finally:
+        if gnupg_home and shutil.which("gpgconf"):  # stop the temp keyring's agent, never the developer's
+            run_argv(["gpgconf", "--kill", "all"], timeout=10, env=env)
+        shutil.rmtree(tmp, ignore_errors=True)
+    lines = (err or out).strip().splitlines()
+    why = next((ln for ln in lines if re.search(r"Good|BAD|Can't check|No principal|ERROR|error", ln)),
+               (lines or ["(no output)"])[-1])
+    detail = "%s signature, checked against %s: %s" % (fmt, keyfile, why.strip())
+    if rc in (124, 127):  # timeout, or the program vanished: not evidence of a bad signature
+        return "unverifiable", detail
+    return ("ok" if rc == 0 else "bad"), detail
 
 
 def _show(root: str, rev_path: str) -> Optional[str]:
@@ -120,7 +214,7 @@ def check(home: str, tag: Optional[str] = None, remote: str = "origin", branch: 
     version = tag.split("+", 1)[0]
     res["version"] = version
     res["prerelease"] = is_prerelease(tag)
-    # 2. annotated (signed optional)
+    # 2. annotated; a signature, when present, must verify
     _rc, out, _e = _git(root, ["for-each-ref", "--format=%(objecttype)", "refs/tags/%s" % tag])
     kind = out.strip()
     if not kind:
@@ -131,13 +225,20 @@ def check(home: str, tag: Optional[str] = None, remote: str = "origin", branch: 
         problems.append("tag %s is lightweight; releases need an annotated tag: git tag -d %s && git tag -a %s -m "
                         "\"harness-hub %s\"" % (tag, tag, tag, tag))
     else:
-        _rc, raw, _e = _git(root, ["cat-file", "tag", "refs/tags/%s" % tag])
-        if "-----BEGIN" in raw and "SIGNATURE-----" in raw:
-            rc3, o3, e3 = _git(root, ["tag", "-v", tag])
-            last = ((e3 or o3).strip().splitlines() or ["(no output)"])[-1]
-            info.append("signed tag: git tag -v %s %s: %s" % (tag, "ok" if rc3 == 0 else "failed", last))
+        status, detail = verify_tag_signature(root, tag)
+        res["signature"] = status
+        if status == "ok":
+            info.append("signed tag: %s" % detail)
+        elif status == "bad":
+            problems.append("tag %s has a signature that does not verify (%s); re-sign it with a key listed "
+                            "in %s or %s: git tag -d %s && git tag -s %s -m \"harness-hub %s\""
+                            % (tag, detail, ALLOWED_SIGNERS, RELEASE_KEYS, tag, tag, tag))
+        elif status == "unverifiable":
+            warnings.append("tag %s is signed but not verified: %s" % (tag, detail))
         else:
-            info.append("annotated tag (not signed; signing is optional)")
+            warnings.append("annotated tag %s is not signed; signing is recommended: git tag -d %s && "
+                            "git tag -s %s -m \"harness-hub %s\" (key setup: CONTRIBUTING \"Releases\")"
+                            % (tag, tag, tag, tag))
     commit = _rev(root, "refs/tags/%s^{commit}" % tag)
     res["commit"] = commit
     head = _rev(root, "HEAD")
@@ -290,7 +391,14 @@ def notes(home: str, tag: str, rel_dir: Optional[str] = None) -> str:
               "## Verify", "", "```sh",
               "harness verify %s                 # git bundle verify + SHA256SUMS (offline)" % bundle,
               "gh attestation verify %s -R %s    # build provenance (online)" % (bundle, slug),
-              "```"]
+              "cosign verify-blob %s --bundle %s.sigstore.json \\" % (bundle, bundle),
+              "  --certificate-identity %s \\" % signer_identity(slug, tag),
+              "  --certificate-oidc-issuer %s   # Sigstore signature (online)" % OIDC_ISSUER,
+              "gh attestation verify %s -R %s --predicate-type %s   # SBOM attestation"
+              % (bundle, slug, SPDX_PREDICATE),
+              "```", "",
+              "Every asset has a `<asset>.sigstore.json` signature, and `%s` is the SPDX SBOM. "
+              "SECURITY.md \"Verifying a release\" explains each check." % sbom_name(tag)]
     if rel_dir:
         sums = os.path.join(rel_dir, "SHA256SUMS")
         try:
