@@ -1,0 +1,20 @@
+{
+ "glab": {
+  "auth status --hostname git.example.com": "",
+  "mr list -R team/repo --merged -F json": [
+   {
+    "description": "Implements the change.",
+    "draft": false,
+    "iid": 41,
+    "labels": [
+     "bug"
+    ],
+    "merged_at": "2026-01-25T08:30:00.123Z",
+    "state": "merged",
+    "title": "Fix login timeout",
+    "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/41"
+   }
+  ]
+ },
+ "jira": {}
+}

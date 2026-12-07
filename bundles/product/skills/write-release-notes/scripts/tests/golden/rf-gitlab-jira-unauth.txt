@@ -1,0 +1,61 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "provider": "gitlab",
+  "host": "gitlab.example.com",
+  "repo": "group/sub/repo",
+  "repo_owns": false,
+  "range": {
+    "since": "v1.0.0",
+    "since_kind": "ref",
+    "since_at": "2026-01-10T00:00:00Z",
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [
+    {
+      "ref": "!40",
+      "number": 40,
+      "title": "PROJ-123 Add audit log",
+      "labels": [],
+      "merged_at": "2026-01-12T08:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/40",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!41",
+      "number": 41,
+      "title": "Fix login timeout",
+      "labels": [
+        "bug"
+      ],
+      "merged_at": "2026-01-25T08:30:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/41",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!42",
+      "number": 42,
+      "title": "PROJ-124 Tidy the build scripts",
+      "labels": [
+        "maintenance"
+      ],
+      "merged_at": "2026-02-01T00:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/42",
+      "body": "Implements the change.",
+      "linked": []
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "jira whoami failed (not authenticated or unreachable): Jira keys in titles stay plain mentions; the user checks jira whoami"
+  ]
+}
+# calls:
+glab auth status --hostname gitlab.example.com
+glab mr list -R group/sub/repo --merged -F json --per-page 200
+jira whoami

@@ -1,0 +1,23 @@
+{
+ "product": {
+  "release_notes": {
+   "categories": [
+    {
+     "label": "Story",
+     "heading": "New"
+    },
+    {
+     "label": "bug",
+     "heading": "Fixes"
+    },
+    {
+     "label": "maintenance",
+     "heading": "Maintenance"
+    }
+   ]
+  }
+ },
+ "gitlab": {
+  "host": "gitlab.example.com"
+ }
+}

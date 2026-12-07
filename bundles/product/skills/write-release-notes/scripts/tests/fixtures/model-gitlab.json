@@ -1,0 +1,23 @@
+{
+ "title": "Example 1.1.0",
+ "range": {
+  "since": "v1.0.0",
+  "until": "v1.1.0"
+ },
+ "highlights": [],
+ "items": [
+  {
+   "ref": "!40",
+   "summary": "Admins can review an audit log of their actions.",
+   "category": "enhancement"
+  },
+  {
+   "ref": "!41",
+   "summary": "Logins no longer time out after a minute."
+  },
+  {
+   "ref": "!42",
+   "summary": "Build scripts are simpler."
+  }
+ ]
+}

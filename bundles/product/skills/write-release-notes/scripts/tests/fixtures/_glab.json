@@ -1,0 +1,89 @@
+{
+ "auth status --hostname gitlab.example.com": "",
+ "issue list -R group/sub/repo --label blocked -F json": [
+  {
+   "iid": 60,
+   "labels": [
+    "blocked"
+   ],
+   "title": "Vendor certificate expired",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/issues/60"
+  }
+ ],
+ "mr list -R group/sub/repo --merged -F json": [
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 40,
+   "labels": [],
+   "merged_at": "2026-01-12T08:00:00.000Z",
+   "state": "merged",
+   "title": "PROJ-123 Add audit log",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/40"
+  },
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 41,
+   "labels": [
+    "bug"
+   ],
+   "merged_at": "2026-01-25T08:30:00.123Z",
+   "state": "merged",
+   "title": "Fix login timeout",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/41"
+  },
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 42,
+   "labels": [
+    "maintenance"
+   ],
+   "merged_at": "2026-02-01T00:00:00.000Z",
+   "state": "merged",
+   "title": "PROJ-124 Tidy the build scripts",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/42"
+  },
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 39,
+   "labels": [],
+   "merged_at": "2026-01-05T00:00:00.000Z",
+   "state": "merged",
+   "title": "Older change",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/39"
+  },
+  {
+   "description": null,
+   "draft": false,
+   "iid": 38,
+   "labels": [],
+   "merged_at": null,
+   "state": "closed",
+   "title": "Never merged",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/38"
+  }
+ ],
+ "mr list -R group/sub/repo -F json": [
+  {
+   "draft": true,
+   "iid": 50,
+   "labels": [
+    "enhancement"
+   ],
+   "title": "PROJ-130 Add SSO",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/50"
+  },
+  {
+   "draft": false,
+   "iid": 51,
+   "labels": [
+    "blocked"
+   ],
+   "title": "Upgrade the database",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/51"
+  }
+ ]
+}

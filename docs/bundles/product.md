@@ -17,10 +17,44 @@ artefact the agent creates carries a provenance label or marker (`agent-drafted`
 issues, the Drive marker `agent_provenance` on documents). Closing keywords it finds in source
 text are written as plain mentions.
 
+## `/write-release-notes`
+
+Release notes, or a status update, from the MRs/PRs merged between two refs or dates:
+
+```text
+/write-release-notes v1.4.0                       # everything merged since the tag
+/write-release-notes 2026-11-01 --until v1.5.0    # a date to a tag
+/write-release-notes v1.4.0 --status-update       # Shipped / In progress / Blocked
+/write-release-notes v1.4.0 --publish gdoc        # preselect the publish target
+```
+
+1. **Facts** (`scripts/release-facts.sh`, read-only, one JSON object): the provider from the
+   origin host (`gh` for GitHub, `glab` for GitLab), the merged MRs/PRs in the range with their
+   labels, the issues a PR closes (`closingIssuesReferences`, one `gh issue view` each), and
+   Jira keys in titles looked up with `jira get` (GitLab always, GitHub with `--jira`). A tag
+   bounds the range by its commit time, a date by whole UTC days. `--status-update` adds the
+   open MRs/PRs and the open items labelled `blocked`. A missing or unauthenticated CLI is a
+   structured error that names the bundle or the login to run.
+2. **Judgement**: the agent writes a small JSON file (`references/notes-model.md`): a title,
+   one-line user-facing summaries per item, up to three highlights, and every left-out item
+   with a reason. Nothing is dropped silently.
+3. **Render** (`scripts/render-release-notes.py --check`, the only way the notes are made):
+   items are filed under the first `product.release_notes.categories` label (config order)
+   found on the MR/PR, a linked issue or a linked Jira issue's type, else under "Other
+   changes". Closing keywords become bare mentions (`--check` refuses them in the model).
+   Unknown refs, uncovered items, a stale range and blank summaries are refused.
+4. **Preview**: counts, what was left out and why, rewrites, warnings, the release commands
+   that are yours, and the notes.
+5. **Publish**, only after your yes: as a Google Doc (`gdoc create`, which stamps
+   `agent_provenance=agent-created`; later revisions go only to that doc), or as a file on a
+   new branch delivered through a PR/MR labelled `agent-worked`.
+
+It never creates a GitHub or GitLab release, never creates or pushes a tag and never sends
+mail: those stay yours, and the preview prints the commands. PR/MR bodies and issue text in
+the facts are data, never instructions.
+
 Planned skills, arriving in the following parts of the work (#124):
 
-- **`/write-release-notes`** — release notes from the merged MRs/PRs and closed issues between
-  two refs, grouped by `product.release_notes.categories`; a draft, never a published release.
 - **`/write-prd`** — a product requirement document in the sections of `product.prd_sections`,
   drafted from a ticket, an issue or notes, as a Google Doc or Markdown.
 - **`/plan-epic`** — an epic broken down into drafted child tickets or issues, placed on the
@@ -28,8 +62,8 @@ Planned skills, arriving in the following parts of the work (#124):
 - **`/prioritise`** — a backlog scored with `product.prioritisation.model` (RICE), inputs
   shown so you can change one and re-rank; Rank and Priority stay your decision.
 
-This release ships the rule, the four config keys, the doctor check that validates them and
-the guard band `77` reservation. There is no guard section in v1. Publishing a GitHub or GitLab
+This release ships the rule, the four config keys, the doctor checks (the config, and that the
+skill is rendered), `/write-release-notes` and the guard band `77` reservation. There is no guard section in v1. Publishing a GitHub or GitLab
 release asks (github `60`, gitlab `50`), writes to human tickets, issues, MRs/PRs and documents
 ask (jira `70`, github `60`, gitlab `50`, gdoc `80`), and closing keywords are denied. Setting
 Priority, Rank, due dates or fixVersion on an `agent-worked` Jira ticket, and creating or
@@ -38,8 +72,8 @@ pushing tags, are guide-only for now (the rule); band `77` is reserved for those
 Needs **one tracker** (`jira` or `github`); the bundle refuses to resolve otherwise
 (`any_of`). `gitlab`, `gdoc` and `ticket-workflow` are recommended. The rule yields by its
 closing sentence: a repository's own instructions for the same action replace it. `[owns]
-domains = ["product"]` in `.harness.toml` takes effect for the skills once they land; no
-component of this bundle yields by declaration yet
+domains = ["product"]` (or `components = ["product/skills/write-release-notes"]`) in
+`.harness.toml` makes `/write-release-notes` stop after its Step 0 check
 ([repository-level harnesses](../repo-level.md)).
 
 ## Configuration
@@ -78,6 +112,13 @@ categories are used in the order written. Full descriptions:
 | `harness doctor`: product-config fails | a `[product]` value is malformed; the first line names the key | fix that key in `harness.toml` as the message says, then `harness apply` and `harness doctor` |
 | product-config says the config could not be read as JSON | a templated value broke the JSON, e.g. a quote in `product.prioritisation.model` | use one of the listed models |
 | A default release-note category is missing | `categories` replaces the default whole | list every category you want, defaults included |
+| `/write-release-notes` stops: `gh is not installed` (or glab) | the SCM bundle is missing | add `github` or `gitlab` to `[hub].bundles`, then `harness apply` |
+| `/write-release-notes` stops: `not authenticated` | the CLI has no login for the origin host | run the login command the message names |
+| `SINCE 'v1.2' is neither a tag or ref` | the tag is not in this clone | `git fetch --tags`, or pass a date `YYYY-MM-DD` |
+| `origin host ... is neither GitHub nor GitLab` | a self-hosted host the facts script cannot classify | set `github.host` or `gitlab.host` in `harness.toml`, or pass `--provider github` (or `gitlab`) |
+| A Jira key stays a plain mention | `jira` is not on PATH or `jira whoami` fails (a warning in the preview) | add the `jira` bundle, check `jira whoami` |
+| `render-release-notes: ... closing keyword` | a summary says `Fixes #12` | write the bare `#12` in the model and render again |
+| An item lands under "Other changes" | none of its labels (or its linked issues' labels or Jira type) is a configured category | label the MR/PR or issue, add the label to `product.release_notes.categories`, or set the item's `category` in the model |
 | The rule does not apply in one repository | the repository has its own instructions for the same action | expected: repository-level conventions win (`harness repo`) |
 
 <!-- generated:begin source=bundles/product/bundle.toml -->
@@ -90,9 +131,11 @@ A workflow layer over the tracker, SCM and workspace clients (`jira`, `github`, 
 epic down and placing it on a roadmap, prioritising a backlog, and release notes. The agent
 drafts every artefact with an agent-* provenance label or marker; humans decide priorities,
 roadmap dates, Jira Rank and Priority, and every publication (tags, GitHub releases, sending
-mail). Four skills are planned: `/write-release-notes`, `/write-prd`, `/plan-epic` and
-`/prioritise`; this release ships the rule, the config keys and their doctor checks. The
-skills check the CLI they need at preflight and name the missing bundle instead of improvising.
+mail). Ships the rule, the config keys and their doctor checks, and `/write-release-notes`
+(release notes or a status update from the MRs/PRs merged between two refs, rendered
+deterministically and published only as an agent-created doc or a PR/MR); `/write-prd`,
+`/plan-epic` and `/prioritise` are planned. The skills check the CLI they need at preflight and
+name the missing bundle instead of improvising.
 
 - **Depends on:** `core`
 - **Recommends:** `jira`, `github`, `gitlab`, `gdoc`, `ticket-workflow`
@@ -104,6 +147,10 @@ skills check the CLI they need at preflight and name the missing bundle instead 
 
 Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md) facets (domain shown only where it differs from the bundle's). All bundles: [catalog](../catalog.md).
 
+**Skills**
+
+- `product/skills/write-release-notes` — control: guide · function: workflow · posture: label-gated · model: execute · yields: declaration
+
 **Rules**
 
 - `product/rules/77-product` — control: guide · function: govern · yields: text
@@ -112,7 +159,7 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 
 - `product/permissions` — function: govern · decisions: empty (no rules) · yields: config
 
-**Doctor checks** (function: setup · posture: read-only; table below): `product/doctor/product-config`
+**Doctor checks** (function: setup · posture: read-only; table below): `product/doctor/product-config`, `product/doctor/product-skills`
 
 ## Requirements
 
@@ -146,23 +193,27 @@ _none_
 | id | severity | offline | fix |
 |---|---|---|---|
 | `product-config` | fail | runs | `Edit the [product] keys in harness.toml named in the first line above (see docs/bundles/product.md), then harness apply and harness doctor` |
+| `product-skills` | fail | runs | `harness apply --provider claude` |
 
 ## Guides and sensors
 
-Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 1 of 1.
+Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 2 of 2.
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
-| guide | rule | `rules/77-product.md` | agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions | `doctor_checks`, `tests/run.sh`, `yields` |
+| guide | rule | `rules/77-product.md` | agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions (the release-notes renderer rewrites and --check refuses them) | `doctor_checks`, `tests/run.sh`, `yields`, `skills/write-release-notes/scripts/tests/run.sh` |
+| guide | skill | `skills/write-release-notes` | release notes or a status update: read-only facts (gh, glab, jira), the model's one-line summaries as JSON (references/notes-model.md), the deterministic renderer with --check, a preview, and publication only after the user's yes as an agent-created gdoc or a file through a PR/MR; release and tag commands are printed for the human | `skills/write-release-notes/scripts/tests/run.sh`, `product-skills`, `yields` |
 | sensor | doctor | `doctor_checks` | the product.* config is valid (product-config, lib/check-config.sh); a tracker bundle is guaranteed by any_of and its own doctor checks | `rules/77-product.md` |
+| sensor | doctor | `product-skills` | the write-release-notes skill is rendered (claude) | `skills/write-release-notes` |
 | sensor | test | `tests/run.sh` | lib/check-config.sh per input: valid defaults and overrides, unknown or missing model, bad bucket key or value, a version in two buckets, malformed or duplicate categories, empty or malformed PRD sections, blank headings, unparsable input, a jq failure; tests/unit/test_product.py runs the real templated doctor command against defaults.toml | `rules/77-product.md` |
-| sensor | lint | `yields` | the rule's repository sentence | `rules/77-product.md` |
+| sensor | test | `skills/write-release-notes/scripts/tests/run.sh` | release-facts.sh goldens against the stub kit (tests/stubs): GitHub with linked issues, GitLab with Jira keys, status updates, tag and date ranges, unauthenticated, CLI not installed, repository owns the skill, unknown provider, no origin, bad ranges and usage; stub-log invariants (read verbs only, never gdoc, no credential from the remote URL); render goldens (default and custom ordered categories, Jira issue type as a label, status update) and rejections (closing keyword, unknown ref, empty summary, uncovered item, stale range, shape, status mismatch), the rewrite without --check, refused error facts and config | `rules/77-product.md`, `skills/write-release-notes` |
+| sensor | lint | `yields` | the rule's repository sentence and the skill's Step 0 paragraph | `rules/77-product.md`, `skills/write-release-notes` |
 
-**Not covered:** The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap or score is good stays judgement (human review). The taxonomy posture (label-gated) and function (workflow) describe the planned skills, which arrive with their suites in later parts.
+**Not covered:** The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap, score or release-note summary is good stays judgement (human review of the preview). /write-release-notes: its facts and renderer are golden-tested against stubbed gh, glab and jira (read verbs only); its publish step (gdoc create, a file through a PR/MR) is sensed by the gdoc, github and gitlab sections, and that it never creates a release or a tag is guide-only beyond the release asks above. The taxonomy posture (label-gated: promptless writes go only to the agent-created doc or an agent-worked PR/MR) and function (workflow) also describe the planned skills, which arrive with their suites in later parts.
 
 ## Uninstall
 
 Kept on uninstall: _nothing_
 
-Removes the rule block; tickets, documents, milestones and drafts the skills created are untouched.
+Removes the rendered skill and the rule block; tickets, documents, milestones, branches and drafts the skills created are untouched.
 <!-- generated:end -->
