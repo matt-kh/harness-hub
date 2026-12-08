@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/bare",
   "branch": "main",
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -51,7 +52,7 @@
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": {
@@ -69,12 +70,12 @@
     "text": "As a finance analyst I want to export a report as CSV.\n\nFixes #5. cc @alice",
     "truncated": false
   },
+  "target": null,
   "errors": [],
   "warnings": []
 }
 # calls:
 gdoc auth status
 gh auth status --hostname github.com
-jira whoami
 gh repo view --json nameWithOwner
 gh issue view 12 -R owner/repo --json number,title,body,labels,state,url

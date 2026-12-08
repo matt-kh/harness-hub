@@ -1,46 +1,55 @@
 # Preview: CSV export for reports
 
-Slug `csv-export`; 5 of 6 section(s) filled; 2 open question(s); 1 source(s).
+Slug `csv-export`; 5 of 6 section(s) filled; 2 requirement(s); 2 open question(s); 1 source(s).
 
 ## Gaps
 
 - Success metrics: carried as 1 open question(s)
 
+## Not fetched: confirm with the user
+
+Cited but not read by prd-facts.sh; make sure the PRD says only what the user told you about them:
+
+- PROJ-123
+
 ## Publish (only after the user's yes)
 
-**File** `docs/prd/csv-export.md` on a new non-default branch, delivered through a PR/MR labelled `agent-worked`:
+**File** `docs/prd/csv-export.md` and `docs/prd/csv-export.json` on a new non-default branch, delivered through a PR/MR labelled `agent-worked`:
 
 It already exists (CSV export for reports): replace it only after the user agrees; else choose another slug.
 
+You are on the default branch (main): create the branch first; never commit to main.
+
 ```sh
-mkdir -p SANDBOX/repos/prd/docs/prd && cp SANDBOX/render/render-file-exists/prd.md SANDBOX/repos/prd/docs/prd/csv-export.md
+git -C SANDBOX/repos/prd switch -c prd-csv-export
+mkdir -p SANDBOX/repos/prd/docs/prd && cp SANDBOX/render/render-file-exists/prd.md SANDBOX/repos/prd/docs/prd/csv-export.md && cp SANDBOX/render/render-file-exists/prd.json SANDBOX/repos/prd/docs/prd/csv-export.json
 ```
+
+Commit both files (imperative subject, no ticket key, no closing keyword) and deliver them the way the repository delivers changes.
 
 ## PRD
 
 # CSV export for reports
 
-Report users can export any report as a CSV file and work with the numbers in a spreadsheet, without copying tables by hand.
+Report users can export any report as a CSV file instead of copying tables into spreadsheets by hand.
 
 ## Problem
 
 Report users copy tables into spreadsheets by hand, and the number formats break on the way (PROJ-123).
-Finance asked for an export twice this quarter.
 
 ## Users
 
-- Finance analysts who reconcile monthly totals
-- Team leads who share report numbers in reviews
+- Finance analysts, who asked for a CSV export twice this quarter
+- Team leads, for their review decks
 
 ## Goals
 
-- Export any report as CSV in one step
-- Keep number and date formats as the report shows them
+- Export any report as CSV
+- Keep the number and date formats the report shows
 
 ## Non-goals
 
-- Excel (.xlsx) export
-- Scheduled exports by mail
+- Excel (.xlsx) files
 
 ## Success metrics
 
@@ -50,8 +59,14 @@ _Open: see the open questions._
 
 To settle before the epic is broken down.
 
-- **Success metrics:** Which signal says the export works: exports per week, or fewer manual-copy support requests?
-- Must an export respect row-level permissions? The data team (`@data-team`) owns them.
+- **Success metrics:** Which signal says the export works? The ticket names none.
+- Must an export respect row-level permissions? The ticket does not say.
+
+## Requirements
+
+- **R1** Every report offers an export as a CSV file _(Goals)_
+  - Acceptance: The CSV holds the rows and columns the report shows
+- **R2** Numbers and dates in the CSV keep the formats the report shows _(Goals)_
 
 ## Sources
 

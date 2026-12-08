@@ -4,6 +4,7 @@
 {
   "repo_root": null,
   "branch": null,
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -51,10 +52,11 @@
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": null,
+  "target": null,
   "errors": [
     {
       "source": "gh",
@@ -69,4 +71,3 @@
 # calls:
 gdoc auth status
 gh auth status --hostname github.com
-jira whoami

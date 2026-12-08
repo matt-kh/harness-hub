@@ -1,53 +1,52 @@
 # Preview: CSV export for reports
 
-Slug `csv-export`; 5 of 6 section(s) filled; 2 open question(s); 2 source(s).
+Slug `csv-export`; 5 of 6 section(s) filled; 2 requirement(s); 2 open question(s); 2 source(s).
 
 ## Gaps
 
 - Success metrics: carried as 1 open question(s)
+
+## Not fetched: confirm with the user
+
+Cited but not read by prd-facts.sh; make sure the PRD says only what the user told you about them:
+
+- PROJ-123
 
 ## Publish (only after the user's yes)
 
 **Google Doc** (a new document, stamped `agent_provenance=agent-created` by the create):
 
 ```sh
-gdoc create 'CSV export for reports' --from SANDBOX/render/render-gdoc-agent-source/prd.md
+gdoc create 'CSV export for reports' --from SANDBOX/render/render-gdoc-agent-source/prd-gdoc.md
 ```
 
-A revision goes only into that same document, after its marker reads `agent-created`:
+A later revision: gather the facts with `prd-facts.sh --target '<ID>'` and render again; the import is offered only into a write-prd document carrying `agent-created`.
 
-```sh
-gdoc meta <ID> | jq -r .properties.agent_provenance   # must print agent-created
-gdoc import <ID> SANDBOX/render/render-gdoc-agent-source/prd.md
-```
-
-The source document doc00000000000000000000001 carries `agent_provenance=agent-created`: it may take this revision (`gdoc import doc00000000000000000000001 ...`) if the user agrees.
+The source document doc00000000000000000000001 is input only: never write to it.
 
 ## PRD
 
 # CSV export for reports
 
-Report users can export any report as a CSV file and work with the numbers in a spreadsheet, without copying tables by hand.
+Report users can export any report as a CSV file instead of copying tables into spreadsheets by hand.
 
 ## Problem
 
 Report users copy tables into spreadsheets by hand, and the number formats break on the way (PROJ-123).
-Finance asked for an export twice this quarter.
 
 ## Users
 
-- Finance analysts who reconcile monthly totals
-- Team leads who share report numbers in reviews
+- Finance analysts, who asked for a CSV export twice this quarter
+- Team leads, for their review decks
 
 ## Goals
 
-- Export any report as CSV in one step
-- Keep number and date formats as the report shows them
+- Export any report as CSV
+- Keep the number and date formats the report shows
 
 ## Non-goals
 
-- Excel (.xlsx) export
-- Scheduled exports by mail
+- Excel (.xlsx) files
 
 ## Success metrics
 
@@ -57,8 +56,14 @@ _Open: see the open questions._
 
 To settle before the epic is broken down.
 
-- **Success metrics:** Which signal says the export works: exports per week, or fewer manual-copy support requests?
-- Must an export respect row-level permissions? The data team (`@data-team`) owns them.
+- **Success metrics:** Which signal says the export works? The ticket names none.
+- Must an export respect row-level permissions? The ticket does not say.
+
+## Requirements
+
+- **R1** Every report offers an export as a CSV file _(Goals)_
+  - Acceptance: The CSV holds the rows and columns the report shows
+- **R2** Numbers and dates in the CSV keep the formats the report shows _(Goals)_
 
 ## Sources
 

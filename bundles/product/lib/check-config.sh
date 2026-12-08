@@ -3,7 +3,8 @@
 # JSON object on stdin (the doctor command templates the configured values into a here-document):
 #   {"prd_sections": [...], "categories": [...], "model": "...", "buckets": {...}}
 #   prd_sections  product.prd_sections: a non-empty array of {id, heading, required?}; id is
-#                 lower-case snake_case and unique, heading not blank, required a boolean
+#                 lower-case snake_case, unique and not requirements or sources (reserved),
+#                 heading not blank, required a boolean
 #   categories    product.release_notes.categories: an array of {label, heading}, label and
 #                 heading not blank, labels unique (an empty array is valid: all under Other)
 #   model         product.prioritisation.model: a known model (rice)
@@ -46,6 +47,7 @@ problems=$(jq -r '
               (if ($e | has("id")) | not then bad($k; "id is missing; set id = \"problem\" style (lower-case snake_case)")
                elif ($e.id | type) != "string" then bad($k; "id is not a string (\($e.id | type)); set id = \"problem\" style")
                elif ($e.id | test("^[a-z][a-z0-9_]*$") | not) then bad($k; "id \($e.id | @json) is not lower-case snake_case; set id = \"non_goals\" style")
+               elif (["requirements", "sources"] | index([$e.id])) then bad($k; "id \($e.id | @json) is reserved (/write-prd renders its own \($e.id) heading); choose another id")
                else empty end),
               text_field($e; $k; "heading"; "\"Problem\" style"),
               (if ($e | has("required")) and (($e.required | type) != "boolean")

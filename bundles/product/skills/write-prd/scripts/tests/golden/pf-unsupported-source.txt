@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/bare",
   "branch": "main",
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -47,24 +48,23 @@
     },
     "gh": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": null,
+  "target": null,
   "errors": [
     {
       "source": "prd-facts",
       "code": "unsupported-source",
-      "message": "--source is none of: a Jira key (PROJ-123), #N, owner/repo#N, a GitHub issue URL, a Jira /browse/ URL or a Google Doc URL; paste the text into the conversation instead"
+      "message": "--source is none of: a Jira key (PROJ-123), #N, owner/repo#N, a GitHub issue URL, a Jira /browse/ URL or a Google Doc URL (GitLab issues and other links are not read); paste the text into the conversation instead"
     }
   ],
   "warnings": []
 }
 # calls:
 gdoc auth status
-gh auth status --hostname github.com
-jira whoami

@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/bare",
   "branch": "main",
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -51,7 +52,7 @@
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": {
@@ -63,14 +64,14 @@
     "state": "OPEN",
     "type": null,
     "provenance": null,
-    "text": "A CSV writer the report service can reuse.",
+    "text": "Each report service writes CSV its own way and the quoting differs between them.\nWe want one shared CSV writer the services can reuse.",
     "truncated": false
   },
+  "target": null,
   "errors": [],
   "warnings": []
 }
 # calls:
 gdoc auth status
 gh auth status --hostname github.com
-jira whoami
 gh issue view 7 -R other/lib --json number,title,body,labels,state,url

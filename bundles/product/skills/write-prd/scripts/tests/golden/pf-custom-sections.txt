@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/bare",
   "branch": "main",
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -32,18 +33,17 @@
     },
     "gh": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": null,
+  "target": null,
   "errors": [],
   "warnings": []
 }
 # calls:
 gdoc auth status
-gh auth status --hostname github.com
-jira whoami

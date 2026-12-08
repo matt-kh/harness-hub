@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/prd",
   "branch": "main",
+  "default_branch": "main",
   "repo_owns": false,
   "repo_declaration": "SANDBOX/repos/prd/.harness.toml",
   "tracker": "jira",
@@ -59,18 +60,17 @@
     },
     "gh": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": null,
+  "target": null,
   "errors": [],
   "warnings": []
 }
 # calls:
 gdoc auth status
-gh auth status --hostname github.com
-jira whoami

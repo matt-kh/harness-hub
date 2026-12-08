@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/bare",
   "branch": "main",
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -47,11 +48,11 @@
     },
     "gh": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     },
     "jira": {
       "installed": true,
-      "authenticated": true
+      "authenticated": null
     }
   },
   "source": {
@@ -66,12 +67,11 @@
     "text": "# CSV export: kickoff notes\n\n- Finance and team leads asked for it.\n- Keep number formats.\n- Not in scope: xlsx.\n",
     "truncated": false
   },
+  "target": null,
   "errors": [],
   "warnings": []
 }
 # calls:
 gdoc auth status
-gh auth status --hostname github.com
-jira whoami
 gdoc meta doc00000000000000000000001
 gdoc export doc00000000000000000000001 --md

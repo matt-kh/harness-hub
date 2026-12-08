@@ -4,6 +4,7 @@
 {
   "repo_root": null,
   "branch": null,
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [],
@@ -11,11 +12,12 @@
   "existing": [],
   "clis": {},
   "source": null,
+  "target": null,
   "errors": [
     {
       "source": "prd-facts",
       "code": "usage",
-      "message": "unknown argument --publish; usage: prd-facts.sh [--source KEY|#N|OWNER/REPO#N|URL]"
+      "message": "unknown option --publish; usage: prd-facts.sh [--source 'KEY|#N|OWNER/REPO#N|URL'] [--target 'DOC-ID|DOC-URL']"
     }
   ],
   "warnings": []

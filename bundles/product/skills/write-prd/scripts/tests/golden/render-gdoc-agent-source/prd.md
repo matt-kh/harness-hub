@@ -1,26 +1,24 @@
 # CSV export for reports
 
-Report users can export any report as a CSV file and work with the numbers in a spreadsheet, without copying tables by hand.
+Report users can export any report as a CSV file instead of copying tables into spreadsheets by hand.
 
 ## Problem
 
 Report users copy tables into spreadsheets by hand, and the number formats break on the way (PROJ-123).
-Finance asked for an export twice this quarter.
 
 ## Users
 
-- Finance analysts who reconcile monthly totals
-- Team leads who share report numbers in reviews
+- Finance analysts, who asked for a CSV export twice this quarter
+- Team leads, for their review decks
 
 ## Goals
 
-- Export any report as CSV in one step
-- Keep number and date formats as the report shows them
+- Export any report as CSV
+- Keep the number and date formats the report shows
 
 ## Non-goals
 
-- Excel (.xlsx) export
-- Scheduled exports by mail
+- Excel (.xlsx) files
 
 ## Success metrics
 
@@ -30,8 +28,14 @@ _Open: see the open questions._
 
 To settle before the epic is broken down.
 
-- **Success metrics:** Which signal says the export works: exports per week, or fewer manual-copy support requests?
-- Must an export respect row-level permissions? The data team (`@data-team`) owns them.
+- **Success metrics:** Which signal says the export works? The ticket names none.
+- Must an export respect row-level permissions? The ticket does not say.
+
+## Requirements
+
+- **R1** Every report offers an export as a CSV file _(Goals)_
+  - Acceptance: The CSV holds the rows and columns the report shows
+- **R2** Numbers and dates in the CSV keep the formats the report shows _(Goals)_
 
 ## Sources
 

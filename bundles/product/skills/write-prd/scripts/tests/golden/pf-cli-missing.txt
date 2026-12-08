@@ -4,6 +4,7 @@
 {
   "repo_root": "SANDBOX/repos/bare",
   "branch": "main",
+  "default_branch": null,
   "repo_owns": false,
   "tracker": null,
   "sections": [
@@ -55,6 +56,7 @@
     }
   },
   "source": null,
+  "target": null,
   "errors": [
     {
       "source": "jira",

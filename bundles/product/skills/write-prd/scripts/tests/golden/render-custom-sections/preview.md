@@ -1,6 +1,6 @@
 # Preview: Shared CSV writer
 
-Slug `shared-csv-writer`; 1 of 3 section(s) filled; 1 open question(s); 1 source(s).
+Slug `shared-csv-writer`; 1 of 3 section(s) filled; 0 requirement(s); 1 open question(s); 1 source(s).
 
 ## Gaps
 
@@ -9,23 +9,26 @@ Slug `shared-csv-writer`; 1 of 3 section(s) filled; 1 open question(s); 1 source
 
 ## Publish (only after the user's yes)
 
-**File** `docs/prd/shared-csv-writer.md` on a new non-default branch, delivered through a PR/MR labelled `agent-worked`:
+**File** `docs/prd/shared-csv-writer.md` and `docs/prd/shared-csv-writer.json` on a new non-default branch, delivered through a PR/MR labelled `agent-worked`:
 
 A new path.
 
 ```sh
-mkdir -p SANDBOX/repos/bare/docs/prd && cp SANDBOX/render/render-custom-sections/prd.md SANDBOX/repos/bare/docs/prd/shared-csv-writer.md
+git -C SANDBOX/repos/bare switch -c prd-shared-csv-writer
+mkdir -p SANDBOX/repos/bare/docs/prd && cp SANDBOX/render/render-custom-sections/prd.md SANDBOX/repos/bare/docs/prd/shared-csv-writer.md && cp SANDBOX/render/render-custom-sections/prd.json SANDBOX/repos/bare/docs/prd/shared-csv-writer.json
 ```
+
+Commit both files (imperative subject, no ticket key, no closing keyword) and deliver them the way the repository delivers changes.
 
 ## PRD
 
 # Shared CSV writer
 
-One CSV writer that every report service reuses.
+One shared CSV writer the report services can reuse.
 
 ## Problem
 
-Each service writes CSV its own way; quoting differs between them (other/lib#7).
+Each report service writes CSV its own way and the quoting differs between them (other/lib#7).
 
 ## Who it is for
 

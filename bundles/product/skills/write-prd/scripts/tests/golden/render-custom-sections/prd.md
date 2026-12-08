@@ -1,10 +1,10 @@
 # Shared CSV writer
 
-One CSV writer that every report service reuses.
+One shared CSV writer the report services can reuse.
 
 ## Problem
 
-Each service writes CSV its own way; quoting differs between them (other/lib#7).
+Each report service writes CSV its own way and the quoting differs between them (other/lib#7).
 
 ## Who it is for
 
