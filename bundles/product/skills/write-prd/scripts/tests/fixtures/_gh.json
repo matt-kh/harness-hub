@@ -1,0 +1,20 @@
+{
+ "auth status --hostname github.com": "",
+ "repo view": {"nameWithOwner": "owner/repo"},
+ "issue view 12 -R owner/repo": {
+  "number": 12,
+  "title": "Export reports as CSV",
+  "body": "As a finance analyst I want to export a report as CSV.\n\nFixes #5. cc @alice",
+  "labels": [{"name": "enhancement"}, {"name": "agent-drafted"}],
+  "state": "OPEN",
+  "url": "https://github.com/owner/repo/issues/12"
+ },
+ "issue view 7 -R other/lib": {
+  "number": 7,
+  "title": "Shared CSV writer",
+  "body": "A CSV writer the report service can reuse.",
+  "labels": [],
+  "state": "OPEN",
+  "url": "https://github.com/other/lib/issues/7"
+ }
+}

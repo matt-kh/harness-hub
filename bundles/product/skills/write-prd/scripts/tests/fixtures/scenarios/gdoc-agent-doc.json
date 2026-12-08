@@ -1,0 +1,11 @@
+{
+ "gdoc": {
+  "meta doc00000000000000000000001": {
+   "id": "doc00000000000000000000001",
+   "name": "PRD: CSV export for reports",
+   "mimeType": "application/vnd.google-apps.document",
+   "properties": {"agent_provenance": "agent-created", "agent_tool": "claude-code"},
+   "webViewLink": "https://docs.google.com/document/d/doc00000000000000000000001/edit"
+  }
+ }
+}

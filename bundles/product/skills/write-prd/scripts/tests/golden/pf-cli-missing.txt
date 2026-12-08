@@ -1,0 +1,67 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": false,
+      "authenticated": null
+    },
+    "gh": {
+      "installed": false,
+      "authenticated": null
+    },
+    "jira": {
+      "installed": false,
+      "authenticated": null
+    }
+  },
+  "source": null,
+  "errors": [
+    {
+      "source": "jira",
+      "code": "not-installed",
+      "message": "jira is not installed: add the jira bundle to [hub].bundles and run harness apply, or paste the source text into the conversation; never fetch it another way"
+    }
+  ],
+  "warnings": []
+}
+# calls:

@@ -1,0 +1,76 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "source": {
+    "kind": "github-issue",
+    "ref": "other/lib#7",
+    "title": "Shared CSV writer",
+    "url": "https://github.com/other/lib/issues/7",
+    "labels": [],
+    "state": "OPEN",
+    "type": null,
+    "provenance": null,
+    "text": "A CSV writer the report service can reuse.",
+    "truncated": false
+  },
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gdoc auth status
+gh auth status --hostname github.com
+jira whoami
+gh issue view 7 -R other/lib --json number,title,body,labels,state,url

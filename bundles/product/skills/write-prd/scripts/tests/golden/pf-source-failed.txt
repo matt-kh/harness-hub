@@ -1,0 +1,71 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "source": null,
+  "errors": [
+    {
+      "source": "jira",
+      "code": "source-failed",
+      "message": "jira get PROJ-404 failed: jira: issue PROJ-404 not found; check the key and jira whoami"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+gdoc auth status
+gh auth status --hostname github.com
+jira whoami
+jira get PROJ-404

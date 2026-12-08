@@ -52,6 +52,23 @@ prints every one between your applied version and the new one.
   prints those commands. New doctor check `product-skills` (claude). The bundle's new stub kit
   (`bundles/product/tests/stubs/`: fixture-routed `gh`, `glab`, `jira`, `gdoc`) backs the
   golden suite.
+- **`/write-prd`** (`product` bundle, #124 part 3). A product requirement document in the
+  sections of `product.prd_sections`, drafted from notes, a Jira ticket, a GitHub issue or a
+  Google Doc. `scripts/prd-facts.sh` is read-only: the repository root, its declared tracker,
+  the configured sections, existing `docs/prd/*.md`, which of `gdoc`, `gh` and `jira` are
+  installed and authenticated (status commands only), and the source as text (`jira get`,
+  `gh issue view`, `gdoc meta` + `gdoc export --md`). The model fills a versioned JSON
+  (`references/prd-model.md`, `"prd_model": 1`), asking the user only about required sections
+  the input does not cover; it never invents users, goals or metrics, and an unanswered gap
+  becomes an open question. That JSON is the contract `/plan-epic` will read; its canonical
+  example is `scripts/tests/fixtures/prd-model-v1.json`. `scripts/render-prd.py --check` is the
+  only way the Markdown is made: config-ordered headings, open questions, sources, a neutral
+  footer; it refuses unknown sections, empty required sections not carried as open questions,
+  bad slugs, an uncited source and closing keywords (the gitlab guard's set, checked against
+  it by the suite), and writes `@login` as code. Publication happens only after the user's yes,
+  as an agent-created Google Doc (revisions only into that doc) or as `docs/prd/<slug>.md`
+  through a PR/MR labelled `agent-worked`; a human-owned document is never written. The
+  `product-skills` doctor check now covers both skills.
 - **Shared JSON-shape validator** (`bundles/core/lib/shape_check.py`, block `shape_check`).
   Types, required and optional keys, no extra keys, non-blank and one-line strings, type-strict
   enums, lists of shapes; a malformed shape is an error (CLI exit 2). Renderers inline it through `sync_inline.py` (the release-notes renderer is

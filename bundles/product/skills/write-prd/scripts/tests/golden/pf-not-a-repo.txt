@@ -1,0 +1,72 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": null,
+  "branch": null,
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "source": null,
+  "errors": [
+    {
+      "source": "gh",
+      "code": "no-repo",
+      "message": "#12 needs the repository: run from its checkout or pass owner/repo#12"
+    }
+  ],
+  "warnings": [
+    "not inside a git checkout: only the Google Doc target is available (the file target docs/prd/<slug>.md needs the repository)"
+  ]
+}
+# calls:
+gdoc auth status
+gh auth status --hostname github.com
+jira whoami

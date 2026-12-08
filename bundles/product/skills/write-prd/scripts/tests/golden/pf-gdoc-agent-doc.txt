@@ -1,0 +1,77 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "source": {
+    "kind": "gdoc",
+    "ref": "doc00000000000000000000001",
+    "title": "PRD: CSV export for reports",
+    "url": "https://docs.google.com/document/d/doc00000000000000000000001/edit",
+    "labels": [],
+    "state": null,
+    "type": null,
+    "provenance": "agent-created",
+    "text": "# CSV export: kickoff notes\n\n- Finance and team leads asked for it.\n- Keep number formats.\n- Not in scope: xlsx.\n",
+    "truncated": false
+  },
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gdoc auth status
+gh auth status --hostname github.com
+jira whoami
+gdoc meta doc00000000000000000000001
+gdoc export doc00000000000000000000001 --md

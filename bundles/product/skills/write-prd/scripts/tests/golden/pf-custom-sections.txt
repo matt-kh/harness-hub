@@ -1,0 +1,49 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Who it is for",
+      "required": true
+    },
+    {
+      "id": "rollout",
+      "heading": "Rollout plan",
+      "required": false
+    }
+  ],
+  "sections_source": "config",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "source": null,
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gdoc auth status
+gh auth status --hostname github.com
+jira whoami

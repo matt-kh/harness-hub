@@ -1,0 +1,9 @@
+{
+ "product": {
+  "prd_sections": [
+   {"id": "problem", "heading": "Problem", "required": true},
+   {"id": "users", "heading": "Who it is for", "required": true},
+   {"id": "rollout", "heading": "Rollout plan", "required": false}
+  ]
+ }
+}

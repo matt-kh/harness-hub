@@ -1,0 +1,18 @@
+{
+ "auth status": "client_secret  ok  HOME/.config/gdoc/client_secret.json\ntoken          ok  HOME/.config/gdoc/token.json\n",
+ "meta doc00000000000000000000001": {
+  "id": "doc00000000000000000000001",
+  "name": "CSV export: kickoff notes",
+  "mimeType": "application/vnd.google-apps.document",
+  "properties": {},
+  "webViewLink": "https://docs.google.com/document/d/doc00000000000000000000001/edit"
+ },
+ "export doc00000000000000000000001 --md": "# CSV export: kickoff notes\n\n- Finance and team leads asked for it.\n- Keep number formats.\n- Not in scope: xlsx.\n",
+ "meta sheet0000000000000000000001": {
+  "id": "sheet0000000000000000000001",
+  "name": "Export requests",
+  "mimeType": "application/vnd.google-apps.spreadsheet",
+  "properties": {"agent_provenance": "agent-created"},
+  "webViewLink": "https://docs.google.com/spreadsheets/d/sheet0000000000000000000001/edit"
+ }
+}
