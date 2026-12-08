@@ -25,7 +25,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`repo-bootstrap`](bundles/repo-bootstrap.md#components) | scm | label-gated | govern, client, setup | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) |
 | [`stack`](bundles/stack.md#components) | scm | label-gated | govern, client, setup | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed |
 | [`supply-chain`](bundles/supply-chain.md#components) | security | local | govern, client, workflow, investigate, plan, review, setup | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) |
-| [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
+| [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, client, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
 
 ## Skills
 
@@ -173,6 +173,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `repo-bootstrap/bin/repoboot` | scm | label-gated | `skills/bootstrap-repo/scripts/repoboot.py` |
 | `stack/bin/stk` | scm | label-gated | `skills/stk/scripts/stk.py` |
 | `supply-chain/bin/supply` | security | read-only | `skills/supply/scripts/supply.py` |
+| `ticket-workflow/bin/render-ticket` | delivery | local | `skills/create-ticket/scripts/render-ticket.py` |
 
 ## Installers
 
@@ -247,6 +248,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`supply-chain/doctor/supply-cli`](bundles/supply-chain.md#doctor-checks) | sensor | security | supply CLI on PATH |
 | [`supply-chain/doctor/supply-config`](bundles/supply-chain.md#doctor-checks) | sensor | security | every signer identity_re is anchored ^...$ and does not match the empty string |
 | [`supply-chain/doctor/supply-detect`](bundles/supply-chain.md#doctor-checks) | sensor | security | supply detect runs offline on the current directory |
+| [`ticket-workflow/doctor/ticket-workflow-render-ticket`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | render-ticket CLI on PATH |
 | [`ticket-workflow/doctor/ticket-workflow-scm`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | An SCM CLI is on PATH (glab or gh) |
 | [`ticket-workflow/doctor/ticket-workflow-skills`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | work-ticket and create-ticket skills rendered |
 | [`ticket-workflow/doctor/ticket-workflow-tracker`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | A tracker CLI is on PATH (jira or gh) |
@@ -333,7 +335,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | base | `core/agents/Plan`, `core/agents/code-reviewer` | `core/agents/Auto`, `lessons/skills/retro` | — |
 | scm | — | — | `repo-bootstrap/bin/repoboot`, `repo-bootstrap/skills/bootstrap-repo`, `stack/bin/stk`, `stack/skills/stk` |
 | tracker | `jira/mcp/jira-mcp` | — | `jira/bin/jira`, `jira/skills/jira` |
-| delivery | — | — | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |
+| delivery | — | `ticket-workflow/bin/render-ticket` | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |
 | kubernetes | `k8s/agents/infra-architect`, `k8s/agents/k8s-auditor`, `k8s/agents/k8s-triage`, `k8s/bin/k8s`, `k8s/skills/k8s` | — | — |
 | workspace | — | — | `gdoc/bin/gdoc`, `gdoc/skills/gdoc` |
 | operations | `obs/agents/obs-triage`, `obs/bin/obs`, `obs/skills/obs` | — | — |
