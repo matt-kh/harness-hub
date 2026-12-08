@@ -25,6 +25,7 @@
     "bug",
     "enhancement"
   ],
+  "label_pending": false,
   "milestones": [
     "v1.4",
     "v1.5"

@@ -23,6 +23,8 @@ mkdir -p "$tmp/rtbin"; python3 -c "import os, sys; os.symlink(sys.argv[1], sys.a
 PATH="$tmp/rtbin:$PATH"
 M="$FIXT/prd-model-v1.json"; PLAN="$FIXT/plan-v1.json"
 
+jqok() { jq -e "$@" > /dev/null; }
+
 # ------------------------------------------------------------------ the PRD contract
 ck "contract: fixtures/prd-model-v1.json is identical to write-prd's canonical model (change both skills together)" \
   cmp -s "$M" "$WP/tests/fixtures/prd-model-v1.json"
@@ -44,6 +46,11 @@ pd_run ef-jira-unauth       0 jira-unauth  "$R/bare"   "$EF" --project PROJ
 pd_run ef-not-creatable     0 -            "$R/bare"   "$EF" --project RO
 pd_run ef-gh-no-label       0 gh-no-label  "$R/bare"   "$EF" --repo owner/repo
 pd_run ef-gh-read-only      0 gh-read-only "$R/bare"   "$EF" --repo owner/repo
+pd_run ef-gh-triage         0 gh-triage    "$R/bare"   "$EF" --repo owner/repo
+pd_run ef-gh-triage-no-label 0 gh-triage-no-label "$R/bare" "$EF" --repo owner/repo
+pd_repo "$R/badproj" "git@github.com:owner/repo.git" "$FIXT/repos/badproj"   # [repo] project = "PROJ/../x"
+pd_run ef-bad-project       0 -            "$R/badproj" "$EF"
+pd_run ef-repo-dotdot       1 -            "$R/bare"   "$EF" --repo owner/..
 PATH="$tmp/rtbin:$SYSBIN" \
   pd_run ef-cli-missing     0 -            "$R/bare"   "$EF" --project PROJ
 PATH="$pd_stubs/bin:$SYSBIN" \
@@ -79,8 +86,19 @@ ck "epic-facts: a flag against the declared tracker is a mismatch" [ "$(jq -r '.
 ck "epic-facts: no flag and no declaration is no-target" [ "$(jq -r '.errors[0].code' "$tmp/ef-no-target.out")" = no-target ]
 ck "epic-facts: a project the token cannot create in is an error; no Epic type is a warning" \
   sh -c "[ \"\$(jq -r '.errors[0].code' '$tmp/ef-not-creatable.out')\" = not-creatable ] && jq -e '.warnings[0] | test(\"no Epic issue type\")' '$tmp/ef-not-creatable.out' >/dev/null"
-ck "epic-facts: a missing agent-drafted label is a warning naming the label create" \
-  sh -c "jq -e '.warnings[0] | test(\"gh label create agent-drafted -R owner/repo\")' '$tmp/ef-gh-no-label.out' >/dev/null"
+ck "epic-facts: a missing agent-drafted label is label_pending, a warning naming the label create after Create all" \
+  sh -c "jq -e '.label_pending == true and .errors == [] and (.warnings[0] | test(\"gh label create agent-drafted -R owner/repo as the first action\"))' '$tmp/ef-gh-no-label.out' >/dev/null"
+ck "epic-facts: the label present is label_pending false" jqok '.label_pending == false' "$tmp/ef-github-repo.out"
+ck "epic-facts: a permission below TRIAGE is the error no-label-permission (the issues could not carry agent-drafted)" \
+  jqok '[.errors[].code] == ["no-label-permission"] and .can_assign == false' "$tmp/ef-gh-read-only.out"
+ck "epic-facts: TRIAGE labels issues (no error, cannot assign)" \
+  jqok '.errors == [] and .can_assign == false and .label_pending == false' "$tmp/ef-gh-triage.out"
+ck "epic-facts: TRIAGE without the label is no-label-permission (creating a label needs WRITE)" \
+  jqok '[.errors[].code] == ["no-label-permission"] and (.errors[0].message | test("needs WRITE"))' "$tmp/ef-gh-triage-no-label.out"
+ck "epic-facts: a declared [repo] project that is not a key is bad-project, and nothing reads with it" \
+  sh -c "jq -e '[.errors[].code] == [\"bad-project\"] and .project == null' '$tmp/ef-bad-project.out' >/dev/null && ! grep -q 'x' '$tmp/run/ef-bad-project/calls'"
+ck "epic-facts: --repo with a .. segment is a usage error" \
+  jqok '.errors[0].code == "usage" and (.errors[0].message | test("without \\. or \\.\\. segments"))' "$tmp/ef-repo-dotdot.out"
 ck "epic-facts: the roadmap holds the open epics with their fixVersions (Jira)" \
   [ "$(jq -c '[.roadmap.items[] | [.ref, .versions]]' "$tmp/ef-jira-roadmap.out")" = '[["PROJ-100",["1.4.0"]],["PROJ-101",["1.5.0"]],["PROJ-102",[]],["PROJ-103",["1.4.0","2.0.0"]]]' ]
 ck "epic-facts: the roadmap holds the open issues with their milestone, by number (GitHub)" \
@@ -120,25 +138,24 @@ rprd no-appendix  'no "Machine-readable model \(write-prd\)" appendix in .*is it
 # items/*/model.json and create-lines.txt (the create.sh lines in creation order)
 export STUB_LOG="$tmp/render.calls"; : > "$STUB_LOG"
 rp() {
-  local name=$1 plan=$2 fc=$3 conf=$4 out="$tmp/render/$1" d prov=(); shift 4
+  local name=$1 plan=$2 fc=$3 conf=$4 out="$tmp/render/$1" d; shift 4
   cases=$((cases + 1))
   [ "$conf" = - ] && conf=/dev/null || conf="$FIXT/$conf"
   if ! HARNESS_CONFIG_JSON=$conf python3 "$RE" --plan "$plan" --prd "$M" --facts "$tmp/$fc.out" --out-dir "$out" \
        --check --date 2026-12-08 "$@" > /dev/null 2> "$tmp/rp-$name.err"; then
     echo "FAIL render-$name"; cat "$tmp/rp-$name.err"; fail=1; return
   fi
-  [ "$(jq -r .provider "$tmp/$fc.out")" = github ] && prov=(--provider github)
+  # epic-progress.py render: render-ticket --check per item (the provider read from run.json)
+  if ! python3 "$EP" render --dir "$out" > /dev/null 2> "$tmp/rt.err"; then
+    echo "FAIL render-$name: epic-progress.py render"; cat "$tmp/rt.err"; fail=1
+  fi
   : > "$out/create-lines.txt"
-  for d in "$out"/items/*/; do
-    d=${d%/}; [ -f "$d/model.json" ] || continue
-    if ! render-ticket --model "$d/model.json" --facts "$tmp/$fc.out" --out-dir "$d" --check ${prov[@]+"${prov[@]}"} > /dev/null 2> "$tmp/rt.err"; then
-      echo "FAIL render-$name: render-ticket --check $d"; cat "$tmp/rt.err"; fail=1
-    fi
-    cat "$d/create.sh" >> "$out/create-lines.txt"
-  done
+  for d in "$out"/items/*/; do cat "${d%/}/create.sh" >> "$out/create-lines.txt"; done
   mkdir -p "$tmp/gold/render-$name"
   (cd "$out" && find . -name model.json -o -name dry-run.md -o -name plan.json -o -name run.json -o -name create-lines.txt) |
     while IFS= read -r f; do mkdir -p "$tmp/gold/render-$name/$(dirname "$f")"; cp "$out/$f" "$tmp/gold/render-$name/$f"; done
+  # checksums are checked below, not pinned (create.sh and the bodies hold sandbox paths)
+  jq 'del(.items[].files_sha256, .items[].model_sha256, .items[].plan_sha256)' "$tmp/gold/render-$name/run.json" > "$tmp/gold/run.json" && mv "$tmp/gold/run.json" "$tmp/gold/render-$name/run.json"
   for f in dry-run.md run.json create-lines.txt; do pd_norm "$tmp/gold/render-$name/$f"; done
   if [ "${UPDATE:-0}" = 1 ]; then rm -rf "$GOLD/render-$name"; cp -R "$tmp/gold/render-$name" "$GOLD/render-$name"; echo "UPDATED render-$name"; return; fi
   if diff -ru "$GOLD/render-$name" "$tmp/gold/render-$name" > "$tmp/render-$name.diff"; then echo "PASS render-$name"
@@ -185,6 +202,17 @@ ck "render: the fixVersion command is printed for the human, never run" grep -qx
 ck "render: GitHub horizons print gh issue edit --milestone for the human" grep -qF "gh issue edit <C2 number> -R owner/repo --milestone v1.5" "$G/dry-run.md"
 ck "render: without buckets no version commands are printed" sh -c "! grep -q 'fixVersions' '$tmp/render/jira-plain/dry-run.md' && grep -q 'now (no version mapped)' '$tmp/render/jira-plain/dry-run.md'"
 ck "render: before the epic exists, children say it is created first" grep -q "Part of the epic created first by this plan" "$J/items/02-C1/description.txt"
+ck "render: the dry run shows every body exactly as posted (## Bodies)" \
+  sh -c "grep -qx '## Bodies' '$J/dry-run.md' && [ \"\$(grep -c '^### [0-9]\\. ' '$J/dry-run.md')\" = 4 ] && grep -qF \"\$(head -1 '$J/items/02-C1/description.txt')\" '$J/dry-run.md' && grep -qF \"\$(head -1 '$G/items/01-epic/body.md')\" '$G/dry-run.md'"
+python3 "$EP" render --dir "$J" > /dev/null 2>&1
+ck "render: rendering again replaces the bodies, never appends them twice" [ "$(grep -cx '## Bodies' "$J/dry-run.md")" = 1 ]
+ck "render: run.json points at the validated snapshots, never at the plan the agent may edit" \
+  sh -c "[ \"\$(jq -r .inputs.plan '$J/run.json')\" = '$J/plan.json' ] && [ \"\$(jq -r .inputs.prd '$J/run.json')\" = '$J/prd.json' ] && [ \"\$(jq -r .sources.plan '$J/run.json')\" = '$PLAN' ]"
+ck "render: run.json holds the sha256 of every model, create.sh and body" \
+  jqok '[.items[] | (.model_sha256 | length == 64) and .plan_sha256 == .model_sha256 and (.files_sha256["create.sh"] | length == 64) and (.files_sha256["description.txt"] | length == 64)] | all' "$J/run.json"
+ck "render: the epic body carries the open questions, the report-to-be lists them" \
+  sh -c "grep -q '^\\*Open questions:\\*' '$J/items/01-epic/description.txt' && grep -q '^ # Must an export respect row-level permissions? .* (R1)\$' '$J/items/01-epic/description.txt' && grep -q '^\\*\\*Open questions\\*\\*' '$G/items/01-epic/body.md'"
+ck "render: a child carries only the open questions naming it (none here)" sh -c "! grep -q 'Open questions' '$J/items/02-C1/description.txt'"
 # --epic-ref: the children's models again, mentioning the created epic; the epic's directory untouched
 cp -R "$J" "$tmp/epicref"
 HARNESS_CONFIG_JSON="$FIXT/config-buckets-jira.json" python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" \
@@ -200,6 +228,11 @@ python3 "$RE" --plan "$tmp/plan-changed.json" --prd "$M" --facts "$tmp/ef-jira-d
   --epic-ref PROJ-200 > /dev/null 2> "$tmp/changed.err"; rc=$?
 ok=1; [ "$rc" = 1 ] && grep -q 'the plan changed since the dry run' "$tmp/changed.err" && ok=0
 chk "$ok" "render: --epic-ref refuses a plan that changed since the dry run"
+jq '.children[0].acceptance = ["Something nobody confirmed"]' "$PLAN" > "$tmp/plan-acc.json"
+python3 "$RE" --plan "$tmp/plan-acc.json" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/epicref" --check \
+  --date 2026-12-08 --epic-ref PROJ-200 > /dev/null 2> "$tmp/changed-acc.err"; rc=$?
+ok=1; [ "$rc" = 1 ] && grep -q 'the plan changed since the dry run .*an item.s model differs' "$tmp/changed-acc.err" && ok=0
+chk "$ok" "render: --epic-ref compares the whole child model, not only its summary (a changed acceptance is refused)"
 
 # ------------------------------------------------------------------ render-epic.py: rejections
 var() { jq "$2" "$PLAN" > "$tmp/var-$1.json" || { echo "FAIL setup: variant $1"; exit 1; }; }
@@ -209,6 +242,7 @@ var unknown-req    '.children[0].requirements = ["R9"]'
 var unknown-dep    '.children[0].depends_on = ["C9"]'
 var self-dep       '.children[0].depends_on = ["C1"]'
 var cycle          '.children[0].depends_on = ["C3"]'
+var cycle-dependant '.children[0].depends_on = ["C2"] | .children[2].depends_on = ["C1"]'
 var priority       '.children[0].priority = "High"'
 var rank           '.children[1].rank = 1'
 var fixversion     '.epic.fixVersions = ["1.4.0"]'
@@ -246,6 +280,7 @@ nok unknown-req    'plan\.children\[0\] \(C1\)\.requirements: R9 is not a requir
 nok unknown-dep    'plan\.children\[0\] \(C1\)\.depends_on: C9 is not a child of this plan \(C1, C3, C2\)' "$tmp/var-unknown-dep.json"
 nok self-dep       'plan\.children\[0\] \(C1\)\.depends_on: C1 names the child itself' "$tmp/var-self-dep.json"
 nok cycle          'plan\.children: depends_on forms a cycle between C1, C3, C2' "$tmp/var-cycle.json"
+nok cycle-dependant 'plan\.children: depends_on forms a cycle between C1, C2;' "$tmp/var-cycle-dependant.json"
 nok priority       'plan\.children\[0\]\.priority is a human decision \(rule 77-product' "$tmp/var-priority.json"
 nok rank           'plan\.children\[1\]\.rank is a human decision' "$tmp/var-rank.json"
 nok fixversion     'plan\.epic\.fixVersions is a human decision' "$tmp/var-fixversion.json"
@@ -274,6 +309,9 @@ nok epic-ref-none  'no readable .*run\.json; render the dry run first' "$PLAN" "
 HARNESS_CONFIG_JSON="$FIXT/config-buckets-jira.json" python3 "$RE" --plan "$tmp/var-asked-accept.json" --prd "$M" \
   --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/asked" --check --date 2026-12-08 > /dev/null 2>&1
 chk $? "render: empty acceptance carried as an open question naming the child passes --check"
+ck "render: the open question naming a child is in that child's body, not in the others'" \
+  sh -c "jq -e '.motivation | test(\"Open questions:\\\\*\\\\n # Which columns does the export hold\\\\? \\\\(C1\\\\)\")' '$tmp/asked/items/02-C1/model.json' >/dev/null && ! jq -e '.motivation | test(\"Which columns\")' '$tmp/asked/items/03-C2/model.json' >/dev/null"
+ck "render: the cycle message names only its members (C3 merely waits on it)" sh -c "! grep -q 'C3' '$tmp/bad-cycle-dependant.err'"
 # without --check: rule-77 keys and cycles stay fatal; closing keywords are rewritten and listed;
 # an uncovered requirement is a warning, shown as NOT COVERED
 for v in priority cycle; do
@@ -319,11 +357,10 @@ unset STUB_LOG
 # epic-progress.py next / run / record / read-back / verify until done or stopped. The stubs log
 # every call to $tmp/seq-NAME.calls; the driver's own transcript is $tmp/seq-NAME.log.
 simrun() {
-  local name=$1 scen="$FIXT/scenarios/$2.json" fc=$3 conf=$4 out="$tmp/seq-$1" d prov=() j line rb n=0
+  local name=$1 scen="$FIXT/scenarios/$2.json" fc=$3 conf=$4 out="$tmp/seq-$1" j line rb n=0
   [ "$conf" = - ] && conf=/dev/null || conf="$FIXT/$conf"
-  [ "$(jq -r .provider "$tmp/$fc.out")" = github ] && prov=(--provider github)
   HARNESS_CONFIG_JSON=$conf python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/$fc.out" --out-dir "$out" --check --date 2026-12-08 > /dev/null || return 9
-  for d in "$out"/items/*/; do d=${d%/}; render-ticket --model "$d/model.json" --facts "$tmp/$fc.out" --out-dir "$d" --check ${prov[@]+"${prov[@]}"} > /dev/null || return 9; done
+  python3 "$EP" render --dir "$out" > /dev/null || return 9
   : > "$tmp/seq-$name.calls"; : > "$tmp/seq-$name.log"
   while [ $n -lt 12 ]; do
     n=$((n + 1))
@@ -359,6 +396,10 @@ FV_REAL="jira set PROJ-201 fixVersions '[{\"name\":\"1.4.0\"}]'   # now"
 ck "sequence: the report says every item was created and read back" grep -q '^Every item was created and read back' "$tmp/seq-jira-ok.report"
 ck "sequence: the report lists each key with its URL" grep -qxF '| 4 | C3 | PROJ-203 | https://jira.example.com/browse/PROJ-203 | yes |' "$tmp/seq-jira-ok.report"
 ck "sequence: the report prints the fixVersion commands with the real keys" grep -qxF "$FV_REAL" "$tmp/seq-jira-ok.report"
+ck "sequence: the report prints the Epic Link commands for the human (the facts' field id)" \
+  sh -c "grep -qxF 'jira set PROJ-201 customfield_21206 PROJ-200   # Epic Link of C1' '$tmp/seq-jira-ok.report' && grep -qxF 'jira set PROJ-203 customfield_21206 PROJ-200   # Epic Link of C3' '$tmp/seq-jira-ok.report'"
+ck "sequence: the report lists the open questions to settle" \
+  sh -c "grep -qx '## Open questions to settle' '$tmp/seq-jira-ok.report' && grep -q '^- \\*\\*R1:\\*\\* Must an export respect row-level permissions' '$tmp/seq-jira-ok.report'"
 python3 "$EP" next --dir "$tmp/seq-jira-ok" > /dev/null 2>&1; chk $? "sequence: next after a complete run says done"
 python3 "$EP" record --dir "$tmp/seq-jira-ok" --item 02-C1 > /dev/null 2> "$tmp/twice.err"; rc=$?
 ok=1; [ "$rc" = 1 ] && grep -q 'already recorded as PROJ-201; never create it twice' "$tmp/twice.err" && ok=0
@@ -393,11 +434,111 @@ ck "sequence (GitHub): the children's bodies mention the epic #40 (gh reads them
   [ "$(cat "$tmp"/seq-github-ok/items/0[234]-C*/body.md | grep -c 'Part of the epic #40 for the PRD')" = 3 ]
 ck "sequence (GitHub): the report prints the milestone commands with the real numbers" \
   grep -q '^gh issue edit 42 -R owner/repo --milestone v1.5   # next$' "$tmp/seq-github-ok/report.md"
+ck "sequence (GitHub): the report prints the epic checklist edit naming the child issues, never runs it" \
+  sh -c "grep -q '^gh issue edit 40 -R owner/repo --body-file .*/epic-body-linked.md' '$tmp/seq-github-ok/report.md' && grep -qx -- '- \\[ \\] #41 C1 Add a CSV export action to every report' '$tmp/seq-github-ok/epic-body-linked.md' && ! grep -q '^gh issue edit' '$tmp/seq-github-ok.calls'"
 # order is enforced: a record for any item but the next is refused
 python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/order" --check --date 2026-12-08 > /dev/null
 python3 "$EP" record --dir "$tmp/order" --item 03-C2 > /dev/null 2> "$tmp/order.err"; rc=$?
 ok=1; [ "$rc" = 1 ] && grep -q '03-C2 is not the next item (01-epic is): create in order, the epic first' "$tmp/order.err" && ok=0
 chk "$ok" "sequence: records out of order are refused"
+
+# ------------------------------------------------------------------ never a create twice, never drift
+# dry run DIR FACTS-CASE: render-epic + epic-progress.py render into $tmp/DIR
+dry() { python3 "$RE" --plan "${3:-$PLAN}" --prd "$M" --facts "$tmp/$2.out" --out-dir "$tmp/$1" --check --date 2026-12-08 "${@:4}" > /dev/null \
+        && python3 "$EP" render --dir "$tmp/$1" > /dev/null; }
+# a create run but never recorded (compaction, a timeout, a record that died): next refuses to print it again
+dry dup ef-jira-declared
+j=$(python3 "$EP" next --dir "$tmp/dup"); line=$(printf '%s' "$j" | jq -r .run)
+PRODUCT_FIXTURE="$FIXT/scenarios/seq-jira-ok.json" STUB_LOG="$tmp/dup.calls" bash -c "$line"
+python3 "$EP" next --dir "$tmp/dup" > "$tmp/dup.out" 2> "$tmp/dup.err"; rc=$?
+ck "never twice: next refuses an item whose create ran but was not recorded, naming the record command" \
+  sh -c "[ $rc = 1 ] && [ ! -s '$tmp/dup.out' ] && grep -q 'the create of 01-epic was run .* but not recorded: run .*epic-progress.py record --dir .* --item 01-epic now and never run its create again' '$tmp/dup.err'"
+python3 "$EP" record --dir "$tmp/dup" --item 02-C1 > /dev/null 2> "$tmp/dup-wrong.err"
+ck "never twice: a record of the wrong item names the item whose create ran" \
+  grep -q '02-C1 is not the next item (01-epic is): .*the create of 01-epic was run: record it with .*--item 01-epic' "$tmp/dup-wrong.err"
+python3 "$EP" record --dir "$tmp/dup" > /dev/null 2> "$tmp/dup-usage.err"; rc=$?
+ck "never twice: record without --item is a usage error that says never to run the create again" \
+  sh -c "[ $rc = 2 ] && grep -q 'never run a create again' '$tmp/dup-usage.err'"
+python3 "$EP" record --dir "$tmp/dup" --item 01-epic > /dev/null 2>&1
+ck "never twice: recording it then moves the run on (one create in all)" \
+  sh -c "[ \"\$(grep -c '^jira create' '$tmp/dup.calls')\" = 1 ] && [ \"\$(jq -r '.items[\"01-epic\"].ref' '$tmp/dup/state.json')\" = PROJ-200 ]"
+
+# a render over a creation run is refused; the continuation is a new plan with --existing-epic
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/seq-jira-fail" --check --date 2026-12-08 > /dev/null 2> "$tmp/over.err"; rc=$?
+ck "continuation: render-epic refuses a directory holding a creation run, naming what exists and the only way on" \
+  sh -c "[ $rc = 1 ] && grep -q 'holds a creation run (01-epic created as PROJ-200, 02-C1 created as PROJ-201, 03-C2 attempted' '$tmp/over.err' && grep -q 'NEW --out-dir with --existing-epic KEY' '$tmp/over.err' && [ \"\$(jq -r '.items[\"01-epic\"].ref' '$tmp/seq-jira-fail/state.json')\" = PROJ-200 ]"
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/dup" --check --date 2026-12-08 > /dev/null 2> "$tmp/over2.err"; rc=$?
+ck "continuation: a directory with a create run but not recorded is refused too" sh -c "[ $rc = 1 ] && grep -q 'holds a creation run' '$tmp/over2.err'"
+python3 "$EP" render --dir "$tmp/seq-jira-fail" > /dev/null 2> "$tmp/over3.err"; rc=$?
+ck "continuation: epic-progress.py render refuses a creation run" sh -c "[ $rc = 1 ] && grep -q 'holds a creation run' '$tmp/over3.err'"
+jq '.children |= map(select(.id != "C1") | if .id == "C2" then del(.depends_on) else . end)' "$PLAN" > "$tmp/plan-rest.json"
+dry cont ef-jira-declared "$tmp/plan-rest.json" --existing-epic PROJ-200
+chk $? "continuation: a plan of the items not created renders with --existing-epic (no coverage check)"
+ck "continuation: no epic item, the children mention the existing epic from the start" \
+  sh -c "[ \"\$(jq -r '[.items[].dir] | join(\",\")' '$tmp/cont/run.json')\" = '01-C2,02-C3' ] && jq -e '.existing_epic and .epic_ref == \"PROJ-200\"' '$tmp/cont/run.json' >/dev/null && grep -q 'Part of the epic PROJ-200 for' '$tmp/cont/items/01-C2/description.txt' && grep -q 'The epic PROJ-200 exists already and is not created again' '$tmp/cont/dry-run.md'"
+python3 "$EP" next --dir "$tmp/cont" > "$tmp/cont.next" 2>&1
+ck "continuation: next prints the first child's create at once" jqok '.item == "01-C2"' "$tmp/cont.next"
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/both" --check --epic-ref PROJ-1 --existing-epic PROJ-2 > /dev/null 2> "$tmp/both.err"
+ck "continuation: --epic-ref and --existing-epic exclude each other" grep -q 'exclude each other' "$tmp/both.err"
+
+# drift after the confirmation: stale outputs removed, checksums enforced
+dry drift ef-jira-declared
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/drift" --check --date 2026-12-08 > /dev/null
+ck "drift: render-epic removes every stale create.sh and body of the items it writes" \
+  sh -c "! ls '$tmp'/drift/items/*/create.sh '$tmp'/drift/items/*/description.txt >/dev/null 2>&1"
+python3 "$EP" next --dir "$tmp/drift" > /dev/null 2> "$tmp/drift1.err"; rc=$?
+ck "drift: next refuses an item that was never rendered with epic-progress.py render" \
+  sh -c "[ $rc = 1 ] && grep -q '01-epic is not what was rendered and confirmed: it was never rendered' '$tmp/drift1.err'"
+jq '.labels = [] | .label_pending = false' "$tmp/ef-github-repo.out" > "$tmp/facts-gh-nolabel.json"
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/facts-gh-nolabel.json" --out-dir "$tmp/ghfail" --check --date 2026-12-08 > /dev/null
+python3 "$EP" render --dir "$tmp/ghfail" > /dev/null 2> "$tmp/ghfail.err"; rc=$?
+ck "drift: epic-progress.py render stops at the first CHECK FAIL (GitHub read from run.json), rendering nothing after it" \
+  sh -c "[ $rc = 1 ] && grep -q '^CHECK FAIL: label .agent-drafted. missing' '$tmp/ghfail.err' && grep -q 'render-ticket --check failed for 01-epic' '$tmp/ghfail.err' && ! ls '$tmp'/ghfail/items/*/create.sh >/dev/null 2>&1"
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/drift" --check --date 2026-12-08 > /dev/null
+python3 "$EP" render --dir "$tmp/drift" > /dev/null
+printf 'Something else entirely\n' >> "$tmp/drift/items/01-epic/description.txt"
+python3 "$EP" next --dir "$tmp/drift" > /dev/null 2> "$tmp/drift2.err"; rc=$?
+ck "drift: next refuses a body changed after the render (the create reads it with \$(cat))" \
+  sh -c "[ $rc = 1 ] && grep -q 'its description.txt differs from the one render-ticket wrote' '$tmp/drift2.err'"
+python3 "$EP" render --dir "$tmp/drift" > /dev/null
+jq '.summary = "Changed"' "$tmp/drift/items/01-epic/model.json" > "$tmp/m.json" && cp "$tmp/m.json" "$tmp/drift/items/01-epic/model.json"
+python3 "$EP" next --dir "$tmp/drift" > /dev/null 2> "$tmp/drift3.err"; rc=$?
+ck "drift: next refuses a model changed after the render" sh -c "[ $rc = 1 ] && grep -q 'its model.json differs' '$tmp/drift3.err'"
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-jira-declared.out" --out-dir "$tmp/drift" --check --date 2026-12-08 > /dev/null
+python3 "$EP" render --dir "$tmp/drift" > /dev/null
+printf 'jira create PROJ Epic x\n' > "$tmp/drift/items/01-epic/create.sh"
+h=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$tmp/drift/items/01-epic/create.sh")
+jq --arg h "$h" '.items[0].files_sha256["create.sh"] = $h' "$tmp/drift/run.json" > "$tmp/r.json" && cp "$tmp/r.json" "$tmp/drift/run.json"
+python3 "$EP" next --dir "$tmp/drift" > /dev/null 2> "$tmp/drift4.err"; rc=$?
+ck "drift: next refuses a create.sh without agent-drafted even when its checksum was forged" \
+  sh -c "[ $rc = 1 ] && grep -q 'create.sh is refused: it does not carry the label agent-drafted' '$tmp/drift4.err'"
+printf 'gh issue list -R owner/repo agent-drafted\n' > "$tmp/drift/items/01-epic/create.sh"
+h=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$tmp/drift/items/01-epic/create.sh")
+jq --arg h "$h" '.items[0].files_sha256["create.sh"] = $h' "$tmp/drift/run.json" > "$tmp/r.json" && cp "$tmp/r.json" "$tmp/drift/run.json"
+python3 "$EP" next --dir "$tmp/drift" > /dev/null 2> "$tmp/drift5.err"; rc=$?
+ck "drift: next refuses a create.sh that is not jira create <project>" \
+  sh -c "[ $rc = 1 ] && grep -q 'it does not start with .jira create PROJ.' '$tmp/drift5.err'"
+
+# GitHub without the agent-drafted label: the dry run renders, the label is the first action after Create all
+dry pend ef-gh-no-label
+chk $? "label pending: the dry run renders with the label injected into a dry-run-only copy of the facts"
+ck "label pending: the copy is marked dry_run_only, the dry run says the label comes first" \
+  sh -c "jq -e '.dry_run_only and (.labels | index(\"agent-drafted\"))' '$tmp/pend/facts-dry-run.json' >/dev/null && grep -q 'does not exist in owner/repo yet' '$tmp/pend/dry-run.md' && jq -e '.label_pending and .rendered_with == \"dry-run-facts\"' '$tmp/pend/run.json' >/dev/null"
+python3 "$EP" next --dir "$tmp/pend" > "$tmp/pend.next"
+ck "label pending: next prints the label create first (no issue create), then the facts again" \
+  jqok '.step == "label" and (.run | startswith("gh label create agent-drafted -R owner/repo ")) and (.then | test("epic-facts.sh --repo owner/repo > .* facts --dir "))' "$tmp/pend.next"
+python3 "$EP" facts --dir "$tmp/pend" --facts "$tmp/ef-gh-no-label.out" > /dev/null 2> "$tmp/pend1.err"; rc=$?
+ck "label pending: facts still without the label are refused" sh -c "[ $rc = 1 ] && grep -q 'still does not exist' '$tmp/pend1.err'"
+python3 "$EP" facts --dir "$tmp/pend" --facts "$tmp/ef-jira-declared.out" > /dev/null 2> "$tmp/pend2.err"; rc=$?
+ck "label pending: facts for another target are refused" sh -c "[ $rc = 1 ] && grep -q 'the facts are for jira PROJ, the run for github owner/repo' '$tmp/pend2.err'"
+jq '.labels = ["agent-drafted", "bug"]' "$tmp/ef-gh-no-label.out" | jq '.label_pending = false | .warnings = []' > "$tmp/facts-labelled.json"
+python3 "$EP" facts --dir "$tmp/pend" --facts "$tmp/facts-labelled.json" > /dev/null 2> "$tmp/pend3.err"
+chk $? "label pending: the facts gathered after the label create are adopted (same create.sh and bodies)"
+python3 "$EP" next --dir "$tmp/pend" > "$tmp/pend.next2"
+ck "label pending: then next prints the epic's create, and the run's facts are the gathered ones" \
+  sh -c "jq -e '.item == \"01-epic\" and (.run | startswith(\"gh issue create -R owner/repo \"))' '$tmp/pend.next2' >/dev/null && [ \"\$(jq -r .inputs.facts '$tmp/pend/run.json')\" = '$tmp/facts-labelled.json' ]"
+python3 "$RE" --plan "$PLAN" --prd "$M" --facts "$tmp/ef-gh-read-only.out" --out-dir "$tmp/ro" --check > /dev/null 2> "$tmp/ro.err"; rc=$?
+ck "label: read-only facts are fatal to the plan (no-label-permission)" sh -c "[ $rc = 1 ] && grep -q 'the facts carry an error (no-label-permission)' '$tmp/ro.err'"
 
 # ------------------------------------------------------------------ inlined blocks
 core="$hub/bundles/core/lib"

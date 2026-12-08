@@ -24,16 +24,21 @@
     "bug",
     "enhancement"
   ],
+  "label_pending": false,
   "milestones": [
     "v1.4",
     "v1.5"
   ],
   "can_assign": false,
   "roadmap": null,
-  "errors": [],
-  "warnings": [
-    "your permission in owner/repo is below WRITE: you cannot label issues there, so the agent-drafted label cannot be set; file the issues yourself"
-  ]
+  "errors": [
+    {
+      "source": "gh",
+      "code": "no-label-permission",
+      "message": "your permission in owner/repo is READ, below TRIAGE: you cannot label issues there, so no issue can carry agent-drafted (the guard denies an unlabelled issue create); file the issues yourself or ask for TRIAGE"
+    }
+  ],
+  "warnings": []
 }
 # calls:
 gh auth status --hostname github.com

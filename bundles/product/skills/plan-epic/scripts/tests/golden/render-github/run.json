@@ -1,10 +1,11 @@
 {
   "date": "2026-12-08",
   "epic_ref": null,
+  "existing_epic": false,
   "inputs": {
     "facts": "SANDBOX/ef-github-repo.out",
-    "plan": "HERE/fixtures/plan-v1.json",
-    "prd": "HERE/fixtures/prd-model-v1.json"
+    "plan": "SANDBOX/render/github/plan.json",
+    "prd": "SANDBOX/render/github/prd.json"
   },
   "items": [
     {
@@ -13,6 +14,7 @@
       "human": [],
       "id": "epic",
       "kind": "epic",
+      "link": [],
       "summary": "CSV export for reports",
       "type": null,
       "versions": []
@@ -25,6 +27,7 @@
       ],
       "id": "C1",
       "kind": "child",
+      "link": [],
       "summary": "Add a CSV export action to every report",
       "type": null,
       "versions": [
@@ -39,6 +42,7 @@
       ],
       "id": "C2",
       "kind": "child",
+      "link": [],
       "summary": "Keep the report's number and date formats in the CSV",
       "type": null,
       "versions": [
@@ -53,6 +57,7 @@
       ],
       "id": "C3",
       "kind": "child",
+      "link": [],
       "summary": "Document the CSV export for report users",
       "type": null,
       "versions": [
@@ -61,7 +66,21 @@
     }
   ],
   "label": "agent-drafted",
+  "label_pending": false,
+  "open_questions": [
+    {
+      "question": "Must an export respect row-level permissions? The PRD leaves it open.",
+      "requirements": [
+        "R1"
+      ]
+    }
+  ],
   "project": "owner/repo",
   "provider": "github",
-  "run_model": 1
+  "rendered_with": "facts",
+  "run_model": 1,
+  "sources": {
+    "plan": "HERE/fixtures/plan-v1.json",
+    "prd": "HERE/fixtures/prd-model-v1.json"
+  }
 }

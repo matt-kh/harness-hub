@@ -15,7 +15,7 @@
     "drafted_by": "dev",
     "sources": {}
   },
-  "motivation": "Breaks down the PRD \"CSV export for reports\" (csv-export); requirements R1, R2.",
+  "motivation": "Breaks down the PRD \"CSV export for reports\" (csv-export); requirements R1, R2.\n\n**Open questions**\n- Must an export respect row-level permissions? The PRD leaves it open. (R1)",
   "out_of_scope": [
     "Excel (.xlsx) files"
   ],

@@ -3,7 +3,7 @@
 
 Usage: render-epic.py --read-prd PRD
        render-epic.py --plan plan.json --prd PRD --facts facts.json --out-dir DIR
-                      [--check] [--date YYYY-MM-DD] [--epic-ref REF]
+                      [--check] [--date YYYY-MM-DD] [--epic-ref REF | --existing-epic REF]
        render-epic.py --roadmap --facts facts.json --out-dir DIR
 
 PRD         the PRD model ("prd_model": 1, the /write-prd contract): docs/prd/<slug>.json, a .md
@@ -18,18 +18,28 @@ facts.json  the output of epic-facts.sh: provider (jira|github), project, the ac
 --read-prd prints the PRD model, validated and normalised (keys sorted), or exits 1.
 
 The plan writes into DIR:
-  plan.json            the plan as validated (closing keywords rewritten, keys sorted)
+  plan.json, prd.json  the plan as validated (closing keywords rewritten, keys sorted) and the PRD
+                       model it was checked against: the snapshots every later render reads
+                       (run.json inputs point at them, never at the files the agent may edit)
   dry-run.md           the table (id, summary, type, requirements, depends on, size, horizon),
                        the requirement coverage, open questions, rewrites, warnings, what the
-                       agent never sets (with the commands for the human) and the creation order
+                       agent never sets (with the commands for the human) and the creation order;
+                       `epic-progress.py render` appends the bodies render-ticket wrote
   items/NN-ID/model.json
                        one render-ticket model per item, the epic first (01-epic), then the
-                       children with dependencies before dependents; the skill runs
-                       `render-ticket --model … --facts … --out-dir items/NN-ID --check`
-                       (GitHub: --provider github) on each, which writes create.sh
-  run.json             the inputs, the provider and the ordered items (epic-progress.py reads it)
-With --epic-ref REF (the created epic's key or #N) only the children's models are written again,
-each mentioning REF in its body (no native link in v1); the epic's item directory is untouched.
+                       children with dependencies before dependents; `epic-progress.py render`
+                       runs `render-ticket --check` on each, which writes create.sh and the body.
+                       Every item directory written loses its stale create.sh and bodies first.
+  run.json             the inputs, the provider, label_pending (GitHub), the ordered items with
+                       the sha256 of each model.json (epic-progress.py reads it)
+A DIR that holds a creation run (state.json, create.out or create.rc) is refused: render a new
+plan into a new DIR instead.
+With --epic-ref REF (the created epic's key or #N) only the children not yet created are written
+again, each mentioning REF in its body (no native link in v1); the epic's item directory is
+untouched, and every child model must be the dry run's but for the epic mention.
+With --existing-epic REF (an epic created by an earlier, stopped run) the plan's epic is not
+created: the children are rendered mentioning REF from the start, and the requirement coverage
+is not checked (the earlier run's children cover the rest); the user confirms this dry run again.
 
 --roadmap writes DIR/roadmap.md: the open epics (Jira) or open issues (GitHub) of the facts'
 `roadmap`, grouped into now / next / later by product.roadmap.buckets (fixVersion or milestone
@@ -56,6 +66,7 @@ Config (harness config build/config.json, HARNESS_CONFIG_JSON / HARNESS_HOME):
                             print the commands for the human).
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -267,6 +278,10 @@ ENHANCEMENT_TYPES = ("Story", "New Feature", "Improvement", "Task")   # create-t
 CHORE_TYPES = ("Task",)
 PROVENANCE_LABEL = "agent-drafted"
 EPIC_PENDING = "created first by this plan (its key is filled in when it is created)"
+EPIC_REF_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+|#\d+)$")
+# files render-ticket writes into an item directory; removed before the directory is rendered again
+RENDERED = ("create.sh", "description.txt", "problem-description.txt", "body.md", "preview.md")
+RUN_FILES = ("create.out", "create.rc", "readback.json")
 
 CHILD_SHAPE = {
     "id": "line", "summary": "line", "description": "str", "acceptance": ["line"], "requirements": ["line"],
@@ -345,7 +360,7 @@ def forbidden(value, path):
 
 def topo_order(children):
     """Children with every known dependency before its dependents, plan order otherwise; the
-    ids left over form a cycle."""
+    ids that are members of a dependency cycle (not the children merely waiting on one)."""
     ids = [c["id"] for c in children]
     done, order, left = set(), [], list(children)
     while left:
@@ -356,12 +371,47 @@ def topo_order(children):
                 left.remove(c)
                 break
         else:
-            return order, [c["id"] for c in left]
+            return order, cycle_members(left)
     return order, []
 
 
-def check_plan(plan, prd, provider):
-    """Problems as (fatal_always, text); nothing else is read from a plan with a wrong shape."""
+def cycle_members(left):
+    """The ids of LEFT that sit on a cycle: the strongly connected components (Tarjan) with more
+    than one member, in plan order."""
+    ids = [c["id"] for c in left]
+    edges = {c["id"]: [d for d in c.get("depends_on") or [] if d in ids and d != c["id"]] for c in left}
+    index, low, stack, on, members, counter = {}, {}, [], set(), set(), [0]
+
+    def visit(v):
+        index[v] = low[v] = counter[0]
+        counter[0] += 1
+        stack.append(v)
+        on.add(v)
+        for w in edges[v]:
+            if w not in index:
+                visit(w)
+                low[v] = min(low[v], low[w])
+            elif w in on:
+                low[v] = min(low[v], index[w])
+        if low[v] == index[v]:
+            comp = []
+            while True:
+                w = stack.pop()
+                on.discard(w)
+                comp.append(w)
+                if w == v:
+                    break
+            if len(comp) > 1:
+                members.update(comp)
+    for v in ids:
+        if v not in index:
+            visit(v)
+    return [i for i in ids if i in members]
+
+
+def check_plan(plan, prd, provider, coverage=True):
+    """Problems as (fatal_always, text); nothing else is read from a plan with a wrong shape.
+    coverage=False (an existing epic) skips the every-requirement-covered check."""
     out = [(True, p) for p in forbidden(plan, "plan")]
     if out:
         return out
@@ -435,7 +485,7 @@ def check_plan(plan, prd, provider):
             out.append((False, "plan.open_questions[%d].child: %s is neither epic nor a child (%s)"
                                % (n, q["child"], ", ".join(ids))))
     covered = {r for c in kids for r in c["requirements"]} | {r for q in plan["open_questions"] for r in q.get("requirements") or []}
-    for r in prd.get("requirements") or []:
+    for r in prd.get("requirements") or [] if coverage else []:
         if r["id"] not in covered:
             out.append((False, "prd.requirements: %s (%s) is covered by no child and named by no open question; add a "
                                "child that implements it, or an open question with \"requirements\": [\"%s\"]"
@@ -537,9 +587,43 @@ def item(d, cid, kind, typ, summary, bucket, versions, model):
             "versions": versions, "model": model}
 
 
+def questions_block(provider, qs):
+    """An "Open questions" section appended to a body's context text: Jira wiki or Markdown."""
+    if not qs:
+        return ""
+    rows = []
+    for q in qs:
+        tag = ", ".join(([q["child"]] if q.get("child") else []) + list(q.get("requirements") or []))
+        rows.append(q["question"] + (" (%s)" % tag if tag else ""))
+    if provider == "jira":
+        return "\n\n*Open questions:*\n" + "\n".join(" # " + r for r in rows)
+    return "\n\n**Open questions**\n" + "\n".join("- " + r for r in rows)
+
+
+def epic_link_field(facts, typ):
+    """The Epic Link field id of the child type (else of any type) in the facts, else the
+    friendly name `jira set` resolves through jira.fields."""
+    types = [t for t in facts.get("types") or [] if isinstance(t, dict)]
+    for t in sorted(types, key=lambda t: t.get("name") != typ):
+        fid = (t.get("field_ids") or {}).get("Epic Link")
+        if fid:
+            return fid
+    return "'Epic Link'"
+
+
+def link_templates(provider, project, kind, field):
+    """Commands for the human to link a created child to the epic ({ref}, {num}, {epic})."""
+    if kind != "child":
+        return []
+    if provider == "jira":
+        return ["jira set {ref} %s {epic}" % field]
+    return []   # GitHub: the epic's checklist names the issues (report: gh issue edit --body-file)
+
+
 def build(plan, prd, facts, date, epic_ref, buckets):
     """The ordered items: {dir, id, kind, type, summary, bucket, versions, model}."""
     provider, project = facts["provider"], facts["project"]
+    qs = plan["open_questions"]
     order, _ = topo_order(plan["children"])
     epic_type, ctypes = jira_types(facts, order) if provider == "jira" else (None, {})
     meta = {"drafted_by": facts.get("me") or "?", "date": date, "sources": {}}
@@ -550,6 +634,7 @@ def build(plan, prd, facts, date, epic_ref, buckets):
           "motivation": "Breaks down the PRD \"%s\" (%s)%s." % (title, slug, "; requirements " + reqs if reqs else ""),
           "acceptance": ep["acceptance"], "children": ["%s %s" % (c["id"], c["summary"]) for c in order],
           "labels": [], "meta": meta}
+    em["motivation"] += questions_block(provider, qs)
     if ep.get("out_of_scope"):
         em["out_of_scope"] = ep["out_of_scope"]
     if provider == "jira":
@@ -575,7 +660,8 @@ def build(plan, prd, facts, date, epic_ref, buckets):
         if c.get("bucket"):
             parts.append("Proposed horizon: %s (the %s is the human's decision)." % (c["bucket"], version_word))
         m = {"project": project, "class": cls, "summary": c["summary"], "problem": c["description"],
-             "motivation": " ".join(parts), "acceptance": c["acceptance"], "labels": [], "meta": meta}
+             "motivation": " ".join(parts) + questions_block(provider, [q for q in qs if q.get("child") == c["id"]]),
+             "acceptance": c["acceptance"], "labels": [], "meta": meta}
         if epic_ref:
             m["related"] = [epic_ref]
         if provider == "jira":
@@ -594,7 +680,7 @@ def type_label(provider, kind, typ, cls, facts):
     return "issue, label enhancement" if cls == "enhancement" and "enhancement" in (facts.get("labels") or []) else "issue"
 
 
-def dry_run(plan, prd, prd_src, facts, items, rw, warnings, out_dir):
+def dry_run(plan, prd, prd_src, facts, items, rw, warnings, out_dir, existing=None):
     provider, project = facts["provider"], facts["project"]
     noun = "ticket" if provider == "jira" else "issue"
     kids = {c["id"]: c for c in plan["children"]}
@@ -607,7 +693,20 @@ def dry_run(plan, prd, prd_src, facts, items, rw, warnings, out_dir):
              "",
              "**Nothing has been created.** After your \"Create all\" they are created one at a time, the epic first, "
              "each carrying the label `%s` and read back before the next; the first failure stops the run." % PROVENANCE_LABEL,
-             "",
+             ""]
+    if existing:
+        lines[2] = ("PRD `%s` (\"%s\", read from `%s`): a continuation. The epic %s exists already and is not created "
+                    "again; %d child %s(s) in %s, each mentioning %s. The requirement coverage is not checked: the "
+                    "children of the earlier run cover the rest." % (prd["slug"], prd["title"], prd_src, existing,
+                                                                      len(items), noun, project, existing))
+        lines[4] = ("**Nothing has been created by this plan.** After your \"Create all\" its children are created one at "
+                    "a time, each carrying the label `%s` and read back before the next; the first failure stops the "
+                    "run." % PROVENANCE_LABEL)
+    if facts.get("label_pending"):
+        lines += ["**The label `%s` does not exist in %s yet.** The first action after your \"Create all\" creates it "
+                  "(`gh label create %s -R %s`); the facts are then gathered again and every item checked again "
+                  "before the first issue is created." % (PROVENANCE_LABEL, project, PROVENANCE_LABEL, project), ""]
+    lines += [
              "| # | id | summary | type | requirements | depends on | size | horizon |",
              "|---|---|---|---|---|---|---|---|"]
     for n, it in enumerate(items, 1):
@@ -661,8 +760,9 @@ def dry_run(plan, prd, prd_src, facts, items, rw, warnings, out_dir):
     lines += ["## Creation order", ""]
     for n, it in enumerate(items, 1):
         lines.append("%d. `%s` %s — `%s`" % (n, it["id"], cell(it["summary"]), os.path.join(out_dir, "items", it["dir"])))
-    lines += ["", "Each directory gets its `create.sh` from `render-ticket --check`; the skill runs them one at a time "
-              "with `epic-progress.py` (next, record, verify).", ""]
+    lines += ["", "`epic-progress.py render` writes each directory's `create.sh` and body with `render-ticket --check` "
+              "(the bodies follow below); the skill runs them one at a time with `epic-progress.py` (next, record, "
+              "verify).", ""]
     return "\n".join(lines)
 
 
@@ -720,6 +820,37 @@ def write(path, text):
         fh.write(text)
 
 
+def sha256_text(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def creation_run(out_dir):
+    """What a creation run left in OUT_DIR: (state or None, {dir: ref}, [dirs with create.out/rc])."""
+    state = None
+    try:
+        with open(os.path.join(out_dir, "state.json")) as fh:
+            state = json.load(fh)
+    except OSError:
+        pass
+    except ValueError:
+        state = {"unreadable": True}
+    if not isinstance(state, (dict, type(None))):
+        state = {"unreadable": True}
+    refs = {d: s["ref"] for d, s in ((state or {}).get("items") or {}).items() if isinstance(s, dict) and s.get("ref")}
+    root, tried = os.path.join(out_dir, "items"), []
+    if os.path.isdir(root):
+        for d in sorted(os.listdir(root)):
+            if any(os.path.exists(os.path.join(root, d, f)) for f in ("create.out", "create.rc")):
+                tried.append(d)
+    return state, refs, tried
+
+
+def clear_rendered(d):
+    for f in RENDERED:
+        if os.path.exists(os.path.join(d, f)):
+            os.remove(os.path.join(d, f))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Validate an epic plan and render its dry run and ticket models.")
     ap.add_argument("--read-prd", metavar="PRD")
@@ -730,6 +861,7 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--date")
     ap.add_argument("--epic-ref")
+    ap.add_argument("--existing-epic")
     ap.add_argument("--roadmap", action="store_true")
     a = ap.parse_args(argv)
     if a.read_prd:
@@ -750,16 +882,29 @@ def main(argv=None):
     date = a.date or time.strftime("%Y-%m-%d", time.gmtime())
     if not DATE_RE.match(date):
         ap.error("--date is YYYY-MM-DD")
-    if a.epic_ref is not None and not re.match(r"^([A-Z][A-Z0-9_]*-\d+|#\d+)$", a.epic_ref):
-        die("--epic-ref %s is neither a Jira key nor #N" % json.dumps(a.epic_ref))
+    if a.epic_ref is not None and a.existing_epic is not None:
+        die("--epic-ref (children of this dry run) and --existing-epic (a new plan continuing an epic created earlier) "
+            "exclude each other")
+    flag, ref = ("--epic-ref", a.epic_ref) if a.epic_ref is not None else ("--existing-epic", a.existing_epic)
+    if ref is not None and not EPIC_REF_RE.match(ref):
+        die("%s %s is neither a Jira key nor #N" % (flag, json.dumps(ref)))
     plan = load(a.plan, "plan")
     prd, prd_src = read_prd(a.prd)
     facts = load(a.facts, "facts")
     facts_ok(facts)
-    if a.epic_ref and (a.epic_ref.startswith("#") != (facts["provider"] == "github")):
-        die("--epic-ref %s does not fit the provider %s" % (a.epic_ref, facts["provider"]))
+    provider = facts["provider"]
+    if ref and (ref.startswith("#") != (provider == "github")):
+        die("%s %s does not fit the provider %s" % (flag, ref, provider))
+    state, refs, tried = creation_run(a.out_dir)
+    if a.epic_ref is None and (refs or tried or (state or {}).get("stopped") or (state or {}).get("unreadable")):
+        what = ", ".join(["%s created as %s" % (d, r) for d, r in sorted(refs.items())]
+                         + ["%s attempted (create.out or create.rc)" % d for d in tried if d not in refs]) or "a stopped run"
+        die("%s holds a creation run (%s); never render over it (it would drop what exists). Show it with "
+            "epic-progress.py report --dir %s. The only continuation: a new plan holding just the items not created, "
+            "rendered into a NEW --out-dir with --existing-epic KEY (the epic created) and confirmed by the user again"
+            % (a.out_dir, what, shlex.quote(a.out_dir)))
     buckets = buckets_config()
-    problems = check_plan(plan, prd, facts["provider"])
+    problems = check_plan(plan, prd, provider, coverage=a.existing_epic is None)
     fatal = a.check or any(f for f, _ in problems)
     for _, p in problems:
         print("render-epic: " + ("" if fatal else "warning: ") + p, file=sys.stderr)
@@ -773,33 +918,70 @@ def main(argv=None):
             print("render-epic: " + ("" if a.check else "rewritten: ") + m, file=sys.stderr)
         if a.check:
             sys.exit(1)
-    items = build(clean, prd, facts, date, a.epic_ref, buckets)
+    items = build(clean, prd, facts, date, ref, buckets)
+    if a.existing_epic:
+        items = items[1:]
+        for n, it in enumerate(items, 1):
+            it["dir"] = "%02d-%s" % (n, it["id"])
     for it in items:
         left = [x for x in texts_of(it["model"]) if CLOSING_RE.search(x)]
         if left:
             die("a closing keyword survived the rewrite in %s (%s); report this as a renderer bug" % (it["dir"], left[0]))
+    # the dry-run form of every model (no epic mention unless the epic exists already): what the user confirmed
+    base = build(clean, prd, facts, date, None, buckets) if a.epic_ref else items
+    dry_hash = {it["dir"]: sha256_text(normalise(it["model"])) for it in base}
     run_path = os.path.join(a.out_dir, "run.json")
-    listed = [dict({k: v for k, v in it.items() if k != "model"},
-                   human=human_templates(facts["provider"], facts["project"], it["versions"])) for it in items]
+    listed = []
+    for it in items:
+        entry = {k: v for k, v in it.items() if k != "model"}
+        entry.update(human=human_templates(provider, facts["project"], it["versions"]),
+                     link=link_templates(provider, facts["project"], it["kind"],
+                                         epic_link_field(facts, it["type"]) if provider == "jira" else None),
+                     model_sha256=sha256_text(normalise(it["model"])), plan_sha256=dry_hash[it["dir"]])
+        listed.append(entry)
+    keep = set()
     if a.epic_ref:
         try:
             with open(run_path) as fh:
                 before = json.load(fh)
         except (OSError, ValueError):
             die("--epic-ref re-renders the children of a dry run: no readable %s; render the dry run first" % run_path)
-        if [(x.get("dir"), x.get("summary")) for x in before.get("items") or []] != [(x["dir"], x["summary"]) for x in listed]:
-            die("the plan changed since the dry run in %s; render the dry run again and ask the user again" % a.out_dir)
-    warnings = [p for _, p in problems] + list(facts.get("warnings") or [])
+        if before.get("existing_epic"):
+            die("%s continues the existing epic %s: its children mention it already, nothing to re-render"
+                % (a.out_dir, before.get("epic_ref")))
+        if [(x.get("dir"), x.get("summary"), x.get("plan_sha256")) for x in before.get("items") or []] != \
+                [(x["dir"], x["summary"], x["plan_sha256"]) for x in listed]:
+            die("the plan changed since the dry run in %s (an item's model differs from the one the user confirmed); "
+                "render the dry run again and ask the user again" % a.out_dir)
+        old = {x["dir"]: x for x in before["items"]}
+        keep = {x["dir"] for x in listed if x["kind"] == "epic" or x["dir"] in refs or x["dir"] in tried}
+        listed = [old[x["dir"]] if x["dir"] in keep else x for x in listed]
+    else:
+        if state is not None:
+            os.remove(os.path.join(a.out_dir, "state.json"))   # an empty book: no ref, no stop
+        warnings = [p for _, p in problems] + list(facts.get("warnings") or [])
+        write(os.path.join(a.out_dir, "dry-run.md"),
+              dry_run(clean, prd, prd_src, facts, items, rw, warnings, a.out_dir, a.existing_epic))
     write(os.path.join(a.out_dir, "plan.json"), normalise(clean))
-    write(os.path.join(a.out_dir, "dry-run.md"), dry_run(clean, prd, prd_src, facts, items, rw, warnings, a.out_dir))
+    write(os.path.join(a.out_dir, "prd.json"), normalise(prd))
     for it in items:
-        if a.epic_ref and it["kind"] == "epic":
+        if it["dir"] in keep:
             continue
-        write(os.path.join(a.out_dir, "items", it["dir"], "model.json"), normalise(it["model"]))
-    run = {"run_model": 1, "provider": facts["provider"], "project": facts["project"], "date": date,
-           "epic_ref": a.epic_ref, "label": PROVENANCE_LABEL,
-           "inputs": {k: os.path.abspath(p) for k, p in (("plan", a.plan), ("prd", a.prd), ("facts", a.facts))},
+        d = os.path.join(a.out_dir, "items", it["dir"])
+        if os.path.isdir(d):
+            clear_rendered(d)
+        write(os.path.join(d, "model.json"), normalise(it["model"]))
+    run = {"run_model": 1, "provider": provider, "project": facts["project"], "date": date,
+           "epic_ref": ref, "existing_epic": a.existing_epic is not None, "label": PROVENANCE_LABEL,
+           "label_pending": bool(facts.get("label_pending")) if provider == "github" else False,
+           "inputs": {"plan": os.path.abspath(os.path.join(a.out_dir, "plan.json")),
+                      "prd": os.path.abspath(os.path.join(a.out_dir, "prd.json")),
+                      "facts": os.path.abspath(a.facts)},
+           "sources": {"plan": os.path.abspath(a.plan), "prd": os.path.abspath(prd_src)},
+           "open_questions": clean["open_questions"],
            "items": listed}
+    if a.epic_ref:
+        run["sources"] = before.get("sources", run["sources"])
     write(run_path, normalise(run))
     print(os.path.join(a.out_dir, "dry-run.md"))
     return 0

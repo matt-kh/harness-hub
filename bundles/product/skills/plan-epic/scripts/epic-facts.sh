@@ -20,13 +20,17 @@
 #   provider_source (flag|repo|null), project, me, creatable, clis{jira|gh: {installed,
 #   authenticated}, render_ticket: {installed}}, types[] (Jira: name, subtask, required[{id, name,
 #   schema, allowed[]}], has_description, field_ids{name: id}), epic_type, versions_unreleased[]
-#   ({name, releaseDate}), labels[] and milestones[] (GitHub: names, open titles), can_assign,
+#   ({name, releaseDate}), labels[], label_pending (GitHub: agent-drafted missing; null when the
+#   labels could not be read) and milestones[] (GitHub: names, open titles), can_assign (WRITE+),
 #   roadmap: null | {items[{ref, title, url, status, versions[]}], truncated}, errors[{source,
 #   code, message}], warnings[]}.
 # The object is also the --facts render-ticket reads (Jira: project, types, versions_unreleased;
 # GitHub: provider, project, creatable, labels, milestones, can_assign). It never carries
 # priorities or components: plan-epic sets neither, and render-ticket checks a priority only when
 # the facts list them.
+# GitHub: a permission below TRIAGE (no labelling), or TRIAGE without the label (creating it needs
+# WRITE), is the error no-label-permission. A declared [repo] project that is not a key is
+# bad-project; --repo with a . or .. segment is a usage error.
 # Exit 0, or 1 on a usage error (the object then carries the error).
 # Principle 8: repo_owns = the repository's .harness.toml owns product/skills/plan-epic or the
 # domain product -> nothing else is read; the skill hands over.
@@ -149,6 +153,7 @@ out() {
   jq -n --arg root "${root:-}" --argjson owns "${owns:-false}" --arg decl "${decl:-}" --arg tracker "${tracker:-}" \
     --arg provider "${provider:-}" --arg psrc "${provider_source:-}" --arg project "${project:-}" --arg me "${me:-}" \
     --arg creatable "${creatable:-}" --arg can_assign "${can_assign:-}" --arg epic_type "${epic_type:-}" \
+    --arg label_pending "${label_pending:-}" \
     --slurpfile clis "$tmp/clis.json" --slurpfile types "$tmp/types.json" --slurpfile versions "$tmp/versions.json" \
     --slurpfile labels "$tmp/labels.json" --slurpfile milestones "$tmp/milestones.json" --slurpfile roadmap "$tmp/roadmap.json" \
     --rawfile errors "$tmp/errors" --rawfile warnings "$tmp/warnings" '
@@ -159,7 +164,8 @@ out() {
     + {tracker: ($tracker | nn), provider: ($provider | nn), provider_source: ($psrc | nn), project: ($project | nn),
        me: ($me | nn), creatable: ($creatable | nb), clis: $clis[0]}
     + (if $provider == "jira" then {types: $types[0], epic_type: ($epic_type | nn), versions_unreleased: $versions[0]}
-       elif $provider == "github" then {labels: $labels[0], milestones: $milestones[0], can_assign: ($can_assign | nb)}
+       elif $provider == "github" then {labels: $labels[0], label_pending: ($label_pending | nb), milestones: $milestones[0],
+             can_assign: ($can_assign | nb)}
        else {} end)
     + {roadmap: $roadmap[0],
        errors: [$errors | split("\n")[] | select(length > 0) | fromjson],
@@ -176,6 +182,7 @@ while [ $# -gt 0 ]; do
     --project) [ $# -ge 2 ] && printf '%s' "$2" | grep -qE '^[A-Z][A-Z0-9_]*$' || usage "--project needs a Jira project key (PROJ)"
                flag_project=$2; shift 2 ;;
     --repo)    [ $# -ge 2 ] && printf '%s' "$2" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || usage "--repo needs owner/repo"
+               case "/$2/" in */./*|*/../*) usage "--repo needs owner/repo without . or .. segments" ;; esac
                flag_repo=$2; shift 2 ;;
     --roadmap) roadmap=1; shift ;;
     # an option name is echoed without its value; a positional argument never (it may be a URL with a token)
@@ -185,7 +192,7 @@ while [ $# -gt 0 ]; do
 done
 [ -z "$flag_project" ] || [ -z "$flag_repo" ] || usage "--project and --repo exclude each other: one tracker per plan"
 
-owns=false decl="" tracker="" declared_project="" provider="" provider_source="" project="" me="" creatable="" can_assign="" epic_type=""
+owns=false decl="" tracker="" declared_project="" provider="" provider_source="" project="" me="" creatable="" can_assign="" epic_type="" label_pending="" perm=""
 root=$(git rev-parse --show-toplevel 2>/dev/null) || root=""
 if [ -n "$root" ]; then
   if hrepo_owns product/skills/plan-epic product "$root"; then
@@ -213,7 +220,12 @@ elif [ -n "$flag_repo" ]; then
   [ "$tracker" != jira ] || err epic-facts tracker-mismatch "--repo $flag_repo, but $decl declares tracker = \"jira\": pass --project KEY, or run from a checkout whose tracker is GitHub Issues"
 elif [ "$tracker" = jira ]; then
   provider=jira provider_source=repo project=$declared_project
-  [ -n "$project" ] || err epic-facts no-project "$decl declares tracker = \"jira\" without [repo] project: pass --project KEY"
+  if [ -z "$project" ]; then
+    err epic-facts no-project "$decl declares tracker = \"jira\" without [repo] project: pass --project KEY"
+  elif ! printf '%s' "$project" | grep -qE '^[A-Z][A-Z0-9_]*$'; then
+    project=""   # never read with a value that is not a project key (it lands in API paths)
+    err epic-facts bad-project "$decl declares a [repo] project that is not a Jira project key (PROJ): fix the declaration or pass --project KEY"
+  fi
 elif [ "$tracker" = github-issues ]; then
   provider=github provider_source=repo
 else
@@ -295,18 +307,29 @@ case "$provider" in
         if jget "$tmp/repo.json" gh repo view "$project" --json hasIssuesEnabled,viewerPermission,nameWithOwner; then
           project=$(jq -r --arg p "$project" '.nameWithOwner // $p' "$tmp/repo.json")
           creatable=$(jq -r '.hasIssuesEnabled == true' "$tmp/repo.json")
-          can_assign=$(jq -r '(.viewerPermission // "") | IN("WRITE","MAINTAIN","ADMIN")' "$tmp/repo.json")
+          perm=$(jq -r '.viewerPermission // ""' "$tmp/repo.json")
+          # TRIAGE applies labels; assigning and creating a label need WRITE
+          can_assign=false; case "$perm" in WRITE|MAINTAIN|ADMIN) can_assign=true ;; esac
           [ "$creatable" = true ] || err gh not-creatable "issues are disabled in $project: enable them or pick another repository"
-          [ "$can_assign" = true ] || warn "your permission in $project is below WRITE: you cannot label issues there, so the agent-drafted label cannot be set; file the issues yourself"
+          case "$perm" in
+            TRIAGE|WRITE|MAINTAIN|ADMIN) ;;
+            *) err gh no-label-permission "your permission in $project is ${perm:-unknown}, below TRIAGE: you cannot label issues there, so no issue can carry agent-drafted (the guard denies an unlabelled issue create); file the issues yourself or ask for TRIAGE" ;;
+          esac
         else
           err gh read-failed "gh repo view $project failed: $(head -1 "$tmp/last.err"); check the name and gh auth status"
         fi
         if jget "$tmp/lbl.json" gh label list -R "$project" --json name --limit 200; then
           jq -c '[ .[].name ]' "$tmp/lbl.json" > "$tmp/labels.json"
-          jq -e 'index("agent-drafted")' "$tmp/labels.json" >/dev/null \
-            || warn "$project has no agent-drafted label: the one pre-create write is gh label create agent-drafted -R $project -c 5319e7 -d \"Drafted by an agent\" (after the user's yes), then gather the facts again"
+          if jq -e 'index("agent-drafted")' "$tmp/labels.json" >/dev/null; then label_pending=false
+          else
+            label_pending=true
+            case "$perm" in
+              TRIAGE) err gh no-label-permission "$project has no agent-drafted label and your permission is TRIAGE: creating a label needs WRITE; ask a maintainer to run gh label create agent-drafted -R $project -c 5319e7 -d \"Drafted by an agent\", then start again" ;;
+              *) warn "$project has no agent-drafted label (label_pending): the dry run is rendered as if it existed; after the user's Create all, epic-progress.py next prints gh label create agent-drafted -R $project as the first action, then the facts are gathered again" ;;
+            esac
+          fi
         else
-          warn "gh label list -R $project failed: labels unknown"
+          warn "gh label list -R $project failed: labels unknown (render-ticket --check refuses without agent-drafted; gather the facts again)"
         fi
         if jget "$tmp/ms.json" gh api "repos/$project/milestones?state=open&per_page=100"; then
           jq -c '[ .[] | select((.state // "open") == "open") | .title ]' "$tmp/ms.json" > "$tmp/milestones.json"

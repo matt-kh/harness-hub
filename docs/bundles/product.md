@@ -140,7 +140,9 @@ open, writing nothing:
    the Epic type with their required fields (Jira) or the labels and open milestones (GitHub),
    the unreleased versions, and with `--roadmap` the open epics (Jira) or open issues (GitHub)
    with their fixVersions or milestone. Only read verbs (`jira whoami`, `jira api` GETs, `gh auth
-   status`, `gh api` GETs, `gh repo view`, `gh label list`, `gh issue list`).
+   status`, `gh api` GETs, `gh repo view`, `gh label list`, `gh issue list`). On GitHub a
+   permission below TRIAGE (or TRIAGE without the `agent-drafted` label) is an error: the issues
+   could not carry the label. A missing label you may create is `label_pending`.
 2. **The PRD** (`render-epic.py --read-prd`): `docs/prd/<slug>.json`, a `.md` whose sibling
    `.json` exists, or the Markdown export of the Google Doc (`gdoc export ID --md`), whose
    "Machine-readable model (write-prd)" appendix is read with the core `prd_extract` block, the
@@ -155,29 +157,40 @@ open, writing nothing:
    the PRD, every PRD requirement must be covered by a child or named by an open question,
    `depends_on` must name known children without cycles, and closing keywords are refused. A
    Rank, Priority, fixVersion, milestone or due-date key anywhere is refused even without
-   `--check` (rule `77-product`). It writes `dry-run.md` and one `render-ticket` model per item,
-   the epic first and every dependency before its dependents; `render-ticket --check` then writes
-   each item's `create.sh` (Jira: Epic with Epic Name, children as the first of Story, New
+   `--check` (rule `77-product`). It writes `dry-run.md`, snapshots of the plan and PRD it
+   checked, and one `render-ticket` model per item, the epic first and every dependency before
+   its dependents; `epic-progress.py render` then runs `render-ticket --check` on each, stopping
+   at the first failure, records the sha256 of every model, `create.sh` and body, and appends the
+   bodies to the dry run (Jira: Epic with Epic Name, children as the first of Story, New
    Feature, Improvement or Task, chores as Task; GitHub: the epic as an issue with a child
    checklist, children labelled `enhancement` when the repository has it). Every create carries
    `agent-drafted`; none sets Priority, Rank, a due date, a fixVersion, a milestone or an
-   assignee.
+   assignee. Open questions are written into the epic's body (and into a child's body when they
+   name it).
 5. **Dry run**: the table (id, summary, type, requirements, depends on, size, horizon), the
-   requirement coverage, open questions, and the creation order. You answer **Create all**,
-   **Edit** or **Cancel**.
-6. **Create**, after your "Create all" only, one item at a time with `scripts/epic-progress.py`:
-   `next` prints the item's `create.sh` line, which the agent runs verbatim (so the guard sees
+   requirement coverage, open questions, the creation order, and every body exactly as it will
+   be posted. You answer **Create all**, **Edit** or **Cancel**; nothing is written before.
+6. **Create**, after your "Create all" only, one item at a time with `scripts/epic-progress.py`.
+   On GitHub with `label_pending`, the first action is `gh label create agent-drafted`, then the
+   facts are gathered again and every item is checked against them. `next` refuses an item whose
+   model, `create.sh` or body is not the one rendered, and an item whose create was run but not
+   recorded (it names the `record` command, so nothing is created twice). `next` prints the
+   item's `create.sh` line, which the agent runs verbatim (so the guard sees
    each labelled create); `record` reads the new key or issue number; the agent runs the
    read-back (`jira get KEY`, `gh issue view N`) and `verify` checks the `agent-drafted` label
    and the type before the next create. Before the first child, `next` renders the children
    again with the epic's key, so every child's body names it (no native links in v1). A failed
    create, a create that printed no key, or a read-back without the label stops the run:
    `epic-progress.py report` says exactly which keys exist and which items were not created.
-   Nothing is retried and nothing is deleted; you decide.
-7. **Report**: every key or number with its URL, and the horizons as commands for you:
-   `jira set KEY fixVersions '[{"name":"1.4.0"}]'` or `gh issue edit N -R owner/repo
-   --milestone v1.4`, from `product.roadmap.buckets`. The agent never runs them on its own
-   initiative, never transitions anything and never starts `/work-ticket`.
+   Nothing is retried, rendered over or deleted; you decide. The only continuation is a new plan
+   with the items not created, rendered into a new directory with `--existing-epic KEY` and
+   confirmed again.
+7. **Report**: every key or number with its URL, the open questions, and as commands for you
+   the horizons (`jira set KEY fixVersions '[{"name":"1.4.0"}]'` or `gh issue edit N -R
+   owner/repo --milestone v1.4`, from `product.roadmap.buckets`) and the links of the children
+   to the epic (Jira Epic Link with `jira set`, the field id from the facts; GitHub: the epic's
+   checklist naming each issue, `gh issue edit EPIC --body-file …`). The agent never runs them
+   on its own initiative, never transitions anything and never starts `/work-ticket`.
 
 **Why fixVersion and milestone stay unset in v1.** render-ticket would accept them, but a
 version is a release decision. The dry run shows each child's proposed horizon with the versions

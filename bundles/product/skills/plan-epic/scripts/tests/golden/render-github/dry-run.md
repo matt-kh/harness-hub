@@ -41,4 +41,68 @@ gh issue edit <C3 number> -R owner/repo --milestone v2.0
 3. `C2` Keep the report's number and date formats in the CSV — `SANDBOX/render/github/items/03-C2`
 4. `C3` Document the CSV export for report users — `SANDBOX/render/github/items/04-C3`
 
-Each directory gets its `create.sh` from `render-ticket --check`; the skill runs them one at a time with `epic-progress.py` (next, record, verify).
+`epic-progress.py render` writes each directory's `create.sh` and body with `render-ticket --check` (the bodies follow below); the skill runs them one at a time with `epic-progress.py` (next, record, verify).
+
+## Bodies
+
+Exactly the text each create posts (render-ticket's output). Before the children are created their mention of the epic is filled in with its key; nothing else changes.
+
+### 1. `epic` CSV export for reports
+
+```markdown
+**Goal:** Report users export any report as a CSV file instead of copying tables into spreadsheets by hand. Breaks down the PRD "CSV export for reports" (csv-export); requirements R1, R2.
+
+**Open questions**
+- Must an export respect row-level permissions? The PRD leaves it open. (R1)
+
+**Scope**
+- [ ] Every report offers an export as a CSV file
+- [ ] Numbers and dates in the CSV keep the formats the report shows
+
+**Child work (to be split into issues)**
+- [ ] C1 Add a CSV export action to every report
+- [ ] C2 Keep the report's number and date formats in the CSV
+- [ ] C3 Document the CSV export for report users
+
+**Out of scope**
+- Excel (.xlsx) files
+
+---
+_Drafted by Claude Code (create-ticket) for dev on 2026-12-08 — review and edit freely._
+```
+
+### 2. `C1` Add a CSV export action to every report
+
+```markdown
+**Context:** Each report gets an Export CSV action that downloads the rows and columns the report shows. Part of the epic created first by this plan (its key is filled in when it is created) for the PRD "CSV export for reports" (csv-export); implements requirements R1. Draft size: M. Proposed horizon: now (the milestone is the human's decision).
+
+**Acceptance criteria**
+- [ ] The CSV holds the rows and columns the report shows
+
+---
+_Drafted by Claude Code (create-ticket) for dev on 2026-12-08 — review and edit freely._
+```
+
+### 3. `C2` Keep the report's number and date formats in the CSV
+
+```markdown
+**Context:** The export writes numbers and dates the way the report shows them, not in a raw format. Part of the epic created first by this plan (its key is filled in when it is created) for the PRD "CSV export for reports" (csv-export); implements requirements R2. Depends on C1 (Add a CSV export action to every report). Draft size: S. Proposed horizon: next (the milestone is the human's decision).
+
+**Acceptance criteria**
+- [ ] Numbers and dates in the CSV keep the formats the report shows
+
+---
+_Drafted by Claude Code (create-ticket) for dev on 2026-12-08 — review and edit freely._
+```
+
+### 4. `C3` Document the CSV export for report users
+
+```markdown
+**Context:** The report help page explains the export and the formats it keeps. Part of the epic created first by this plan (its key is filled in when it is created) for the PRD "CSV export for reports" (csv-export); implements requirements R1; sections users. Depends on C2 (Keep the report's number and date formats in the CSV). Draft size: S. Proposed horizon: later (the milestone is the human's decision).
+
+**Acceptance criteria**
+- [ ] The help page names the export and the formats it keeps
+
+---
+_Drafted by Claude Code (create-ticket) for dev on 2026-12-08 — review and edit freely._
+```

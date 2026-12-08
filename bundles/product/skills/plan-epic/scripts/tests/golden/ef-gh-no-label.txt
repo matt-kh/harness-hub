@@ -22,6 +22,7 @@
   "labels": [
     "bug"
   ],
+  "label_pending": true,
   "milestones": [
     "v1.4",
     "v1.5"
@@ -30,7 +31,7 @@
   "roadmap": null,
   "errors": [],
   "warnings": [
-    "owner/repo has no agent-drafted label: the one pre-create write is gh label create agent-drafted -R owner/repo -c 5319e7 -d \"Drafted by an agent\" (after the user's yes), then gather the facts again"
+    "owner/repo has no agent-drafted label (label_pending): the dry run is rendered as if it existed; after the user's Create all, epic-progress.py next prints gh label create agent-drafted -R owner/repo as the first action, then the facts are gathered again"
   ]
 }
 # calls:

@@ -1,0 +1,37 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/badproj",
+  "repo_owns": false,
+  "repo_declaration": "SANDBOX/repos/badproj/.harness.toml",
+  "tracker": "jira",
+  "provider": "jira",
+  "provider_source": "repo",
+  "project": null,
+  "me": "dev",
+  "creatable": null,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "types": [],
+  "epic_type": null,
+  "versions_unreleased": [],
+  "roadmap": null,
+  "errors": [
+    {
+      "source": "epic-facts",
+      "code": "bad-project",
+      "message": "SANDBOX/repos/badproj/.harness.toml declares a [repo] project that is not a Jira project key (PROJ): fix the declaration or pass --project KEY"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+jira whoami

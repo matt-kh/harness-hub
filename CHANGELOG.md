@@ -98,13 +98,21 @@ prints every one between your applied version and the new one.
   (gaps are open questions). `scripts/render-epic.py --check` refuses unknown requirement,
   section and dependency ids, dependency cycles, uncovered requirements, closing keywords, and
   (always) any Rank, Priority, fixVersion, milestone or due-date key; it writes a dry-run table
-  and one `render-ticket` model per item, the epic first. Only after the user's "Create all"
-  are the items created, one at a time with the `create.sh` that `render-ticket --check` wrote
-  (label `agent-drafted`), each read back before the next by `scripts/epic-progress.py`; the
-  first failure stops with a report of exactly what exists, and nothing is retried or deleted.
-  Children mention the epic in their body (no native links). fixVersions and milestones stay
-  unset: the dry run shows each child's proposed horizon from `product.roadmap.buckets` and the
-  report prints the commands for the human. `--roadmap` shows the open epics or issues under
+  and one `render-ticket` model per item, the epic first; `scripts/epic-progress.py render`
+  runs `render-ticket --check` on each and appends every body, exactly as it will be posted, to
+  the dry run. Only after the user's "Create all" are the items created, one at a time with the
+  `create.sh` that `render-ticket --check` wrote (label `agent-drafted`), each read back before
+  the next; `next` refuses a model, `create.sh` or body that differs from the rendered one
+  (sha256), and an item whose create was run but not recorded, so nothing is created twice. On
+  GitHub a missing `agent-drafted` label (`label_pending`) is created as the first action after
+  "Create all"; a permission below TRIAGE is an error. The first failure stops with a report of
+  exactly what exists, the open questions and the commands for the human; nothing is retried,
+  rendered over or deleted, and the only continuation is a new plan rendered with
+  `--existing-epic KEY` and confirmed again. Children mention the epic in their body and open
+  questions are posted in the bodies (no native links: the report prints the Epic Link or
+  checklist edit for the human). fixVersions and milestones stay unset: the dry run shows each
+  child's proposed horizon from `product.roadmap.buckets` and the report prints the commands for
+  the human. `--roadmap` shows the open epics or issues under
   now, next and later, writing nothing. The `product-skills` doctor check now covers it.
   No migration needed: no config key, default or guard decision changed.
 - **Shared PRD contract block** (`bundles/core/lib/prd_extract.py`, block `prd_extract`). The
