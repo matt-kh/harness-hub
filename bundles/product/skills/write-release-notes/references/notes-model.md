@@ -42,18 +42,29 @@ No other keys are accepted. Every fact item is either in `items` or in `omitted`
 
 An item goes under the first entry of `product.release_notes.categories` (config order) whose
 `label` is on the MR/PR, on a linked issue, or is a linked Jira issue's type (`Story`, `Bug`).
-Only when none matches does the model's `category` count; otherwise "Other changes". Items keep
-the model's order inside a section. Each line ends with the linked ref of the MR/PR and the
-bare mentions of its linked issues: `- Summary ([#10](url), #5)`.
+Labels are compared case-insensitively (the Jira type `Bug` matches the label `bug`). Only when
+none matches does the model's `category` count; otherwise "Other changes". Items keep the
+model's order inside a section. Each line ends with the linked ref of the MR/PR and the bare
+mentions of its linked issues: `- Summary ([#10](url), #5)`.
 
 ## Closing keywords
 
-`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, `resolved`
-(any case, an optional colon) followed by `#N`, `owner/repo#N`, an issue or MR/PR URL or a
-Jira-style key are refused by `--check`; write the bare reference. Without `--check` the
-renderer rewrites them to the bare reference and lists each rewrite in the preview. A word that
-only looks like a Jira key after a keyword (`Fixed UTF-8 decoding`) counts too: rephrase it
-(`UTF-8 decoding works again`).
+The keyword set is the gitlab guard's (`CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`;
+the suite fails when the two drift): `close`, `closes`, `closed`, `closing`, `fix`, `fixes`,
+`fixed`, `fixing`, `resolve`, `resolves`, `resolved`, `resolving`, `implement`, `implements`,
+`implemented`, `implementing`, in any case, with an optional colon and an optional `issue` /
+`issues` word, followed by `#N`, `project#N`, `group/project#N`, an issue, MR/PR or work-item URL
+(`/issues/`, `/pull/`, `/merge_requests/`, `/work_items/`) or a Jira-style key. `--check`
+refuses them in the title, highlights, summaries, status lines and omitted reasons; write the
+bare reference. Without `--check` the renderer rewrites them to the bare reference, repeating
+until nothing changes (`Fix fixes #1` becomes `#1`), and lists each rewrite in the preview. A
+word that only looks like a Jira key after a keyword (`Fixed UTF-8 decoding`) counts too:
+rephrase it (`UTF-8 decoding works again`).
+
+## Mentions
+
+`@login` and `@group/team` in any text are written as code (`` `@login` ``) so a release or
+PR/MR body built from the notes notifies nobody. E-mail addresses are left alone.
 
 ## What `--check` refuses
 

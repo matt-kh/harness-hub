@@ -16,4 +16,4 @@ _v1.0.0 to v1.1.0_
 
 ---
 
-Drafted by Claude Code (write-release-notes) from 3 merged MRs in group/sub/repo, v1.0.0 to v1.1.0; a draft for review, not a published release.
+Drafted by an agent (write-release-notes) from 3 merged MRs in group/sub/repo, v1.0.0 to v1.1.0; a draft for review, not a published release.

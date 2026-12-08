@@ -33,4 +33,4 @@ _v1.0.0 to now_
 
 ---
 
-Drafted by Claude Code (write-release-notes) from 5 merged PRs in owner/repo, v1.0.0 to now; a draft for review, not a published release.
+Drafted by an agent (write-release-notes) from 5 merged PRs in owner/repo, v1.0.0 to now; a draft for review, not a published release.

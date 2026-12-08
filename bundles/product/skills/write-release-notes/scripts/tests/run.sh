@@ -121,6 +121,37 @@ nok duplicate        'model\.omitted\[0\]\.ref: #13 is listed twice \(also in it
 nok shape            'model\.items\[0\]: unknown key\(s\) pr; keep only category, ref, summary' bad-shape
 nok status-no-facts  'facts: no open/blocked lists; re-run release-facts\.sh with --status-update' model-github-status --status-update
 nok status-no-flag   'model\.status is set but --status-update was not given' model-github-status
+# every closing form the gitlab guard knows, in the title, the highlights and a summary
+nok closing-title       "title: closing keyword 'closes #5'" bad-closing-forms
+nok closing-implements  "highlights\[0\]: closing keyword 'Implements PROJ-2'" bad-closing-forms
+nok closing-closing     "highlights\[1\]: closing keyword 'closing #6'" bad-closing-forms
+nok closing-fixing      "highlights\[2\]: closing keyword 'fixing #7'" bad-closing-forms
+nok closing-resolving   "highlights\[3\]: closing keyword 'Resolving #8'" bad-closing-forms
+nok closing-issue-word  "highlights\[4\]: closing keyword 'Closes issue #5'" bad-closing-forms
+nok closing-project-ref "highlights\[5\]: closing keyword 'Closes other-proj#9'" bad-closing-forms
+nok closing-work-item   "highlights\[6\]: closing keyword 'Closes https://gitlab\.example\.com/g/p/-/work_items/14'" bad-closing-forms
+nok closing-repeated    "items\[0\]\.summary: closing keyword 'fixes #1'" bad-closing-forms
+python3 "$RR" --facts "$tmp/rf-github.out" --model "$FIXT/bad-closing-forms.json" --out-dir "$tmp/forms" > /dev/null 2> "$tmp/forms.err"
+chk $? "render: without --check every closing form is rewritten (Fix fixes #1 does not abort)"
+ck "render: the repeated keyword collapses to the bare reference" grep -qF -- '- #1 in the export ([#10]' "$tmp/forms/notes.md"
+ck "render: the title and highlights carry bare mentions" \
+  sh -c "grep -qx '# Example 1.1.0 #5' '$tmp/forms/notes.md' && grep -qx -- '- PROJ-2 for admins' '$tmp/forms/notes.md' && grep -qx -- '- other-proj#9' '$tmp/forms/notes.md'"
+ck "render: @mentions are written as code, never as live mentions" grep -qF -- '- Thanks `@alice` for the review' "$tmp/forms/notes.md"
+ck "render: the preview title is rewritten too" grep -qx '# Preview: Example 1.1.0 #5' "$tmp/forms/preview.md"
+# the keyword alternation is the gitlab guard's, text for text (read the guard file, never import it)
+g40="$here/../../../../../gitlab/guard.d/40-gitlab-closing.sh"
+gk=$(python3 -c 'import sys
+bs = chr(92)
+for line in open(sys.argv[1]):
+    if line.startswith("CLOSE_RE=" + chr(39) + bs + "b("):
+        body = line.split(bs + "b(", 1)[1]
+        print(body.split("):?" + bs + "s+", 1)[0] if "):?" + bs + "s+" in body else "")
+        break' "$g40")
+rk=$(python3 -c 'import re, sys
+m = re.search(r"^CLOSING_KEYWORDS = r\"(.*)\"$", open(sys.argv[1]).read(), re.M)
+print(m.group(1) if m else "")' "$RR")
+ck "render: CLOSING_KEYWORDS equals the keyword alternation of CLOSE_RE in gitlab guard.d/40 (guard: '$gk', renderer: '$rk')" \
+  sh -c '[ -n "$1" ] && [ "$1" = "$2" ]' _ "$gk" "$rk"
 
 # without --check: closing keywords are rewritten (never emitted) and the rewrite is reported
 python3 "$RR" --facts "$tmp/rf-github.out" --model "$FIXT/bad-closing.json" --out-dir "$tmp/rewrite" > /dev/null 2> "$tmp/rewrite.err"

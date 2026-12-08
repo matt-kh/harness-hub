@@ -16,13 +16,15 @@ Writes into DIR:
                rewritten, the commands that are the human's (release, tag), then notes.md
 
 Placement is deterministic: an item goes under the first category (config order) whose label is
-on the MR/PR, on a linked issue, or is a linked Jira issue's type; else under the model's
+on the MR/PR, on a linked issue, or is a linked Jira issue's type (compared case-insensitively); else under the model's
 `category` when that names a configured label; else under "Other changes". Nothing is dropped:
 every fact item is either in `items` or in `omitted` with a reason.
 
-Closing keywords (close/closes/closed/fix/fixes/fixed/resolve/resolves/resolved + #N,
-owner/repo#N, an issue or MR/PR URL, or a Jira key) in model text are rewritten to the bare
-reference, so the notes only ever mention. --check fails instead (the model writes the bare
+Closing keywords (the gitlab guard's set: close/closes/closed/closing, fix/fixes/fixed/fixing,
+resolve/resolves/resolved/resolving, implement/implements/implemented/implementing, any case,
+an optional colon and "issue(s)" word) + #N, project#N, group/project#N, an issue, MR/PR or work
+item URL, or a Jira key in model text are rewritten to the bare reference (repeated until
+stable), so the notes only ever mention. @mentions are written as code (`@login`). --check fails instead (the model writes the bare
 reference), and also on: a model that does not fit the shape, a range that differs from the
 facts, an unknown or repeated ref, a fact item neither listed nor omitted, facts with errors.
 --status-update renders Shipped / In progress / Blocked (facts from release-facts.sh
@@ -147,7 +149,7 @@ def shape_errors(value: object, shape: object, path: str = "$") -> list:
 DEFAULT_CATEGORIES = [{"label": "enhancement", "heading": "Added"}, {"label": "bug", "heading": "Fixed"},
                       {"label": "documentation", "heading": "Documentation"}]
 OTHER = "Other changes"
-FOOTER = ("Drafted by Claude Code (write-release-notes) from {n} merged {kind} in {repo}, {since} to {until}; "
+FOOTER = ("Drafted by an agent (write-release-notes) from {n} merged {kind} in {repo}, {since} to {until}; "
           "a draft for review, not a published release.")
 
 ENTRY = {"ref": "line", "summary": "line"}
@@ -161,11 +163,18 @@ MODEL_SHAPE = {
 }
 CATEGORIES_SHAPE = [{"label": "str", "heading": "line"}]
 
-_REF = (r"(?:https?://[^\s)\]>]+/(?:issues|pull|merge_requests)/\d+"
-        r"|[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+#\d+"
+# The closing keywords, written exactly as the keyword alternation of CLOSE_RE in
+# bundles/gitlab/guard.d/40-gitlab-closing.sh (the suite compares the two texts, so they cannot
+# drift); matched here in any case, followed by an optional colon and an optional "issue(s)" word.
+CLOSING_KEYWORDS = r"[Cc]los(e|es|ed|ing)|[Ff]ix(es|ed|ing)?|[Rr]esolv(e|es|ed|ing)|[Ii]mplement(s|ed|ing)?"
+_REF = (r"(?:https?://[^\s)\]>]+/(?:issues|pull|merge_requests|work_items)/\d+"
+        r"|[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*#\d+"
         r"|#\d+"
-        r"|[A-Z][A-Z0-9_]+-\d+)")
-CLOSING_RE = re.compile(r"(?i:\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b)\s*:?\s+(?P<ref>" + _REF + r")(?![\w-])")
+        r"|[A-Z][A-Z0-9_]*-\d+)")
+CLOSING_RE = re.compile(r"\b(?i:" + CLOSING_KEYWORDS + r")\b:?\s+(?i:issues?\s+)?(?P<ref>" + _REF + r")(?![\w-])")
+# @login / @group/team mentions notify people when the text lands in a release or a PR/MR body:
+# the renderer writes them as code (`@login`), never as a live mention. An e-mail address is no mention.
+MENTION_RE = re.compile(r"(?<![\w.`@/])@([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?(?:/[A-Za-z0-9_.-]+)?)(?![\w`@])")
 
 
 def die(msg):
@@ -205,7 +214,14 @@ class Rewriter:
         def sub(m):
             self.done.append((where, m.group(0), m.group("ref")))
             return m.group("ref")
-        return CLOSING_RE.sub(sub, text)
+        # repeat until stable: removing one keyword can bring the next in front of a reference
+        # ("Fix fixes #1" -> "Fix #1" -> "#1"); five rounds cover any real text
+        for _ in range(5):
+            new = CLOSING_RE.sub(sub, text)
+            if new == text:
+                break
+            text = new
+        return MENTION_RE.sub(r"`@\1`", text)
 
 
 def check_model(facts, model, status_update):
@@ -261,13 +277,15 @@ def item_labels(item):
 
 
 def place(item, entry, cats):
-    labels = set(item_labels(item))
+    """The first configured label (config order) on the item, case-insensitive (a Jira type `Bug`
+    matches the label `bug`); then the model's category; then Other."""
+    labels = {str(x).lower() for x in item_labels(item)}
     for c in cats:
-        if c["label"] in labels:
+        if c["label"].lower() in labels:
             return c["heading"]
-    want = entry.get("category")
+    want = str(entry.get("category") or "").lower()
     for c in cats:
-        if want and c["label"] == want:
+        if want and c["label"].lower() == want:
             return c["heading"]
     return OTHER
 
@@ -334,14 +352,18 @@ def render(facts, model, cats, status_update, rw):
 
 def preview(facts, model, notes, rw, out_dir):
     repo = facts.get("repo") or "OWNER/REPO"
+    host = facts.get("host") or ""
     notes_path = os.path.join(out_dir, "notes.md")
-    lines = ["# Preview: %s" % model["title"].strip(), "",
+    title = rw("title", model["title"].strip())
+    reasons = [(o["ref"], rw("omitted[%d].reason" % n, o["reason"].strip()))
+               for n, o in enumerate(model.get("omitted") or [])]
+    lines = ["# Preview: %s" % title, "",
              "Range: %s to %s; %d merged item(s) in the facts, %d in the notes, %d left out." % (
                  model["range"]["since"], model["range"]["until"], len(facts.get("items") or []),
                  len(model["items"]), len(model.get("omitted") or [])), ""]
     if model.get("omitted"):
         lines += ["## Left out (on purpose)", ""]
-        lines += ["- %s: %s" % (o["ref"], o["reason"].strip()) for o in model["omitted"]]
+        lines += ["- %s: %s" % (ref, reason) for ref, reason in reasons]
         lines.append("")
     if rw.done:
         lines += ["## Closing keywords rewritten to mentions", ""]
@@ -352,9 +374,11 @@ def preview(facts, model, notes, rw, out_dir):
     lines += ["## The human's decisions (never run by the agent)", "",
               "Publishing is yours: tag and release when you are ready, for example", "", "```sh"]
     if facts.get("provider") == "gitlab":
-        lines.append("glab release create <TAG> -R %s --notes-file %s" % (repo, notes_path))
+        target = "https://%s/%s" % (host, repo) if host and host != "gitlab.com" else repo
+        lines.append("glab release create <TAG> -R %s --notes-file %s" % (target, notes_path))
     else:
-        lines.append("gh release create <TAG> -R %s --notes-file %s --draft" % (repo, notes_path))
+        target = "%s/%s" % (host, repo) if host and host != "github.com" else repo
+        lines.append("gh release create <TAG> -R %s --notes-file %s --draft" % (target, notes_path))
     lines += ["```", "", "## Notes", "", notes]
     return "\n".join(lines)
 
@@ -386,9 +410,10 @@ def main(argv=None):
         sys.exit(1)
     rw = Rewriter()
     notes = render(facts, model, cats, a.status_update, rw)
-    left = CLOSING_RE.findall(notes)
+    prev = preview(facts, model, notes, rw, a.out_dir)   # rewrites the preview-only text too
+    left = CLOSING_RE.search(notes)
     if left:
-        die("a closing keyword survived the rewrite (%s); report this as a renderer bug" % ", ".join(left))
+        die("a closing keyword survived the rewrite (%s); report this as a renderer bug" % left.group(0))
     if rw.done:
         msgs = ["%s: closing keyword %r; write the bare %s" % (w, old, new) for w, old, new in rw.done]
         if a.check:
@@ -401,7 +426,7 @@ def main(argv=None):
     with open(os.path.join(a.out_dir, "notes.md"), "w") as fh:
         fh.write(notes)
     with open(os.path.join(a.out_dir, "preview.md"), "w") as fh:
-        fh.write(preview(facts, model, notes, rw, a.out_dir))
+        fh.write(prev)
     print(os.path.join(a.out_dir, "notes.md"))
     return 0
 

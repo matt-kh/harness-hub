@@ -11,7 +11,7 @@ Range: v1.0.0 to v1.1.0; 3 merged item(s) in the facts, 3 in the notes, 0 left o
 Publishing is yours: tag and release when you are ready, for example
 
 ```sh
-glab release create <TAG> -R group/sub/repo --notes-file SANDBOX/render/render-custom-categories/notes.md
+glab release create <TAG> -R https://gitlab.example.com/group/sub/repo --notes-file SANDBOX/render/render-custom-categories/notes.md
 ```
 
 ## Notes
@@ -34,4 +34,4 @@ _v1.0.0 to v1.1.0_
 
 ---
 
-Drafted by Claude Code (write-release-notes) from 3 merged MRs in group/sub/repo, v1.0.0 to v1.1.0; a draft for review, not a published release.
+Drafted by an agent (write-release-notes) from 3 merged MRs in group/sub/repo, v1.0.0 to v1.1.0; a draft for review, not a published release.
