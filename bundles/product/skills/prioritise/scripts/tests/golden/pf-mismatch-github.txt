@@ -8,58 +8,14 @@
   "tracker": "jira",
   "provider": "github",
   "provider_source": "flag",
-  "project": "owner/repo",
+  "project": null,
   "query": {
     "milestone": "v1.4",
     "labels": []
   },
-  "me": "dev",
-  "clis": {
-    "gh": {
-      "installed": true,
-      "authenticated": true
-    }
-  },
-  "items": [
-    {
-      "ref": "#21",
-      "title": "Bulk edit for tags",
-      "url": "https://github.com/owner/repo/issues/21",
-      "type": "issue",
-      "status": "open",
-      "priority": null,
-      "rank": null,
-      "labels": [
-        "customer"
-      ],
-      "milestone": "v1.4"
-    },
-    {
-      "ref": "#18",
-      "title": "Keyboard shortcuts",
-      "url": "https://github.com/owner/repo/issues/18",
-      "type": "issue",
-      "status": "open",
-      "priority": null,
-      "rank": null,
-      "labels": [
-        "ux",
-        "customer"
-      ],
-      "milestone": "v1.4"
-    },
-    {
-      "ref": "#15",
-      "title": "Offline mode",
-      "url": "https://github.com/owner/repo/issues/15",
-      "type": "issue",
-      "status": "open",
-      "priority": null,
-      "rank": null,
-      "labels": [],
-      "milestone": "v1.4"
-    }
-  ],
+  "me": null,
+  "clis": {},
+  "items": [],
   "truncated": false,
   "errors": [
     {
@@ -71,7 +27,3 @@
   "warnings": []
 }
 # calls:
-gh auth status --hostname github.com
-gh repo view --json nameWithOwner
-gh api user
-gh issue list -R owner/repo --state open --milestone v1.4 --json number,title,url,labels,milestone --limit 100

@@ -79,4 +79,4 @@
 gh auth status --hostname github.com
 gh repo view --json nameWithOwner
 gh api user
-gh issue list -R owner/repo --state open --json number,title,url,labels,milestone --limit 100
+gh issue list -R owner/repo --state open --json number,title,url,labels,milestone --limit 101

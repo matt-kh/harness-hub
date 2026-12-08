@@ -18,14 +18,19 @@ Writes into DIR:
 Score: RICE = reach x impact x confidence / effort. Order: score descending; equal scores keep
 the facts' order (the order the tracker returned), so a tie never reorders the backlog.
 
-Refused (exit 1, nothing written): facts with an error or an owned repository; a configured
+Refused (exit 1, nothing written): NaN or Infinity in either file; facts that do not fit the
+prioritise-facts.sh shape, carry an error or an owned repository, or hold a ref that is not a
+Jira key (PROJ-123) or GitHub #N, or a GitHub project that is not owner/repo (the refs and the
+repository end up in shell commands, which are shell-quoted as well); a configured
 product.prioritisation.model that is not a known model; a judgement whose shape is wrong, whose
 model is not the configured one, with an unknown, repeated or missing ref (every fact item is
 scored exactly once or skipped with a reason), or with a factor off its scale (impact 0.25, 0.5,
-1, 2 or 3; confidence 0.5, 0.8 or 1; effort a number > 0 in person-weeks; reach an integer >= 0).
-A closing keyword in a rationale or skip reason is rewritten to the bare reference (reported in
-scores.md); --check refuses it instead (the model writes the bare reference). @mentions are
-written as code.
+1, 2 or 3; confidence 0.5, 0.8 or 1; effort a number from 0.01 in person-weeks; reach an
+integer from 0 to 10**12); a score that is not finite.
+A closing keyword in a rationale, skip reason or the period is rewritten to the bare reference
+(reported in scores.md); --check refuses it instead (the model writes the bare reference). In
+tracker text (titles, the query, priority and milestone names, the facts' warnings) it is always
+rewritten and reported, never refused. @mentions are written as code.
 
 Config (harness config build/config.json, HARNESS_CONFIG_JSON / HARNESS_HOME):
   product.prioritisation.model   the scoring model; default rice, the only one
@@ -35,6 +40,7 @@ import json
 import math
 import os
 import re
+import shlex
 import sys
 
 # >>> harness_config
@@ -185,6 +191,10 @@ IMPACT = (0.25, 0.5, 1, 2, 3)
 CONFIDENCE = (0.5, 0.8, 1)
 FACTORS = ("reach", "impact", "confidence", "effort")
 MAX_RATIONALE = 160
+MAX_REACH = 10 ** 12
+MIN_EFFORT = 0.01
+REF_RE = {"jira": re.compile(r"[A-Z][A-Z0-9_]*-[0-9]+"), "github": re.compile(r"#[0-9]+")}
+REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 FOOTER = ("Drafted by an agent (prioritise) from {n} backlog item(s) of {source}; the scores are a draft "
           "for the human, not a ranking: Rank, Priority and milestones stay the human's decision.")
 
@@ -196,6 +206,14 @@ JUDGEMENT_SHAPE = {
                "rationale": "line", "assumed?": [("enum", list(FACTORS))]}],
     "skipped?": [{"ref": "line", "reason": "line"}],
 }
+# prioritise-facts.sh output: what the scorer reads is typed, the rest only allowed
+FACTS_ITEM_SHAPE = {"ref": "line", "title": "text", "url?": "any", "type?": "any", "status?": "any",
+                    "priority?": "any", "rank?": "any", "labels?": "any", "milestone?": "any"}
+FACTS_SHAPE = {
+    "items": [FACTS_ITEM_SHAPE], "errors": ["any"], "warnings?": ["str"], "provider?": "any", "project?": "any",
+    "query?": "any", "repo_root?": "any", "repo_owns?": "bool", "repo_declaration?": "any", "tracker?": "any",
+    "provider_source?": "any", "me?": "any", "clis?": "any", "truncated?": "any",
+}
 
 
 def die(msg):
@@ -203,10 +221,14 @@ def die(msg):
     sys.exit(1)
 
 
+def _no_constant(name):
+    raise ValueError("%s is not a JSON number; write a finite number" % name)
+
+
 def load(path, what):
     try:
         with open(path) as fh:
-            return json.load(fh)
+            return json.load(fh, parse_constant=_no_constant)
     except OSError as exc:
         die("cannot read the %s %s: %s" % (what, path, exc.strerror))
     except ValueError as exc:
@@ -223,7 +245,31 @@ def configured_model():
 
 
 def is_number(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    """A finite JSON number (never a boolean; an integer too large for a float is no number)."""
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, int):
+        return abs(v) <= 10 ** 15
+    return isinstance(v, float) and math.isfinite(v)
+
+
+def check_facts(facts):
+    """Problems with the facts: the shape, then refs and the repository the commands name."""
+    problems = shape_errors(facts, FACTS_SHAPE, "facts")
+    if problems or facts.get("errors") or facts.get("repo_owns"):
+        return problems
+    provider = facts.get("provider")
+    if provider not in REF_RE:
+        return ["facts.provider: %s is neither jira nor github; re-run prioritise-facts.sh" % json.dumps(provider)]
+    for n, it in enumerate(facts["items"]):
+        if not REF_RE[provider].fullmatch(it["ref"]):
+            problems.append("facts.items[%d].ref: %s is not a %s ref (%s); re-run prioritise-facts.sh, never edit the facts"
+                            % (n, json.dumps(it["ref"]), provider, "PROJ-123" if provider == "jira" else "#12"))
+    if provider == "github":
+        repo = facts.get("project")
+        if not isinstance(repo, str) or not REPO_RE.fullmatch(repo) or any(x in (".", "..") for x in repo.split("/")):
+            problems.append("facts.project: %s is not owner/repo; re-run prioritise-facts.sh" % json.dumps(repo))
+    return problems
 
 
 def fmt(v):
@@ -244,6 +290,9 @@ def check_judgement(facts, j, model):
         if it["reach"] < 0:
             problems.append("%s.reach: %d is negative; reach counts people or events per period (0 or more)"
                             % (where, it["reach"]))
+        elif it["reach"] > MAX_REACH:
+            problems.append("%s.reach: more than %d; count people or events per period, not a product of them"
+                            % (where, MAX_REACH))
         if not is_number(it["impact"]) or not any(it["impact"] == v for v in IMPACT):
             problems.append("%s.impact: %s is not on the scale %s (3 massive, 2 high, 1 medium, 0.5 low, 0.25 minimal)"
                             % (where, json.dumps(it["impact"]), ", ".join(fmt(v) for v in IMPACT)))
@@ -254,6 +303,9 @@ def check_judgement(facts, j, model):
         if not is_number(it["effort"]) or it["effort"] <= 0:
             problems.append("%s.effort: %s is not a number greater than 0 (person-weeks, e.g. 0.5 or 3)"
                             % (where, json.dumps(it["effort"])))
+        elif it["effort"] < MIN_EFFORT:
+            problems.append("%s.effort: %s is below %s person-weeks; round small work up to %s"
+                            % (where, json.dumps(it["effort"]), MIN_EFFORT, MIN_EFFORT))
         if len(it["rationale"].strip()) > MAX_RATIONALE:
             problems.append("%s.rationale: %d characters; write one line of at most %d"
                             % (where, len(it["rationale"].strip()), MAX_RATIONALE))
@@ -296,8 +348,9 @@ def ranked_rows(facts, j, rw):
         f = by_ref[it["ref"]]
         scored.append({
             "ref": it["ref"], "title": rw("facts %s title" % it["ref"], " ".join(str(f.get("title") or "").split())),
-            "url": f.get("url"), "status": f.get("status"), "priority": f.get("priority"),
-            "milestone": f.get("milestone"),
+            "url": f.get("url"), "status": f.get("status"),
+            "priority": rw("facts %s priority" % it["ref"], str(f["priority"])) if f.get("priority") else None,
+            "milestone": rw("facts %s milestone" % it["ref"], str(f["milestone"])) if f.get("milestone") else None,
             "reach": it["reach"], "impact": it["impact"], "confidence": it["confidence"], "effort": it["effort"],
             "assumed": [x for x in FACTORS if x in (it.get("assumed") or [])],
             "rationale": rw("items[%d].rationale" % n, it["rationale"].strip()),
@@ -310,32 +363,37 @@ def ranked_rows(facts, j, rw):
     return scored
 
 
-def source_text(facts):
-    q = facts.get("query") or {}
+def source_text(facts, rw):
+    """Where the backlog came from, one line; tracker text is rewritten (never refused), backticks dropped."""
+    q = facts.get("query") if isinstance(facts.get("query"), dict) else {}
     if facts.get("provider") == "jira":
-        return "Jira (`%s`)" % (q.get("jql") or "?")
+        text = "Jira (`%s`)" % rw("facts query", " ".join(str(q.get("jql") or "?").replace("`", "").split()))
+        return text
     sel = []
     if q.get("milestone"):
         sel.append("milestone %s" % q["milestone"])
     sel += ["label %s" % x for x in q.get("labels") or []]
-    return "%s open issues%s" % (facts.get("project") or "?", (" (" + ", ".join(sel) + ")") if sel else "")
+    text = "%s open issues%s" % (facts.get("project") or "?", (" (" + ", ".join(sel) + ")") if sel else "")
+    return rw("facts query", " ".join(text.replace("`", "").split()))
 
 
 def commands(facts, rows):
+    """The human's commands, every value shell-quoted (refs and the repository are checked first)."""
+    q = shlex.quote
     lines = ["```sh"]
     if facts.get("provider") == "jira":
         lines.append("# Priority: pick each name yourself; the score does not decide it")
-        lines += ["jira set %s priority '{\"name\":\"<Priority>\"}'" % r["ref"] for r in rows]
+        lines += ["jira set %s priority %s" % (q(r["ref"]), q('{"name":"<Priority>"}')) for r in rows]
         if rows:
             lines += ["# Rank: the jira CLI has no rank verb; drag the board backlog into the order above,",
                       "# then compare (a read):",
-                      "jira search 'key in (%s) ORDER BY Rank ASC'" % ", ".join(r["ref"] for r in rows)]
+                      "jira search %s %d" % (q("key in (%s) ORDER BY Rank ASC" % ", ".join(r["ref"] for r in rows)), len(rows))]
     else:
-        repo = facts.get("project") or "OWNER/REPO"
+        repo = q(facts["project"])
         lines.append("# Priority labels: pick or create the label yourself; the score does not decide it")
-        lines += ["gh issue edit %s -R %s --add-label '<priority label>'" % (r["ref"].lstrip("#"), repo) for r in rows]
+        lines += ["gh issue edit %s -R %s --add-label %s" % (q(r["ref"].lstrip("#")), repo, q("<priority label>")) for r in rows]
         lines.append("# Milestones are a release decision")
-        lines += ["gh issue edit %s -R %s --milestone '<milestone>'" % (r["ref"].lstrip("#"), repo) for r in rows]
+        lines += ["gh issue edit %s -R %s --milestone %s" % (q(r["ref"].lstrip("#")), repo, q("<milestone>")) for r in rows]
     lines.append("```")
     return lines
 
@@ -349,12 +407,14 @@ def marked(row, factor, text):
     return text + "*" if factor in row["assumed"] else text
 
 
-def render(facts, j, rows, skipped, rw):
+def render(facts, j, rows, skipped, period, rw):
     jira = facts.get("provider") == "jira"
     now = "Priority now" if jira else "Milestone now"
+    source = source_text(facts, rw)
+    warnings = [rw("facts warnings[%d]" % n, w) for n, w in enumerate(facts.get("warnings") or [])]
     lines = ["# Backlog scores (%s)" % j["model"].upper(), "",
              "Source: %s. Reach per %s; effort in person-weeks; RICE = reach x impact x confidence / effort." % (
-                 source_text(facts), rw("period", j["period"].strip())),
+                 source, period),
              "%d item(s) in the facts, %d scored, %d skipped. Equal scores keep the tracker's order." % (
                  len(facts.get("items") or []), len(rows), len(skipped)), "",
              "| # | Item | Title | Reach | Impact | Confidence | Effort | RICE | %s | Rationale |" % now,
@@ -379,13 +439,13 @@ def render(facts, j, rows, skipped, rw):
         lines += ["- %s: `%s` -> `%s`" % (w, old, new) for w, old, new in rw.done]
         lines.append("")
     tail = []
-    if facts.get("warnings"):
-        tail += ["## Warnings from the facts", ""] + ["- " + cell(w) for w in facts["warnings"]] + [""]
+    if warnings:
+        tail += ["## Warnings from the facts", ""] + ["- " + cell(w) for w in warnings] + [""]
     tail += ["## Commands for the human", "",
               "Rank, Priority, labels and milestones are your decisions (rule 77-product). The agent prints these and "
               "never runs them on its own initiative.", ""]
     tail += commands(facts, rows)
-    tail += ["", "---", "", FOOTER.format(n=len(facts.get("items") or []), source=source_text(facts)), ""]
+    tail += ["", "---", "", FOOTER.format(n=len(facts.get("items") or []), source=source), ""]
     return "\n".join(lines + tail), "\n".join(plain + tail)
 
 
@@ -398,9 +458,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     facts = load(a.facts, "facts")
     j = load(a.judgement, "judgement")
-    if not isinstance(facts, dict) or not isinstance(facts.get("items"), list):
-        die("the facts are not a prioritise-facts.sh object with items; re-run prioritise-facts.sh")
+    if not isinstance(facts, dict):
+        die("the facts are not a prioritise-facts.sh object; re-run prioritise-facts.sh")
     model = configured_model()
+    problems = check_facts(facts)
+    for p in problems:
+        print("score: " + p, file=sys.stderr)
+    if problems:
+        sys.exit(1)
     if facts.get("repo_owns"):
         die("the repository owns product/skills/prioritise (facts.repo_owns): the skill yields; use the repository's own workflow")
     if facts.get("errors"):
@@ -412,9 +477,13 @@ def main(argv=None):
     if problems:
         sys.exit(1)
     rw = Rewriter()
+    period = rw("period", j["period"].strip())
     rows = ranked_rows(facts, j, rw)
+    bad = [r["ref"] for r in rows if not math.isfinite(r["score"])]
+    if bad:
+        die("the score of %s is not a finite number; check its inputs" % ", ".join(bad))
     skipped = skipped_entries(j, rw)
-    md, checked = render(facts, j, rows, skipped, rw)
+    md, checked = render(facts, j, rows, skipped, period, rw)
     left = CLOSING_RE.search(checked)
     if left:
         die("a closing keyword survived the rewrite (%s); report this as a scorer bug" % left.group(0))
@@ -425,7 +494,7 @@ def main(argv=None):
         sys.exit(1)
     for w, old, new in rw.done:
         print("score: rewritten: %s: closing keyword %r -> %s" % (w, old, new), file=sys.stderr)
-    result = {"rice_model": 1, "model": j["model"], "period": j["period"],
+    result = {"rice_model": 1, "model": j["model"], "period": period,
               "source": {"provider": facts.get("provider"), "project": facts.get("project"), "query": facts.get("query")},
               "ranked": [dict(r, score=round(r["score"], 2)) for r in rows],
               "skipped": [{"ref": ref, "reason": reason} for ref, reason in skipped]}
@@ -433,7 +502,7 @@ def main(argv=None):
     with open(os.path.join(a.out_dir, "scores.md"), "w") as fh:
         fh.write(md)
     with open(os.path.join(a.out_dir, "scores.json"), "w") as fh:
-        json.dump(result, fh, indent=1, sort_keys=True)
+        json.dump(result, fh, indent=1, sort_keys=True, allow_nan=False)
         fh.write("\n")
     print(os.path.join(a.out_dir, "scores.md"))
     return 0

@@ -45,4 +45,4 @@
 # calls:
 gh auth status --hostname github.com
 gh api user
-gh issue list -R owner/repo --state open --label customer --label ux --json number,title,url,labels,milestone --limit 100
+gh issue list -R owner/repo --state open --label customer --label ux --json number,title,url,labels,milestone --limit 101

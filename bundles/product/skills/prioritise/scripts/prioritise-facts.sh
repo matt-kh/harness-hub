@@ -170,22 +170,42 @@ plain() {  # VALUE MAX
   case "$1" in [[:space:]]*|-*) return 1 ;; esac
   return 0
 }
+# whole-value checks with case patterns (no grep: a value with a line break must never pass
+# because one of its lines matches); the letters are spelled out, ranges follow the locale
+UP=ABCDEFGHIJKLMNOPQRSTUVWXYZ LO=abcdefghijklmnopqrstuvwxyz DI=0123456789
+is_key() {  # VALUE -> rc 0 for a Jira project key (PROJ)
+  plain "$1" 64 || return 1
+  case "$1" in ["$UP"]*) ;; *) return 1 ;; esac
+  case "$1" in *[!"$UP$DI"_]*) return 1 ;; esac
+  return 0
+}
+is_repo() {  # VALUE -> rc 0 for owner/repo without . or .. segments
+  plain "$1" 200 || return 1
+  case "$1" in */*/*|/*|*/) return 1 ;; */*) ;; *) return 1 ;; esac
+  case "$1" in *[!"$UP$LO$DI"_./-]*) return 1 ;; esac
+  return 0
+}
+is_limit() {  # VALUE -> rc 0 for 1..200
+  case "$1" in ''|0*|*[!"$DI"]*) return 1 ;; esac
+  [ "${#1}" -le 3 ] && [ "$1" -le 200 ]
+}
 
 flag_jql="" flag_project="" flag_repo="" milestone="" limit=100 gh_sel=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --jql)       [ $# -ge 2 ] && plain "$2" 2000 || usage "--jql needs one JQL query of at most 2000 characters on one line (single-quote it)"
+                 case "$2" in *"'"*) usage "--jql holds a single quote: write JQL string literals in double quotes (summary ~ \"csv\") and single-quote the whole query" ;; esac
                  flag_jql=$2; shift 2 ;;
-    --project)   [ $# -ge 2 ] && printf '%s' "$2" | grep -qE '^[A-Z][A-Z0-9_]*$' || usage "--project needs a Jira project key (PROJ)"
+    --project)   [ $# -ge 2 ] && is_key "$2" || usage "--project needs a Jira project key (PROJ)"
                  flag_project=$2; shift 2 ;;
-    --repo)      [ $# -ge 2 ] && printf '%s' "$2" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || usage "--repo needs owner/repo"
+    --repo)      [ $# -ge 2 ] && is_repo "$2" || usage "--repo needs owner/repo"
                  case "/$2/" in */./*|*/../*) usage "--repo needs owner/repo without . or .. segments" ;; esac
                  flag_repo=$2; shift 2 ;;
     --milestone) [ $# -ge 2 ] && plain "$2" 200 || usage "--milestone needs a milestone title on one line"
                  milestone=$2; gh_sel=1; shift 2 ;;
     --label)     [ $# -ge 2 ] && plain "$2" 100 || usage "--label needs a label name on one line"
                  printf '%s\n' "$2" >> "$tmp/labels"; gh_sel=1; shift 2 ;;
-    --limit)     [ $# -ge 2 ] && printf '%s' "$2" | grep -qE '^[1-9][0-9]{0,2}$' && [ "$2" -le 200 ] || usage "--limit needs a number from 1 to 200"
+    --limit)     [ $# -ge 2 ] && is_limit "$2" || usage "--limit needs a number from 1 to 200"
                  limit=$2; shift 2 ;;
     # an option name is echoed without its value; a positional argument never (it may be a URL with a token)
     -*) usage "unknown option ${1%%=*}" ;;
@@ -224,7 +244,7 @@ elif [ "$tracker" = jira ]; then
   provider=jira provider_source=repo project=$declared_project
   if [ -z "$project" ]; then
     err prioritise-facts no-project "$decl declares tracker = \"jira\" without [repo] project: pass --jql 'JQL' or --project KEY"
-  elif ! printf '%s' "$project" | grep -qE '^[A-Z][A-Z0-9_]*$'; then
+  elif ! is_key "$project"; then
     project=""   # never queried with a value that is not a project key
     err prioritise-facts bad-project "$decl declares a [repo] project that is not a Jira project key (PROJ): fix the declaration, or pass --jql 'JQL' or --project KEY"
   else
@@ -255,7 +275,9 @@ status_of() {  # TOOL STATUS-CMD... -> clis.TOOL = {installed, authenticated}
 # jget FILE CMD...: run a read, keep stdout as FILE when it is JSON; rc 1 otherwise
 jget() { local f=$1; shift; hn_timeout 30 "$@" > "$f" 2> "$tmp/last.err" && jq -e . "$f" >/dev/null 2>&1; }
 
-case "$provider" in
+# an error so far (tracker-mismatch, bad-project, no-target): read nothing from the tracker
+[ -s "$tmp/errors" ] && provider_read="" || provider_read=$provider
+case "$provider_read" in
   jira)
     T_BUNDLE=jira T_LOGIN="jira whoami (and the jira bundle's setup)"
     if status_of jira jira whoami && [ -n "$jql" ]; then
@@ -296,11 +318,12 @@ case "$provider" in
         set -- gh issue list -R "$project" --state open
         [ -z "$milestone" ] || set -- "$@" --milestone "$milestone"
         while IFS= read -r l; do set -- "$@" --label "$l"; done < "$tmp/labels"
-        if jget "$tmp/issues.json" "$@" --json number,title,url,labels,milestone --limit "$limit"; then
-          jq -c '[ .[] | {ref: "#\(.number)", title: (.title // ""), url: (.url // null), type: "issue", status: "open",
+        # one more than the limit: truncated only when there really is more
+        if jget "$tmp/issues.json" "$@" --json number,title,url,labels,milestone --limit "$((limit + 1))"; then
+          jq -c --argjson n "$limit" '[ .[:$n][] | {ref: "#\(.number)", title: (.title // ""), url: (.url // null), type: "issue", status: "open",
                    priority: null, rank: null, labels: [ .labels[]?.name ],
                    milestone: (.milestone.title // null)} ]' "$tmp/issues.json" > "$tmp/items.json"
-          truncated=$(jq -r --argjson n "$limit" 'length >= $n' "$tmp/issues.json")
+          truncated=$(jq -r --argjson n "$limit" 'length > $n' "$tmp/issues.json")
         else
           err gh read-failed "gh issue list -R $project failed: $(head -1 "$tmp/last.err"); check the repository, the milestone and label names, and gh auth status"
         fi

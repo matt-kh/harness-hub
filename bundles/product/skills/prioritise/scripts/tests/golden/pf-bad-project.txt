@@ -13,12 +13,7 @@
     "jql": null
   },
   "me": null,
-  "clis": {
-    "jira": {
-      "installed": true,
-      "authenticated": true
-    }
-  },
+  "clis": {},
   "items": [],
   "truncated": false,
   "errors": [
@@ -31,4 +26,3 @@
   "warnings": []
 }
 # calls:
-jira whoami

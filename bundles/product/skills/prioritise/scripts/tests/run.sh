@@ -35,6 +35,8 @@ pd_run pf-github-milestone    0 -                  "$R/bare"    "$PF" --repo own
 pd_run pf-github-labels       0 -                  "$R/bare"    "$PF" --repo owner/repo --label customer --label ux
 pd_run pf-github-declared     0 -                  "$R/github"  "$PF"
 pd_run pf-github-empty        0 -                  "$R/bare"    "$PF" --repo owner/repo --milestone v9
+pd_run pf-github-limit        0 -                  "$R/bare"    "$PF" --repo owner/repo --limit 3
+pd_run pf-github-limit-exact  0 -                  "$R/bare"    "$PF" --repo owner/repo --milestone v1.4 --limit 3
 pd_run pf-gh-unauth           0 gh-unauth          "$R/bare"    "$PF" --repo owner/repo --milestone v1.4
 pd_run pf-gh-failed           0 gh-failed          "$R/bare"    "$PF" --repo owner/repo --milestone v1.4
 PATH="$SYSBIN" \
@@ -49,6 +51,9 @@ pd_run pf-bad-key             1 -                  "$R/bare"    "$PF" --project 
 pd_run pf-both                1 -                  "$R/bare"    "$PF" --jql 'project = PROJ' --project PROJ
 pd_run pf-mixed               1 -                  "$R/bare"    "$PF" --project PROJ --label customer
 pd_run pf-jql-newline         1 -                  "$R/bare"    "$PF" --jql "$(printf 'project = PROJ\nnot-a-token')"
+pd_run pf-jql-quote           1 -                  "$R/bare"    "$PF" --jql "summary ~ 'csv'"
+pd_run pf-project-newline     1 -                  "$R/bare"    "$PF" --project "$(printf 'PROJ\nOR reporter = currentUser()')"
+pd_run pf-repo-newline        1 -                  "$R/bare"    "$PF" --repo "$(printf 'owner/repo\n--help')"
 pd_run pf-limit-bad           1 -                  "$R/bare"    "$PF" --project PROJ --limit 500
 pd_run pf-usage               1 -                  "$R/bare"    "$PF" --jql
 pd_run pf-bad-option          1 -                  "$R/bare"    "$PF" --jql=not-a-token
@@ -89,10 +94,16 @@ ck "prioritise-facts: a failed read is read-failed and quotes the CLI" \
   sh -c "jq -e '.errors[0].code == \"read-failed\" and (.errors[0].message | test(\"Error in the JQL\"))' '$tmp/pf-jira-search-failed.out' >/dev/null && jq -e '.errors[0].code == \"read-failed\"' '$tmp/pf-gh-failed.out' >/dev/null"
 ck "prioritise-facts: a flag against the declared tracker is a mismatch (both ways)" \
   sh -c "[ \"\$(jq -r '.errors[0].code' '$tmp/pf-mismatch.out')\" = tracker-mismatch ] && [ \"\$(jq -r '.errors[0].code' '$tmp/pf-mismatch-github.out')\" = tracker-mismatch ]"
+ck "prioritise-facts: a single quote in --jql names double-quoted string literals" \
+  jqok '.errors[0].message | test("double quotes")' "$tmp/pf-jql-quote.out"
+ck "prioritise-facts: a mismatch reads nothing from the tracker" \
+  sh -c "[ ! -s '$tmp/run/pf-mismatch/calls' ] && [ ! -s '$tmp/run/pf-mismatch-github/calls' ]"
+ck "prioritise-facts: GitHub reads one more than --limit; more is truncated, exactly the limit is not" \
+  sh -c "grep -q -- '--limit 4\$' '$tmp/run/pf-github-limit/calls' && jq -e '.truncated == true and (.items | length) == 3' '$tmp/pf-github-limit.out' >/dev/null && jq -e '.truncated == false and (.items | length) == 3 and .warnings == []' '$tmp/pf-github-limit-exact.out' >/dev/null"
 ck "prioritise-facts: no flag and no declaration is no-target" [ "$(jq -r '.errors[0].code' "$tmp/pf-no-target.out")" = no-target ]
 ck "prioritise-facts: a declared [repo] project that is not a key is bad-project, and nothing reads with it" \
   sh -c "jq -e '[.errors[].code] == [\"bad-project\"] and .query.jql == null' '$tmp/pf-bad-project.out' >/dev/null && ! grep -q search '$tmp/run/pf-bad-project/calls'"
-for c in repo-dotdot bad-key both mixed jql-newline limit-bad usage bad-option positional; do
+for c in repo-dotdot bad-key both mixed jql-newline jql-quote project-newline repo-newline limit-bad usage bad-option positional; do
   ck "prioritise-facts: pf-$c is a usage error and reads nothing" \
     sh -c "jq -e '.errors[0].code == \"usage\"' '$tmp/pf-$c.out' >/dev/null && [ ! -s '$tmp/run/pf-$c/calls' ]"
 done
@@ -132,7 +143,7 @@ ck "score: a pipe in a title is escaped" grep -qF 'Share \| link to a report' "$
 ck "score: a closing keyword in a fact title is rewritten (data, not refused under --check)" \
   sh -c "grep -qF '| PROJ-9 rounding in totals |' '$M' && grep -qF -- '- facts PROJ-11 title: \`Fix PROJ-9\` -> \`PROJ-9\`' '$M'"
 ck "score: Jira commands are printed for the human (priority per item, rank order as a read)" \
-  sh -c "grep -qxF \"jira set PROJ-11 priority '{\\\"name\\\":\\\"<Priority>\\\"}'\" '$M' && grep -qxF \"jira search 'key in (PROJ-11, PROJ-10, PROJ-13, PROJ-12) ORDER BY Rank ASC'\" '$M'"
+  sh -c "grep -qxF \"jira set PROJ-11 priority '{\\\"name\\\":\\\"<Priority>\\\"}'\" '$M' && grep -qxF \"jira search 'key in (PROJ-11, PROJ-10, PROJ-13, PROJ-12) ORDER BY Rank ASC' 4\" '$M'"
 ck "score: GitHub label and milestone commands are printed for the human" \
   sh -c "grep -qxF \"gh issue edit 21 -R owner/repo --add-label '<priority label>'\" '$tmp/score/github/scores.md' && grep -qxF \"gh issue edit 15 -R owner/repo --milestone '<milestone>'\" '$tmp/score/github/scores.md'"
 ck "score: never calls a CLI (the commands are printed, not run)" [ ! -s "$tmp/score-calls" ]
@@ -179,15 +190,44 @@ printf '{"errors":[{"source":"jira","code":"unauthenticated","message":"jira is 
 nok facts-error      'the facts carry an error \(unauthenticated\)' "$J" "$tmp/err-facts.json"
 printf '{"repo_owns":true,"items":[],"errors":[]}\n' > "$tmp/owns-facts.json"
 nok facts-owned      'owns product/skills/prioritise' "$J" "$tmp/owns-facts.json"
-nok facts-not-facts  'not a prioritise-facts\.sh object' "$J" "$FIXT/config-jira.json"
+nok facts-not-facts  'facts: items is missing' "$J" "$FIXT/config-jira.json"
+jq '.items[0] |= del(.ref)' "$FJ" > "$tmp/f-noref.json"
+nok facts-shape      'facts\.items\[0\]: ref is missing' "$J" "$tmp/f-noref.json"
+jq '.items[0].ref = "PROJ-10'"'"'; touch /tmp/pwn; echo '"'"'"' "$FJ" > "$tmp/f-badref.json"
+nok facts-bad-ref    'facts\.items\[0\]\.ref: .* is not a jira ref \(PROJ-123\)' "$J" "$tmp/f-badref.json"
+jq '.items[0].ref = "#21 x"' "$FG" > "$tmp/f-badref-gh.json"
+nok facts-bad-ref-gh 'facts\.items\[0\]\.ref: "#21 x" is not a github ref' "$FIXT/rice-github.json" "$tmp/f-badref-gh.json"
+jq '.project = "owner/repo; rm x"' "$FG" > "$tmp/f-badrepo.json"
+nok facts-bad-repo   'facts\.project: "owner/repo; rm x" is not owner/repo' "$FIXT/rice-github.json" "$tmp/f-badrepo.json"
+nok reach-huge       'items\[3\] \(PROJ-10\)\.reach: more than 1000000000000' "$(mk '.items[3].reach = 10000000000000' rh)"
+nok effort-tiny      'items\[2\] \(PROJ-12\)\.effort: 0\.001 is below 0\.01' "$(mk '.items[2].effort = 0.001' et)"
+sed 's/"effort": 2,/"effort": NaN,/' "$J" > "$tmp/j-nan.json"
+nok judgement-nan    'is not JSON: NaN is not a JSON number' "$tmp/j-nan.json"
+sed 's/"reach": 1000,/"reach": Infinity,/' "$J" > "$tmp/j-inf.json"
+nok judgement-inf    'is not JSON: Infinity is not a JSON number' "$tmp/j-inf.json"
+sed 's/"priority": "Medium"/"priority": -Infinity/' "$FJ" > "$tmp/f-inf.json"
+nok facts-inf        'facts .* is not JSON: -Infinity is not a JSON number' "$J" "$tmp/f-inf.json"
 
 # without --check a closing keyword in a rationale or skip reason is rewritten (never emitted) and reported
-jq '.items[1].rationale = "Fixes PROJ-9 and closes #4; thanks @alice" | .skipped[0].reason = "Resolves owner/repo#7 first"' "$J" > "$tmp/j-rw.json"
+jq '.items[1].rationale = "Fixes PROJ-9 and closes #4; thanks @alice" | .skipped[0].reason = "Resolves owner/repo#7 first" | .period = "quarter, fixes #5"' "$J" > "$tmp/j-rw.json"
 python3 "$SC" --facts "$FJ" --judgement "$tmp/j-rw.json" --out-dir "$tmp/rw" > /dev/null 2> "$tmp/rw.err"
 chk $? "score: without --check a closing keyword is rewritten, not fatal"
 ck "score: the rationale carries bare mentions and @login as code" grep -qF '| PROJ-9 and #4; thanks `@alice` |' "$tmp/rw/scores.md"
 ck "score: the skip reason carries the bare mention" grep -qxF -- '- PROJ-14: owner/repo#7 first' "$tmp/rw/scores.md"
-ck "score: scores.json carries the rewritten texts" jqok '.ranked[0].rationale == "PROJ-9 and #4; thanks `@alice`" and .skipped[0].reason == "owner/repo#7 first"' "$tmp/rw/scores.json"
+ck "score: scores.json carries the rewritten texts (rationale, skip reason, period)" jqok '.ranked[0].rationale == "PROJ-9 and #4; thanks `@alice`" and .skipped[0].reason == "owner/repo#7 first" and .period == "quarter, #5"' "$tmp/rw/scores.json"
+ck "score: the period is rewritten in scores.md too" grep -qF 'Reach per quarter, #5;' "$tmp/rw/scores.md"
+nok period-check     'period: closing keyword .fixes #5.' "$(mk '.period = "quarter, fixes #5"' pc)" "$FJ" --check
+
+# tracker text (query, priority and milestone names, warnings) is rewritten and reported, never refused
+jq '.query.jql = "text ~ \"fixes PROJ-1\" ORDER BY `Rank`" | .items[1].priority = "Fix #9 urgent" | .warnings = ["closes #3 was skipped"]' "$FJ" > "$tmp/f-text.json"
+srun tracker-text "$tmp/f-text.json" "$J" --check
+ck "score: the query loses its closing keyword and backticks, the priority and warning their keywords" \
+  sh -c "grep -qF 'Source: Jira (\`text ~ \"PROJ-1\" ORDER BY Rank\`)' '$tmp/score/tracker-text/scores.md' && grep -qF '| 500.00 | #9 urgent |' '$tmp/score/tracker-text/scores.md' && grep -qxF -- '- #3 was skipped' '$tmp/score/tracker-text/scores.md'"
+jq '.query.milestone = "Fix #9 sprint" | .items[0].milestone = "Fix #9 sprint"' "$FG" > "$tmp/f-ms.json"
+python3 "$SC" --facts "$tmp/f-ms.json" --judgement "$FIXT/rice-github.json" --out-dir "$tmp/ms" --check > /dev/null 2> "$tmp/ms.err"
+chk $? "score: a milestone named with a closing keyword is rewritten under --check, never refused"
+ck "score: the milestone cell and the source carry the bare mention" \
+  sh -c "grep -qF '(milestone #9 sprint)' '$tmp/ms/scores.md' && grep -qF '| 240.00 | #9 sprint |' '$tmp/ms/scores.md'"
 ck "score: each rewrite is listed and reported on stderr" \
   sh -c "[ \"\$(grep -c '^- items\[1\]\.rationale: \`' '$tmp/rw/scores.md')\" = 2 ] && grep -q 'rewritten: skipped\[0\]\.reason' '$tmp/rw.err'"
 ck "score: no closing keyword + reference reaches the output" \

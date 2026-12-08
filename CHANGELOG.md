@@ -31,7 +31,8 @@ prints every one between your applied version and the new one.
   needed unless you want to override them:
   - `product.prd_sections`: an ordered array of `{id, heading, required}`; default problem,
     users, goals, non_goals, success_metrics (required) and open_questions (optional); the ids
-    `requirements` and `sources` are reserved. Read by `/write-prd` and `/plan-epic`.
+    `requirements` and `sources` are reserved. Read by `/write-prd`; `/plan-epic` reads the
+    sections the PRD itself carries, not this key.
   - `product.release_notes.categories`: an ordered array of `{label, heading}`; default
     `enhancement` -> Added, `bug` -> Fixed, `documentation` -> Documentation. Read by
     `/write-release-notes`.
@@ -127,9 +128,11 @@ prints every one between your applied version and the new one.
   The model writes reach, impact, confidence and effort with a one-line rationale per item
   (`references/rice-model.md`, `"rice_model": 1`), marking the inputs it could not source, or
   skips an item with a reason. `scripts/score.py --check` is the only way the scores are made:
-  it refuses a model other than the configured one, factors off their scales, items not scored
-  or skipped exactly once and closing keywords, orders by score with ties kept in the
-  tracker's order, and writes a Markdown table (every input shown, assumptions marked) and
+  it refuses a model other than the configured one, factors off their scales (reach up to
+  10^12, effort from 0.01, no NaN or Infinity), items not scored or skipped exactly once,
+  malformed facts or refs that are not a Jira key or `#N`, and closing keywords in the model's
+  text (tracker text is rewritten, never refused); it orders by score with ties kept in the
+  tracker's order, shell-quotes every printed command, and writes a Markdown table (every input shown, assumptions marked) and
   `scores.json`. Rank, Priority, priority labels and milestones stay the human's: the table ends
   with the `jira set` / `gh issue edit` commands, printed, never run. Nothing is written to the
   tracker (taxonomy posture `read-only`). GitLab issues are not read in v1. The

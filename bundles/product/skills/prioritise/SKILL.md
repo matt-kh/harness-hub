@@ -66,7 +66,8 @@ repository declares and any `.claude/skills|agents` name collisions.
 ## Procedure
 
 ### Step 1 — Facts (read-only)
-The backlog is one of: a JQL query (`--jql`, one argument, single-quoted; end it with
+The backlog is one of: a JQL query (`--jql`, one argument, single-quoted, its string literals
+in double quotes: `summary ~ "csv"`; a single quote inside is refused; end it with
 `ORDER BY Rank` to keep the board order for ties), a Jira project (`--project KEY`: open items
 by Rank), a GitHub repository's open issues (`--repo owner/repo`, narrowed by `--milestone`
 and every `--label`), or with no flag the tracker the repository declares (`.harness.toml`

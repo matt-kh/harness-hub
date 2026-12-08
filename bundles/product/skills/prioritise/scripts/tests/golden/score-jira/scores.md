@@ -32,7 +32,7 @@ jira set PROJ-13 priority '{"name":"<Priority>"}'
 jira set PROJ-12 priority '{"name":"<Priority>"}'
 # Rank: the jira CLI has no rank verb; drag the board backlog into the order above,
 # then compare (a read):
-jira search 'key in (PROJ-11, PROJ-10, PROJ-13, PROJ-12) ORDER BY Rank ASC'
+jira search 'key in (PROJ-11, PROJ-10, PROJ-13, PROJ-12) ORDER BY Rank ASC' 4
 ```
 
 ---
