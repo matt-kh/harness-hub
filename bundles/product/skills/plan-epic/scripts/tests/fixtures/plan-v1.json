@@ -1,0 +1,50 @@
+{
+ "epic_model": 1,
+ "prd": {"slug": "csv-export", "title": "CSV export for reports"},
+ "epic": {
+  "summary": "CSV export for reports",
+  "goal": "Report users export any report as a CSV file instead of copying tables into spreadsheets by hand.",
+  "acceptance": [
+   "Every report offers an export as a CSV file",
+   "Numbers and dates in the CSV keep the formats the report shows"
+  ],
+  "requirements": ["R1", "R2"],
+  "out_of_scope": ["Excel (.xlsx) files"]
+ },
+ "children": [
+  {
+   "id": "C1",
+   "summary": "Add a CSV export action to every report",
+   "description": "Each report gets an Export CSV action that downloads the rows and columns the report shows.",
+   "acceptance": ["The CSV holds the rows and columns the report shows"],
+   "requirements": ["R1"],
+   "size": "M",
+   "bucket": "now"
+  },
+  {
+   "id": "C3",
+   "summary": "Document the CSV export for report users",
+   "description": "The report help page explains the export and the formats it keeps.",
+   "acceptance": ["The help page names the export and the formats it keeps"],
+   "requirements": ["R1"],
+   "sections": ["users"],
+   "class": "chore",
+   "depends_on": ["C2"],
+   "size": "S",
+   "bucket": "later"
+  },
+  {
+   "id": "C2",
+   "summary": "Keep the report's number and date formats in the CSV",
+   "description": "The export writes numbers and dates the way the report shows them, not in a raw format.",
+   "acceptance": ["Numbers and dates in the CSV keep the formats the report shows"],
+   "requirements": ["R2"],
+   "depends_on": ["C1"],
+   "size": "S",
+   "bucket": "next"
+  }
+ ],
+ "open_questions": [
+  {"question": "Must an export respect row-level permissions? The PRD leaves it open.", "requirements": ["R1"]}
+ ]
+}

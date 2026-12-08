@@ -110,7 +110,8 @@ The model JSON is a **contract**: `/plan-epic` reads it, so it is versioned (`pr
 its canonical example (`scripts/tests/fixtures/prd-model-v1.json`) is pinned by both skills'
 suites. `/plan-epic` finds it in `docs/prd/<slug>.json` (file target) or in the Google Doc's
 appendix, read with `gdoc export <ID> --md` and `render-prd.py --extract`; the suite pins that
-round trip byte for byte.
+round trip byte for byte. The shape and the appendix reader are the core `prd_extract` block,
+inlined into both skills' renderers.
 
 **Sections.** `product.prd_sections` is an ordered list of `{ id, heading, required }`. A
 required section is filled from the input, asked, or carried as an open question naming it; an
@@ -118,15 +119,87 @@ optional one may stay empty (rendered as "_Not covered yet._"). Keep an `open_qu
 section to place the open questions yourself; without it they follow the requirements. The
 ids `requirements` and `sources` are reserved (the doctor check refuses them).
 
-Planned skills, arriving in the following parts of the work (#124):
+## `/plan-epic`
 
-- **`/plan-epic`** — an epic broken down into drafted child tickets or issues, placed on the
-  roadmap horizons of `product.roadmap.buckets` (now, next, later).
+A PRD written by `/write-prd`, broken into one epic and its child tickets (Jira) or issues
+(GitHub), created only after your yes; or, with `--roadmap`, a now/next/later table of what is
+open, writing nothing:
+
+```text
+/plan-epic docs/prd/csv-export.json                          # the tracker the repository declares
+/plan-epic docs/prd/csv-export.md --project PROJ             # a Jira project
+/plan-epic https://docs.google.com/document/d/ID/edit --repo owner/repo   # the write-prd Google Doc, GitHub issues
+/plan-epic --roadmap                                         # open epics / issues by horizon
+```
+
+1. **Facts** (`scripts/epic-facts.sh`, read-only, one JSON object): the target from `--project
+   KEY` (Jira) or `--repo owner/repo` (GitHub), else the repository's `.harness.toml` `[repo]
+   tracker` (and `project` for Jira); a flag against the declared tracker is an error. Then
+   `render-ticket` on PATH (the `ticket-workflow` bundle; missing, the skill stops and names
+   it), the CLI and its login, your account, whether you may create there, the issue types and
+   the Epic type with their required fields (Jira) or the labels and open milestones (GitHub),
+   the unreleased versions, and with `--roadmap` the open epics (Jira) or open issues (GitHub)
+   with their fixVersions or milestone. Only read verbs (`jira whoami`, `jira api` GETs, `gh auth
+   status`, `gh api` GETs, `gh repo view`, `gh label list`, `gh issue list`).
+2. **The PRD** (`render-epic.py --read-prd`): `docs/prd/<slug>.json`, a `.md` whose sibling
+   `.json` exists, or the Markdown export of the Google Doc (`gdoc export ID --md`), whose
+   "Machine-readable model (write-prd)" appendix is read with the core `prd_extract` block, the
+   same code write-prd's renderer uses. Only `"prd_model": 1` is accepted.
+3. **Plan**: the core `Plan` agent (planning model policy) decomposes the PRD with the brief in
+   `references/plan-brief.md` into an epic plan (`references/epic-model.md`, `"epic_model": 1`):
+   the epic, children `C1`, `C2`, … that each trace to requirement ids or PRD sections, their
+   acceptance criteria copied or derived from the PRD (a gap is an open question naming the
+   item, never an invented criterion), optional `depends_on`, a draft size (S, M, L) and a
+   proposed horizon (now, next, later).
+4. **Validate and render** (`render-epic.py --check`): requirement and section ids must exist in
+   the PRD, every PRD requirement must be covered by a child or named by an open question,
+   `depends_on` must name known children without cycles, and closing keywords are refused. A
+   Rank, Priority, fixVersion, milestone or due-date key anywhere is refused even without
+   `--check` (rule `77-product`). It writes `dry-run.md` and one `render-ticket` model per item,
+   the epic first and every dependency before its dependents; `render-ticket --check` then writes
+   each item's `create.sh` (Jira: Epic with Epic Name, children as the first of Story, New
+   Feature, Improvement or Task, chores as Task; GitHub: the epic as an issue with a child
+   checklist, children labelled `enhancement` when the repository has it). Every create carries
+   `agent-drafted`; none sets Priority, Rank, a due date, a fixVersion, a milestone or an
+   assignee.
+5. **Dry run**: the table (id, summary, type, requirements, depends on, size, horizon), the
+   requirement coverage, open questions, and the creation order. You answer **Create all**,
+   **Edit** or **Cancel**.
+6. **Create**, after your "Create all" only, one item at a time with `scripts/epic-progress.py`:
+   `next` prints the item's `create.sh` line, which the agent runs verbatim (so the guard sees
+   each labelled create); `record` reads the new key or issue number; the agent runs the
+   read-back (`jira get KEY`, `gh issue view N`) and `verify` checks the `agent-drafted` label
+   and the type before the next create. Before the first child, `next` renders the children
+   again with the epic's key, so every child's body names it (no native links in v1). A failed
+   create, a create that printed no key, or a read-back without the label stops the run:
+   `epic-progress.py report` says exactly which keys exist and which items were not created.
+   Nothing is retried and nothing is deleted; you decide.
+7. **Report**: every key or number with its URL, and the horizons as commands for you:
+   `jira set KEY fixVersions '[{"name":"1.4.0"}]'` or `gh issue edit N -R owner/repo
+   --milestone v1.4`, from `product.roadmap.buckets`. The agent never runs them on its own
+   initiative, never transitions anything and never starts `/work-ticket`.
+
+**Why fixVersion and milestone stay unset in v1.** render-ticket would accept them, but a
+version is a release decision. The dry run shows each child's proposed horizon with the versions
+that horizon maps to, and the report prints the exact command per created ticket, so the decision
+and the write stay yours.
+
+**`--roadmap`** groups the open epics (Jira, `issuetype = Epic`, not Done) or the open issues
+(GitHub, up to 200) under now, next and later by the fixVersion or milestone names in
+`product.roadmap.buckets`; an item whose versions map to two horizons goes under the earlier one
+(noted), the rest are listed as unbucketed. Empty buckets (the default) list everything as
+unbucketed and say how to set them.
+
+Planned skill, arriving in the last part of the work (#124):
+
 - **`/prioritise`** — a backlog scored with `product.prioritisation.model` (RICE), inputs
   shown so you can change one and re-rank; Rank and Priority stay your decision.
 
 This release ships the rule, the four config keys, the doctor checks (the config, and that the
-skills are rendered), `/write-release-notes`, `/write-prd` and the guard band `77` reservation. There is no guard section in v1. Publishing a GitHub or GitLab
+skills are rendered), `/write-release-notes`, `/write-prd`, `/plan-epic` and the guard band `77`
+reservation. There is no guard section in v1. `/plan-epic` is the one skill that creates tracker
+artefacts: a `jira create` without a provenance label is denied (jira `70`), and so is a `gh
+issue create` without `-l agent-drafted` or `agent-created` (github `60`). Publishing a GitHub or GitLab
 release asks (github `60`, gitlab `50`), writes to human tickets, issues, MRs/PRs and documents
 ask (jira `70`, github `60`, gitlab `50`, gdoc `80`), and closing keywords are denied. Setting
 Priority, Rank, due dates or fixVersion on an `agent-worked` Jira ticket, and creating or
@@ -136,7 +209,7 @@ Needs **one tracker** (`jira` or `github`); the bundle refuses to resolve otherw
 (`any_of`). `gitlab`, `gdoc` and `ticket-workflow` are recommended. The rule yields by its
 closing sentence: a repository's own instructions for the same action replace it. `[owns]
 domains = ["product"]` (or `components = ["product/skills/write-release-notes"]`, or
-`"product/skills/write-prd"`) in `.harness.toml` makes those skills stop after their Step 0 check
+`"product/skills/write-prd"`, `"product/skills/plan-epic"`) in `.harness.toml` makes those skills stop after their Step 0 check
 ([repository-level harnesses](../repo-level.md)).
 
 ## Configuration
@@ -198,6 +271,19 @@ categories are used in the order written. Full descriptions:
 | `render-prd: ... is a Markdown heading` | a body or item holds `## ...` | write it as plain text or **bold**: the renderer owns the headings |
 | `render-prd --extract: no "Machine-readable model (write-prd)" appendix` | the document was not published by write-prd, or the appendix was edited away | render and publish the PRD again with `/write-prd` |
 | `It already exists (...)` in the preview | `docs/prd/<slug>.md` is already in the repository | say whether to replace it, or choose another slug |
+| `/plan-epic` stops: `render-ticket is not on PATH` | the `ticket-workflow` bundle is missing (it links `~/.local/bin/render-ticket`) | add `ticket-workflow` to `[hub].bundles`, then `harness apply` |
+| `/plan-epic` stops: `no tracker: pass --project KEY ... or --repo owner/repo` | no flag, and the repository declares no `[repo] tracker` | pass `--project KEY` or `--repo owner/repo`, or declare the tracker in the repository's `.harness.toml` |
+| `tracker-mismatch` | `--project` in a repository that declares `github-issues` (or `--repo` against `jira`) | use the flag of the declared tracker, or run from another checkout |
+| `the token cannot create issues in RO` / `issues are disabled` | no create permission in that project, or issues are off | pick a project or repository you can create in |
+| `has no Epic issue type` | the Jira project has no Epic type | plan in a project that has one |
+| `has no agent-drafted label` (GitHub) | the repository lacks the provenance label render-ticket requires | answer **Create the label**: the agent runs the `gh label create` the warning names, then plans |
+| `render-epic: ... is not a prd_model 1 document` | the PRD was written for another version, or edited by hand | publish it again with `/write-prd` |
+| `render-epic: ... no "Machine-readable model (write-prd)" appendix` | the Google Doc was not published by write-prd, or the appendix was edited away | publish the PRD again with `/write-prd`, or pass `docs/prd/<slug>.json` |
+| `render-epic: plan.children[0].priority is a human decision (rule 77-product ...)` | the plan carries a Rank, Priority, fixVersion, milestone or due-date key | drop the key; set those yourself after the creation (the report prints the version commands) |
+| `render-epic: prd.requirements: R3 (...) is covered by no child` | a PRD requirement has no child and no open question | add a child that implements it, or an open question naming it |
+| `render-epic: ... depends_on forms a cycle` | two children wait for each other | break the cycle in the plan |
+| `epic-progress: stopped at 03-C2: the create of 03-C2 exited 1 (...)` | a create failed; the items before it exist | read the report (keys and URLs of what exists), fix the cause, and decide with the agent; nothing is retried or deleted |
+| `epic-progress: ... the read-back ... lack agent-drafted` | the created ticket came back without the label | report it; fix the ticket by hand if needed (the agent never edits it) |
 | The rule does not apply in one repository | the repository has its own instructions for the same action | expected: repository-level conventions win (`harness repo`) |
 
 <!-- generated:begin source=bundles/product/bundle.toml -->
@@ -211,11 +297,13 @@ epic down and placing it on a roadmap, prioritising a backlog, and release notes
 drafts every artefact with an agent-* provenance label or marker; humans decide priorities,
 roadmap dates, Jira Rank and Priority, and every publication (tags, GitHub releases, sending
 mail). Ships the rule, the config keys and their doctor checks, `/write-release-notes`
-(release notes or a status update from the MRs/PRs merged between two refs) and `/write-prd`
+(release notes or a status update from the MRs/PRs merged between two refs), `/write-prd`
 (a PRD in the configured sections from notes, a ticket, an issue or a doc, asking only for the
-gaps), both rendered deterministically and published only as an agent-created doc or a PR/MR;
-`/plan-epic` and `/prioritise` are planned. The skills check the CLI they need at preflight and
-name the missing bundle instead of improvising.
+gaps), both rendered deterministically and published only as an agent-created doc or a PR/MR,
+and `/plan-epic` (a PRD broken into an epic and child tickets or issues that trace to its
+requirements, shown as a dry run and created one at a time with the agent-drafted label only
+after the user's yes; also a now/next/later roadmap); `/prioritise` is planned. The skills check
+the CLI they need at preflight and name the missing bundle instead of improvising.
 
 - **Depends on:** `core`
 - **Recommends:** `jira`, `github`, `gitlab`, `gdoc`, `ticket-workflow`
@@ -229,6 +317,7 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 
 **Skills**
 
+- `product/skills/plan-epic` — control: guide · function: workflow · posture: label-gated · model: execute · yields: declaration
 - `product/skills/write-prd` — control: guide · function: workflow · posture: label-gated · model: execute · yields: declaration
 - `product/skills/write-release-notes` — control: guide · function: workflow · posture: label-gated · model: execute · yields: declaration
 
@@ -278,25 +367,27 @@ _none_
 
 ## Guides and sensors
 
-Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 3 of 3.
+Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 4 of 4.
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
-| guide | rule | `rules/77-product.md` | agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions (the release-notes and PRD renderers rewrite and --check refuses them) | `doctor_checks`, `tests/run.sh`, `yields`, `skills/write-release-notes/scripts/tests/run.sh`, `skills/write-prd/scripts/tests/run.sh` |
+| guide | rule | `rules/77-product.md` | agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions (the release-notes, PRD and epic renderers rewrite and --check refuses them); the epic renderer refuses Rank, Priority, fixVersion, milestone and due-date keys | `doctor_checks`, `tests/run.sh`, `yields`, `skills/write-release-notes/scripts/tests/run.sh`, `skills/write-prd/scripts/tests/run.sh`, `skills/plan-epic/scripts/tests/run.sh` |
+| guide | skill | `skills/plan-epic` | an epic and its children from a PRD: read-only facts (jira or gh: account, permission, issue types and Epic, versions or labels and milestones; open epics or issues for --roadmap), the PRD read through the core prd_extract block (prd_model 1 only), the Plan agent's epic-plan JSON (references/epic-model.md) validated by render-epic.py --check (traces, coverage, dependencies, no rule-77 keys, no closing keywords), a dry-run table, one render-ticket --check per item, and only after the user's Create all the creates one at a time through epic-progress.py with a read-back between them and a stop with the exact report on the first failure; fixVersion and milestone commands are printed for the human | `skills/plan-epic/scripts/tests/run.sh`, `product-skills`, `yields` |
 | guide | skill | `skills/write-release-notes` | release notes or a status update: read-only facts (gh, glab, jira), the model's one-line summaries as JSON (references/notes-model.md), the deterministic renderer with --check, a preview, and publication only after the user's yes as an agent-created gdoc or a file through a PR/MR; release and tag commands are printed for the human | `skills/write-release-notes/scripts/tests/run.sh`, `product-skills`, `yields` |
 | guide | skill | `skills/write-prd` | a PRD: read-only facts (the source via jira get, gh issue view or gdoc export; a revision target's marker, write-prd footer and open comments; existing docs/prd files; the default branch; CLI status), the model fills the versioned sectioned JSON with requirements (references/prd-model.md, the /plan-epic contract) asking the user only for the gaps, the deterministic renderer with --check writing prd.md, prd.json and prd-gdoc.md (the model appendix, read back with --extract), a preview, and publication only after the user's yes as an agent-created gdoc (an import only into an agent-created write-prd document, never --force) or docs/prd/<slug>.md and .json on a new branch through a PR/MR | `skills/write-prd/scripts/tests/run.sh`, `product-skills`, `yields` |
 | sensor | doctor | `doctor_checks` | the product.* config is valid (product-config, lib/check-config.sh); a tracker bundle is guaranteed by any_of and its own doctor checks | `rules/77-product.md` |
-| sensor | doctor | `product-skills` | the write-release-notes and write-prd skills are rendered (claude) | `skills/write-release-notes`, `skills/write-prd` |
+| sensor | doctor | `product-skills` | the write-release-notes, write-prd and plan-epic skills are rendered (claude) | `skills/plan-epic`, `skills/write-release-notes`, `skills/write-prd` |
 | sensor | test | `tests/run.sh` | lib/check-config.sh per input: valid defaults and overrides, unknown or missing model, bad bucket key or value, a version in two buckets, malformed or duplicate categories, empty or malformed PRD sections, blank headings, unparsable input, a jq failure; tests/unit/test_product.py runs the real templated doctor command against defaults.toml | `rules/77-product.md` |
 | sensor | test | `skills/write-release-notes/scripts/tests/run.sh` | release-facts.sh goldens against the stub kit (tests/stubs): GitHub with linked issues, GitLab with Jira keys (stoplist), status updates, tag and date ranges (merged:SINCE..UNTIL, impossible dates), default-branch base (origin/HEAD, gh repo view, --base; sub-branch merges excluded), GitLab paging (full pages, stop at the range start, --limit), UTC offsets and unparseable merged_at, the origin parse against rf_remote_norm (a '/' in the credential part refused), unauthenticated, CLI not installed, repository owns the skill, unknown provider, no origin, bad ranges and usage; stub-log invariants (read verbs only, never gdoc, no credential from the remote URL); render goldens (default and custom ordered categories, Jira issue type as a label, status update) and rejections (every closing form of the gitlab guard in title, highlights and summaries, the keyword set compared with its CLOSE_RE, unknown ref, empty summary, uncovered item, stale range, shape, status mismatch), the rewrite without --check, refused error facts and config | `rules/77-product.md`, `skills/write-release-notes` |
 | sensor | test | `skills/write-prd/scripts/tests/run.sh` | prd-facts.sh goldens against the stub kit (tests/stubs): no source, a Jira key, a /browse/ URL on jira.url's host and the host-mismatch rows, #N (gh repo view), owner/repo#N, the issue URL and a GitHub Enterprise URL, a GitLab issue URL unsupported, a Google Doc (also /u/0/, human and agent-created marker, a spreadsheet refused), --target (write-prd agent doc with open comments, human doc, another skill's agent doc, unclassified), existing docs/prd files (symlinks skipped), the default branch, the declared tracker, custom sections, CLI not installed, unauthenticated, status checks only for the source's CLI, a failed read, unclassified sources, positional arguments and option values never echoed, repository owns the skill, outside a checkout, a source cut at 20000 characters, usage; stub-log invariants (read verbs only, no --force, no glab); render goldens (default and custom sections, an existing file on the default branch, an agent-created source doc, a write-prd revision target, no facts), prd.json normalised, the render -> --extract round trip (also with Docs escapes and long backtick runs), and rejections (unknown section, required section empty and not an open question, open question on an unknown section or on open_questions, requirement ids and sections, headings in texts, bad, long and ../ slugs, every closing form in body, summary, items, requirements and source refs, prd_model missing, 2 or a string, extra key, sections not an object, bad and parenthesised source urls, the fetched source not cited, non-write-prd targets, facts with an error, an owned repository, reserved ids and closing keywords in the sections config), the rewrite, the heading demotion and the warnings without --check, the inlined blocks against core | `rules/77-product.md`, `skills/write-prd` |
-| sensor | lint | `yields` | the rule's repository sentence and the skills' Step 0 paragraphs | `rules/77-product.md`, `skills/write-release-notes`, `skills/write-prd` |
+| sensor | test | `skills/plan-epic/scripts/tests/run.sh` | epic-facts.sh goldens against the stub kit (tests/stubs): the declared tracker and project, --project and --repo, a flag against the declaration, no target, render-ticket missing (names ticket-workflow), the tracker CLI missing or unauthenticated, a project without create permission or Epic type, a repository without the agent-drafted label or below WRITE, the roadmap reads, an owned repository, usage and unechoed arguments; stub-log invariants (read verbs only, never glab or gdoc); the PRD contract (the fixture is write-prd's canonical model byte for byte; --read-prd of .json, of .md with its sibling, of write-prd's Google Doc export with and without Docs escapes; prd_model 2, a missing key and no appendix refused); render goldens for Jira, GitHub and no buckets (dry-run.md, plan.json, run.json, every model.json and the create.sh lines of the REAL render-ticket --check on each), creation order, types and labels, agent-drafted on every create, no closing keyword, no priority, rank, due date or version in any create, --epic-ref; rejections (closing keywords, unknown requirement, section or dependency, self-dependency, cycle, priority, rank, fixVersions, due_date and Milestone keys even without --check, duplicate and bad ids, an uncovered requirement, no trace, empty acceptance, long or keyed summaries, a PRD slug mismatch, no children, extra keys, versions, facts errors, an owned repository, no Epic type, a wrong --epic-ref); roadmap goldens (Jira and GitHub, with and without buckets); a simulated creation run against the stubs (Jira and GitHub: the epic first, create and read-back alternating, the epic mentioned by every child, only create and read verbs; a failed create, a missing key and a read-back without the label stop with the exact report; no resume, no double record, no out-of-order record); the inlined blocks against core | `rules/77-product.md`, `skills/plan-epic` |
+| sensor | lint | `yields` | the rule's repository sentence and the skills' Step 0 paragraphs | `rules/77-product.md`, `skills/plan-epic`, `skills/write-release-notes`, `skills/write-prd` |
 
-**Not covered:** The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap, score or release-note summary is good stays judgement (human review of the preview). /write-release-notes: its facts and renderer are golden-tested against stubbed gh, glab and jira (read verbs only); its publish step (gdoc create, a file through a PR/MR) is sensed by the gdoc, github and gitlab sections, and that it never creates a release or a tag is guide-only beyond the release asks above. /write-prd: its facts and renderer are golden-tested against stubbed gh, jira and gdoc (read verbs only); that a required section is never invented is enforced only as far as the renderer refuses an empty required section not carried as an open question (whether a filled section is true to the input is judgement); the gdoc revision rule is scripted (prd-facts.sh --target reads the marker, the write-prd footer and the open comments; the renderer offers gdoc import only into an agent-created write-prd document and --check refuses any other target), because the gdoc guard section (80-gdoc) lets writes through promptless for any ^agent- marker (agent-worked included), not only agent-created; that the agent runs only the previewed command is guide-only. Its file target is sensed by the github and gitlab sections. The taxonomy posture (label-gated: promptless writes go only to the agent-created doc or an agent-worked PR/MR) and function (workflow) hold for /write-prd as for /write-release-notes, so it inherits the bundle defaults; they also describe the planned skills, which arrive with their suites in later parts.
+**Not covered:** The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap, score or release-note summary is good stays judgement (human review of the preview). /write-release-notes: its facts and renderer are golden-tested against stubbed gh, glab and jira (read verbs only); its publish step (gdoc create, a file through a PR/MR) is sensed by the gdoc, github and gitlab sections, and that it never creates a release or a tag is guide-only beyond the release asks above. /write-prd: its facts and renderer are golden-tested against stubbed gh, jira and gdoc (read verbs only); that a required section is never invented is enforced only as far as the renderer refuses an empty required section not carried as an open question (whether a filled section is true to the input is judgement); the gdoc revision rule is scripted (prd-facts.sh --target reads the marker, the write-prd footer and the open comments; the renderer offers gdoc import only into an agent-created write-prd document and --check refuses any other target), because the gdoc guard section (80-gdoc) lets writes through promptless for any ^agent- marker (agent-worked included), not only agent-created; that the agent runs only the previewed command is guide-only. Its file target is sensed by the github and gitlab sections. The taxonomy posture (label-gated: promptless writes go only to the agent-created doc or an agent-worked PR/MR) and function (workflow) hold for /write-prd as for /write-release-notes, so it inherits the bundle defaults; they also describe the planned skills, which arrive with their suites in later parts. /plan-epic is the one skill that creates tracker artefacts: every create is the create.sh line render-ticket (ticket-workflow, on PATH) wrote, run verbatim so the guard sees it; 70-jira denies a jira create without a provenance label (agent-drafted or agent-created) and 60-github denies a gh issue create without -l agent-drafted or agent-created, so an unlabelled create is sensed. Its facts and renderer are golden-tested against stubbed jira and gh (read verbs only), render-ticket --check runs on every generated model in the suite, render-epic.py refuses Rank, Priority, fixVersion, milestone and due-date keys and uncovered requirements, and epic-progress.py (next, record, verify, report) is tested with a simulated run against the stubs: the epic first, a read-back between creates, the stop on the first failure with the exact report. Guide-only: that the agent waits for the user's Create all, runs the creates one at a time through epic-progress.py rather than in one batch (the guards check each create's label, not the count or the order), stops on a failure instead of retrying, and never runs the fixVersion or milestone commands it prints; whether a decomposition is good stays judgement (the human reviews the dry run). Its posture is label-gated, stated per component.
 
 ## Uninstall
 
 Kept on uninstall: _nothing_
 
-Removes the rendered skills and the rule block; tickets, documents, milestones, branches and drafts the skills created are untouched.
+Removes the rendered skills and the rule block; tickets, issues, documents, milestones, branches and drafts the skills created are untouched.
 <!-- generated:end -->

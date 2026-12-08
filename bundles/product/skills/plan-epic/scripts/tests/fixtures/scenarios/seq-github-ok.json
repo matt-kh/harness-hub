@@ -1,0 +1,60 @@
+{
+ "gh": {
+  "issue create -R owner/repo -t CSV export for reports *": {
+   "out": "https://github.com/owner/repo/issues/40\n",
+   "rc": 0
+  },
+  "issue create -R owner/repo -t Add a CSV export action*": {
+   "out": "https://github.com/owner/repo/issues/41\n",
+   "rc": 0
+  },
+  "issue create -R owner/repo -t Keep the report*": {
+   "out": "https://github.com/owner/repo/issues/42\n",
+   "rc": 0
+  },
+  "issue create -R owner/repo -t Document the CSV export*": {
+   "out": "https://github.com/owner/repo/issues/43\n",
+   "rc": 0
+  },
+  "issue view 40 -R owner/repo": {
+   "number": 40,
+   "url": "https://github.com/owner/repo/issues/40",
+   "state": "OPEN",
+   "labels": [
+    {
+     "name": "agent-drafted"
+    }
+   ]
+  },
+  "issue view 41 -R owner/repo": {
+   "number": 41,
+   "url": "https://github.com/owner/repo/issues/41",
+   "state": "OPEN",
+   "labels": [
+    {
+     "name": "agent-drafted"
+    }
+   ]
+  },
+  "issue view 42 -R owner/repo": {
+   "number": 42,
+   "url": "https://github.com/owner/repo/issues/42",
+   "state": "OPEN",
+   "labels": [
+    {
+     "name": "agent-drafted"
+    }
+   ]
+  },
+  "issue view 43 -R owner/repo": {
+   "number": 43,
+   "url": "https://github.com/owner/repo/issues/43",
+   "state": "OPEN",
+   "labels": [
+    {
+     "name": "agent-drafted"
+    }
+   ]
+  }
+ }
+}

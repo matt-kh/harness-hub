@@ -68,7 +68,7 @@ ck "the credential section never yields (no repo_owns line)" \
   [ -z "$(grep -E '^[[:space:]]*repo_owns ' "$core/guard.d/20-credentials.sh")" ]
 
 # 3. inlined helper copies match their canonical source
-python3 "$core/lib/sync_inline.py" --check "$bundles"; chk $? "inlined hn_timeout / harness_config / hcfg / hrepo / harness_repo / redact / shape_check / closing_rewrite copies are in sync"
+python3 "$core/lib/sync_inline.py" --check "$bundles"; chk $? "inlined hn_timeout / harness_config / hcfg / hrepo / harness_repo / redact / shape_check / closing_rewrite / prd_extract copies are in sync"
 
 # 4. every shell file parses (under /bin/bash too, which is 3.2 on macOS)
 bad=""

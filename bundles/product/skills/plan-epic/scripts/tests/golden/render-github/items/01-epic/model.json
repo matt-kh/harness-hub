@@ -1,0 +1,25 @@
+{
+  "acceptance": [
+    "Every report offers an export as a CSV file",
+    "Numbers and dates in the CSV keep the formats the report shows"
+  ],
+  "children": [
+    "C1 Add a CSV export action to every report",
+    "C2 Keep the report's number and date formats in the CSV",
+    "C3 Document the CSV export for report users"
+  ],
+  "class": "epic",
+  "labels": [],
+  "meta": {
+    "date": "2026-12-08",
+    "drafted_by": "dev",
+    "sources": {}
+  },
+  "motivation": "Breaks down the PRD \"CSV export for reports\" (csv-export); requirements R1, R2.",
+  "out_of_scope": [
+    "Excel (.xlsx) files"
+  ],
+  "problem": "Report users export any report as a CSV file instead of copying tables into spreadsheets by hand.",
+  "project": "owner/repo",
+  "summary": "CSV export for reports"
+}

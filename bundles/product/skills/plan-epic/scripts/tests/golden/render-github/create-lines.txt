@@ -1,0 +1,4 @@
+gh issue create -R owner/repo -t 'CSV export for reports' -F SANDBOX/render/github/items/01-epic/body.md -l agent-drafted
+gh issue create -R owner/repo -t 'Add a CSV export action to every report' -F SANDBOX/render/github/items/02-C1/body.md -l agent-drafted,enhancement
+gh issue create -R owner/repo -t 'Keep the report'"'"'s number and date formats in the CSV' -F SANDBOX/render/github/items/03-C2/body.md -l agent-drafted,enhancement
+gh issue create -R owner/repo -t 'Document the CSV export for report users' -F SANDBOX/render/github/items/04-C3/body.md -l agent-drafted

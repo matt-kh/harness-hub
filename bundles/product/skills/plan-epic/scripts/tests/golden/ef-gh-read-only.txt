@@ -1,0 +1,43 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "me": "dev",
+  "creatable": true,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "labels": [
+    "agent-drafted",
+    "bug",
+    "enhancement"
+  ],
+  "milestones": [
+    "v1.4",
+    "v1.5"
+  ],
+  "can_assign": false,
+  "roadmap": null,
+  "errors": [],
+  "warnings": [
+    "your permission in owner/repo is below WRITE: you cannot label issues there, so the agent-drafted label cannot be set; file the issues yourself"
+  ]
+}
+# calls:
+gh auth status --hostname github.com
+gh api user
+gh repo view owner/repo --json hasIssuesEnabled,viewerPermission,nameWithOwner
+gh label list -R owner/repo --json name --limit 200
+gh api repos/owner/repo/milestones?state=open&per_page=100

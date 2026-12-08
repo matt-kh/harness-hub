@@ -1,0 +1,16 @@
+{
+  "acceptance": [
+    "The CSV holds the rows and columns the report shows"
+  ],
+  "class": "enhancement",
+  "labels": [],
+  "meta": {
+    "date": "2026-12-08",
+    "drafted_by": "dev",
+    "sources": {}
+  },
+  "motivation": "Part of the epic created first by this plan (its key is filled in when it is created) for the PRD \"CSV export for reports\" (csv-export); implements requirements R1. Draft size: M. Proposed horizon: now (the milestone is the human's decision).",
+  "problem": "Each report gets an Export CSV action that downloads the rows and columns the report shows.",
+  "project": "owner/repo",
+  "summary": "Add a CSV export action to every report"
+}

@@ -1,0 +1,453 @@
+{
+ "whoami": {
+  "name": "dev",
+  "displayName": "Dev"
+ },
+ "api /rest/api/2/mypermissions?projectKey=PROJ": {
+  "permissions": {
+   "CREATE_ISSUES": {
+    "havePermission": true
+   }
+  }
+ },
+ "api /rest/api/2/mypermissions?projectKey=RO": {
+  "permissions": {
+   "CREATE_ISSUES": {
+    "havePermission": false
+   }
+  }
+ },
+ "api /rest/api/2/issue/createmeta?projectKeys=PROJ&expand=projects.issuetypes.fields": {
+  "projects": [
+   {
+    "key": "PROJ",
+    "issuetypes": [
+     {
+      "name": "Epic",
+      "subtask": false,
+      "fields": {
+       "summary": {
+        "name": "Summary",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "issuetype": {
+        "name": "Issue Type",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "project": {
+        "name": "Project",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "description": {
+        "name": "Description",
+        "required": false,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "labels": {
+        "name": "Labels",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "priority": {
+        "name": "Priority",
+        "required": false,
+        "schema": {
+         "type": "priority"
+        }
+       },
+       "fixVersions": {
+        "name": "Fix Version/s",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "duedate": {
+        "name": "Due Date",
+        "required": false,
+        "schema": {
+         "type": "date"
+        }
+       },
+       "customfield_21205": {
+        "name": "Epic Name",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "name": "Story",
+      "subtask": false,
+      "fields": {
+       "summary": {
+        "name": "Summary",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "issuetype": {
+        "name": "Issue Type",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "project": {
+        "name": "Project",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "description": {
+        "name": "Description",
+        "required": false,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "labels": {
+        "name": "Labels",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "priority": {
+        "name": "Priority",
+        "required": false,
+        "schema": {
+         "type": "priority"
+        }
+       },
+       "fixVersions": {
+        "name": "Fix Version/s",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "duedate": {
+        "name": "Due Date",
+        "required": false,
+        "schema": {
+         "type": "date"
+        }
+       },
+       "customfield_21206": {
+        "name": "Epic Link",
+        "required": false,
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     {
+      "name": "Task",
+      "subtask": false,
+      "fields": {
+       "summary": {
+        "name": "Summary",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "issuetype": {
+        "name": "Issue Type",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "project": {
+        "name": "Project",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "description": {
+        "name": "Description",
+        "required": false,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "labels": {
+        "name": "Labels",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "priority": {
+        "name": "Priority",
+        "required": false,
+        "schema": {
+         "type": "priority"
+        }
+       },
+       "fixVersions": {
+        "name": "Fix Version/s",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "duedate": {
+        "name": "Due Date",
+        "required": false,
+        "schema": {
+         "type": "date"
+        }
+       }
+      }
+     },
+     {
+      "name": "Sub-task",
+      "subtask": true,
+      "fields": {
+       "summary": {
+        "name": "Summary",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "issuetype": {
+        "name": "Issue Type",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "project": {
+        "name": "Project",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "description": {
+        "name": "Description",
+        "required": false,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "labels": {
+        "name": "Labels",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "priority": {
+        "name": "Priority",
+        "required": false,
+        "schema": {
+         "type": "priority"
+        }
+       },
+       "fixVersions": {
+        "name": "Fix Version/s",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "duedate": {
+        "name": "Due Date",
+        "required": false,
+        "schema": {
+         "type": "date"
+        }
+       },
+       "parent": {
+        "name": "Parent",
+        "required": true,
+        "schema": {
+         "type": "issuelink"
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "api /rest/api/2/issue/createmeta?projectKeys=RO&expand=projects.issuetypes.fields": {
+  "projects": [
+   {
+    "key": "RO",
+    "issuetypes": [
+     {
+      "name": "Task",
+      "subtask": false,
+      "fields": {
+       "summary": {
+        "name": "Summary",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "issuetype": {
+        "name": "Issue Type",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "project": {
+        "name": "Project",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "description": {
+        "name": "Description",
+        "required": false,
+        "schema": {
+         "type": "string"
+        }
+       },
+       "labels": {
+        "name": "Labels",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "priority": {
+        "name": "Priority",
+        "required": false,
+        "schema": {
+         "type": "priority"
+        }
+       },
+       "fixVersions": {
+        "name": "Fix Version/s",
+        "required": false,
+        "schema": {
+         "type": "array"
+        }
+       },
+       "duedate": {
+        "name": "Due Date",
+        "required": false,
+        "schema": {
+         "type": "date"
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "api /rest/api/2/project/PROJ/versions": [
+  {
+   "name": "1.3.0",
+   "released": true
+  },
+  {
+   "name": "1.4.0",
+   "released": false
+  },
+  {
+   "name": "1.5.0",
+   "released": false,
+   "releaseDate": "2027-03-31"
+  },
+  {
+   "name": "2.0.0",
+   "released": false
+  },
+  {
+   "name": "0.9.0",
+   "archived": true
+  }
+ ],
+ "api /rest/api/2/project/RO/versions": [],
+ "api /rest/api/2/search?jql=project%3DPROJ%20AND%20issuetype%3DEpic%20AND%20statusCategory%21%3DDone%20ORDER%20BY%20key&fields=summary,status,fixVersions&maxResults=100": {
+  "total": 4,
+  "issues": [
+   {
+    "key": "PROJ-100",
+    "fields": {
+     "summary": "Audit log for exports",
+     "status": {
+      "name": "In Progress"
+     },
+     "fixVersions": [
+      {
+       "name": "1.4.0"
+      }
+     ]
+    }
+   },
+   {
+    "key": "PROJ-101",
+    "fields": {
+     "summary": "Scheduled reports",
+     "status": {
+      "name": "To Do"
+     },
+     "fixVersions": [
+      {
+       "name": "1.5.0"
+      }
+     ]
+    }
+   },
+   {
+    "key": "PROJ-102",
+    "fields": {
+     "summary": "Report sharing | links",
+     "status": {
+      "name": "To Do"
+     },
+     "fixVersions": []
+    }
+   },
+   {
+    "key": "PROJ-103",
+    "fields": {
+     "summary": "Dashboards v2",
+     "status": {
+      "name": "To Do"
+     },
+     "fixVersions": [
+      {
+       "name": "1.4.0"
+      },
+      {
+       "name": "2.0.0"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

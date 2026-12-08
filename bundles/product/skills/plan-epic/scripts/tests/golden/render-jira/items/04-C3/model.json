@@ -1,0 +1,17 @@
+{
+  "acceptance": [
+    "The help page names the export and the formats it keeps"
+  ],
+  "class": "chore",
+  "labels": [],
+  "meta": {
+    "date": "2026-12-08",
+    "drafted_by": "dev",
+    "sources": {}
+  },
+  "motivation": "Part of the epic created first by this plan (its key is filled in when it is created) for the PRD \"CSV export for reports\" (csv-export); implements requirements R1; sections users. Depends on C2 (Keep the report's number and date formats in the CSV). Draft size: S. Proposed horizon: later (the fixVersion is the human's decision).",
+  "problem": "The report help page explains the export and the formats it keeps.",
+  "project": "PROJ",
+  "summary": "Document the CSV export for report users",
+  "type": "Task"
+}

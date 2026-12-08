@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-08",
+  "epic_ref": null,
+  "inputs": {
+    "facts": "SANDBOX/ef-jira-declared.out",
+    "plan": "HERE/fixtures/plan-v1.json",
+    "prd": "HERE/fixtures/prd-model-v1.json"
+  },
+  "items": [
+    {
+      "bucket": null,
+      "dir": "01-epic",
+      "human": [],
+      "id": "epic",
+      "kind": "epic",
+      "summary": "CSV export for reports",
+      "type": "Epic",
+      "versions": []
+    },
+    {
+      "bucket": "now",
+      "dir": "02-C1",
+      "human": [
+        "jira set {ref} fixVersions '[{\"name\":\"1.4.0\"}]'"
+      ],
+      "id": "C1",
+      "kind": "child",
+      "summary": "Add a CSV export action to every report",
+      "type": "Story",
+      "versions": [
+        "1.4.0"
+      ]
+    },
+    {
+      "bucket": "next",
+      "dir": "03-C2",
+      "human": [
+        "jira set {ref} fixVersions '[{\"name\":\"1.5.0\"}]'",
+        "jira set {ref} fixVersions '[{\"name\":\"1.6.0\"}]'"
+      ],
+      "id": "C2",
+      "kind": "child",
+      "summary": "Keep the report's number and date formats in the CSV",
+      "type": "Story",
+      "versions": [
+        "1.5.0",
+        "1.6.0"
+      ]
+    },
+    {
+      "bucket": "later",
+      "dir": "04-C3",
+      "human": [
+        "jira set {ref} fixVersions '[{\"name\":\"2.0.0\"}]'"
+      ],
+      "id": "C3",
+      "kind": "child",
+      "summary": "Document the CSV export for report users",
+      "type": "Task",
+      "versions": [
+        "2.0.0"
+      ]
+    }
+  ],
+  "label": "agent-drafted",
+  "project": "PROJ",
+  "provider": "jira",
+  "run_model": 1
+}

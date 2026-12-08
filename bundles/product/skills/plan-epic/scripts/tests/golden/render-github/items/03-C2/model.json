@@ -1,0 +1,16 @@
+{
+  "acceptance": [
+    "Numbers and dates in the CSV keep the formats the report shows"
+  ],
+  "class": "enhancement",
+  "labels": [],
+  "meta": {
+    "date": "2026-12-08",
+    "drafted_by": "dev",
+    "sources": {}
+  },
+  "motivation": "Part of the epic created first by this plan (its key is filled in when it is created) for the PRD \"CSV export for reports\" (csv-export); implements requirements R2. Depends on C1 (Add a CSV export action to every report). Draft size: S. Proposed horizon: next (the milestone is the human's decision).",
+  "problem": "The export writes numbers and dates the way the report shows them, not in a raw format.",
+  "project": "owner/repo",
+  "summary": "Keep the report's number and date formats in the CSV"
+}

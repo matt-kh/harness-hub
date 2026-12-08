@@ -1,0 +1,41 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "me": "dev",
+  "creatable": true,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "labels": [
+    "bug"
+  ],
+  "milestones": [
+    "v1.4",
+    "v1.5"
+  ],
+  "can_assign": true,
+  "roadmap": null,
+  "errors": [],
+  "warnings": [
+    "owner/repo has no agent-drafted label: the one pre-create write is gh label create agent-drafted -R owner/repo -c 5319e7 -d \"Drafted by an agent\" (after the user's yes), then gather the facts again"
+  ]
+}
+# calls:
+gh auth status --hostname github.com
+gh api user
+gh repo view owner/repo --json hasIssuesEnabled,viewerPermission,nameWithOwner
+gh label list -R owner/repo --json name --limit 200
+gh api repos/owner/repo/milestones?state=open&per_page=100
