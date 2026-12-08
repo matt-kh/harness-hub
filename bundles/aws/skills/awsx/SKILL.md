@@ -52,7 +52,11 @@ awsx redact [--text] < input                           # stdin -> stdout: AWS JS
   rely on, or change, the shell's `AWS_PROFILE` or the CLI's default profile.
 - **Reads only.** Describe, list and get calls. Any change (create, update, delete, put,
   start, stop, invoke, deploy) is the human's: write it as **one** command with its profile,
-  region and blast radius and hand it over.
+  region and blast radius and hand it over. `references/read-verbs.md` lists what the guard
+  counts as a read; everything else asks (one change per command), and a subagent is denied.
+  Check a change without making it with `--dry-run` (EC2), `--dryrun` (`aws s3`) or
+  `--generate-cli-skeleton`. Read with the plain `aws` CLI: an `aws` call or SDK use
+  (`boto3`) inside `python3 -c`, `ssh`, `docker` or code piped into `sh` counts as a change.
 - **Never a credential.** Never print or read access keys, session tokens or SSO tokens, never
   open files under `~/.aws`, and never `configure get` a key. `awsx profiles` shows only the
   non-secret settings.

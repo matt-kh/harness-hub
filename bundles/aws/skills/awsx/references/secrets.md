@@ -58,6 +58,8 @@ Four classes, by what the guard does with them:
 | `datazone get-environment-credentials` | temporary credentials |
 | `deadline assume-fleet-role-for-*`, `deadline assume-queue-role-for-*` | temporary credentials |
 | `mwaa create-cli-token`, `mwaa create-web-login-token` | Airflow CLI / web tokens |
+| `quicksight get-dashboard-embed-url`, `get-session-embed-url`, `generate-embed-url-for-registered-user`, `generate-embed-url-for-anonymous-user` | an embed URL carrying a bearer session (anyone holding it is signed in) |
+| `emr-serverless get-dashboard-for-job-run` | a pre-signed dashboard URL (also creates it) |
 | `acm export-certificate` | a certificate's private key |
 | `apigateway get-api-key --include-value`, `apigateway get-api-keys --include-values` | API key values (the key `value` is not a secret-looking name, so `awsx redact` cannot mask it) |
 | `appsync list-api-keys` | API keys (the key id is the key) |
