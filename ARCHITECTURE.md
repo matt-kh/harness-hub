@@ -367,15 +367,21 @@ exit  : 0 always; malformed input → deny (fail closed)
 ```
 
 `bundles/core/guard/engine.sh` holds the input parsing, decision helpers (`allow`, `ask`,
-`deny`, `defer`, `pending_allow`, `human_decision`, `human_decision_defer`, `flush`) and the
-final flush.
+`deny`, `defer`, `human_decision`, `human_decision_defer`, `flush`), the `pending_allow`
+variable and the final flush. `pending_allow` is a variable assignment
+(`pending_allow="reason"`), not a function: the flush emits it as an allow after every section
+has run, unless a deny or a deferred ask came first.
 
 **Caller identity.** A non-empty `agent_id` sets `IN_SUBAGENT=true`; absent, empty or `null`
 leaves it `false` (`agent_type` is never read: Claude Code also sets it on the main thread of a
 session started with `--agent`). Human decisions — merge, approve, PR/MR, issue and ticket
 state — go through `human_decision` (deny when `IN_SUBAGENT`, else `ask`) or
 `human_decision_defer` (deny when `IN_SUBAGENT`, else `defer`), so the main thread carries one
-out only on the user's explicit, confirmed request. Only providers with `subagent_identity`
+out only on the user's explicit, confirmed request. Both take `REASON [SUBAGENT_NOTE]`: the
+subagent deny reason is `REASON — SUBAGENT_NOTE`, and without a note (or with an empty one) the
+default text about merges and PR/MR, issue and ticket state. The note lets a bundle use the same
+mechanism for its own human-approved actions (e.g. cloud changes) with a message that fits them;
+it must still say what to do instead. The main-thread ask or defer never shows the note. Only providers with `subagent_identity`
 (claude) send `agent_id`. Elsewhere the fallback is the ask path: on copilot and gemini the shim
 builds the envelope from scratch (no `agent_id`, fixtures `ask-agent-id`) and maps `ask`
 through `ask_as` (default deny) for every caller; on codex and opencode the guard is advisory.

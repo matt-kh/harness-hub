@@ -241,6 +241,15 @@ prints every one between your applied version and the new one.
   with no section in v1. `[owns] domains = ["product"]` is accepted now; it takes effect for
   the product skills once they land (no component yields by declaration yet).
 
+### Changed
+
+- **Guard: `human_decision` and `human_decision_defer` take an optional subagent note.** The
+  second argument replaces the default "a subagent never merges, approves or changes PR/MR,
+  issue or ticket state" text in the subagent deny reason, so a bundle can deny its own
+  human-approved actions (e.g. cloud changes) from a subagent with a message that fits them.
+  Existing callers pass no note and behave as before; the main thread still asks or defers. No
+  configuration or default decision changes.
+
 ## [0.2.0] - 2026-12-04
 
 0.2.0 is the first tagged release. It holds everything since the 0.1.0 snapshot of

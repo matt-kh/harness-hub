@@ -117,14 +117,18 @@ Read [ARCHITECTURE §3](ARCHITECTURE.md#3-bundles-bundlesname) first. Checklist:
 - [ ] Secrets are declared in `[requires.secrets.<id>]` by **path only**, with the tool that
       writes them and a `rotate` runbook. The bundle never reads them.
 - [ ] Guard rules in `guard.d/NN-<topic>.sh` use only the engine helpers (`allow`, `ask`,
-      `deny`, `defer`, `pending_allow`, `human_decision`, `human_decision_defer`); pick the
+      `deny`, `defer`, `human_decision`, `human_decision_defer`) and the `pending_allow`
+      variable (an assignment, `pending_allow="reason"`, not a function); pick the
       numeric prefix from the table in §3; every rule has a
       `# rule: <pattern> -> <decision> : <reason>` comment (feeds
       [hook-policy](docs/reference/hook-policy.md)).
 - [ ] Human decisions (merge, approve, PR/MR, issue or ticket state) go through
       `human_decision` / `human_decision_defer`, never a plain `ask`/`defer`: they deny a
       subagent caller and ask the main thread ([ARCHITECTURE §5](ARCHITECTURE.md#5-guard));
-      add rows for both callers (`T_AGENT`).
+      add rows for both callers (`T_AGENT`). The optional second argument, a subagent note
+      (`human_decision "REASON" "NOTE"`), replaces the default merge/state text in the
+      subagent deny, so a bundle can use the same mechanism for its own human-approved actions
+      (e.g. cloud changes); the note says what to do instead, and a `tr` row checks it.
 - [ ] `guard.d/tests.sh` has rows for every decision a rule can produce, **including the
       bypass attempts** you thought of (`sh -c`, `xargs`, `cd x &&`, env prefixes, quoting).
 - [ ] Every `[[manual_steps]]` has `why`, a click-path or command `how`, and a `verify`
