@@ -252,6 +252,160 @@ flat=$(printf '%s' "$cmd" | tr '\n' ' ' | tr -s ' ')
 flat_split=$(printf '%s' "$flat" | sed -E 's/[0-9]*[<>]&([0-9]+|-)/ /g; s/&>>?/>/g; s/>&/>/g')
 # shellcheck disable=SC2034  # read by the gh / glab sections
 flat_dq=$(printf '%s' "$flat_split" | tr -d "\"'\\\\")
+# flat_code: $flat minus literal text that the command only writes, so a rule that looks for a
+# command (sections 20 and 25) does not fire on a note, an issue comment or a commit message that
+# merely mentions one. Built from $cmd (newlines kept) by the awk below, a small quote-aware
+# matcher (not a shell parser) that drops text ONLY when all of this holds; otherwise
+# flat_code = $flat (fail closed):
+#   1. Every stage of the whole command (all clauses across ; & && || | and newlines) is a plain
+#      command word from a set that never runs anything: cat, tee, echo, printf (not -v), mkdir,
+#      cd, true, git / gh / glab with a built-in subcommand first (no global option such as -c,
+#      --config or -C, no alias or extension name). No VAR=x prefix, wrapper, path, quoted or
+#      $-word command, and with git / gh / glab present no tee and no > to anything but /dev/null.
+#   2. No ${, $(, backtick, unquoted ( ) { } or backslash (bar a heredoc delimiter), $'…', `#`
+#      inside a word, backslash-newline (outside a quoted heredoc body), /dev/tcp or /dev/udp,
+#      unbalanced quote or heredoc without its terminator line.
+# Then it drops exactly two things:
+#   - the body and terminator line of a heredoc with a QUOTED delimiter (<<'EOF', <<"EOF",
+#     <<\EOF, E"O"F): bash neither expands nor joins it, so it is literal text. Unquoted-delimiter
+#     bodies are always kept (bash expands $NAME and $( ) there);
+#   - a single-quoted argument of echo or printf.
+# The command's own words and redirection targets are never dropped (`cat <path> <<'EOF'` still
+# reads <path>). GUARD_CODE_ON=0 (set by the guard tests' reference build only) turns it off; the
+# rows prove no deny or ask row gets weaker with it on (bundles/core/guard/tests/lib.sh).
+GUARD_CODE_ON=1
+GUARD_CODE_AWK='
+function quit() { printf "%s", s; exit }
+function flush() { if (cur != "") { np++; P[np] = cur; PT[np] = "C"; cur = "" } }
+function cand(t, typ, g) { flush(); np++; P[np] = t; PT[np] = typ; PS[np] = g }
+function qtok(t,   k, e) { for (k = 1; k <= length(t); k++) { e = substr(t, k, 1); ST = ST ((e ~ /[A-Za-z0-9._\/-]/) ? e : M) } }
+# scan(T): judge one stage (words of T, quoted text masked as M); BAD = 1 unless rule 1 holds
+function scan(t,   na, a, k, w, cw, sub1, tgt) {
+  na = split(t, a, /[ \t]+/); cw = ""; sub1 = ""
+  for (k = 1; k <= na; k++) {
+    w = a[k]; if (w == "") continue
+    if (w ~ /^[0-9]*(<|>|&>)/) {                        # a redirection: judge its target
+      if (w ~ /^[0-9]*<<_$/) continue                    # heredoc marker
+      if (w ~ /^[0-9]*(<|<<<|>|>>|>[|]|&>|&>>|<>)$/) { k++; tgt = a[k] } else { tgt = w; sub(/^[0-9]*(<<<|<>|>>|>[|]|&>>|&>|<|>)/, "", tgt) }
+      if (w ~ />/ && tgt !~ /^(\/dev\/null|&[0-9]+|&-|[0-9]+)$/) WR = 1
+      continue
+    }
+    if (cw == "") {
+      if (index(w, M) || index(w, "$") || index(w, "/") || index(w, "=")) { BAD = 1; return }
+      if (w !~ /^(cat|tee|echo|printf|mkdir|cd|true|git|gh|glab)$/) { BAD = 1; return }
+      cw = w; if (w == "tee") TEE = 1; if (w ~ /^g/) GIT = 1
+      continue
+    }
+    if (cw == "printf" && w ~ /^-v/) { BAD = 1; return }
+    if (cw ~ /^(git|gh|glab)$/ && sub1 == "") {
+      sub1 = w
+      if (cw == "git" && w !~ /^(add|commit|tag|notes|status|log|diff|show|push|fetch|pull|switch|checkout|branch|stash|rebase|merge|reset|restore|rm|mv)$/) { BAD = 1; return }
+      if (cw == "gh" && w !~ /^(issue|pr|api|release|label|repo|run|search)$/) { BAD = 1; return }
+      if (cw == "glab" && w !~ /^(mr|issue|api|release|label|repo|ci)$/) { BAD = 1; return }
+    }
+  }
+  if (cw ~ /^(git|gh|glab)$/ && sub1 == "") BAD = 1
+  CWD = cw
+}
+function endst() { CWD = ""; scan(ST); CW[st] = CWD; st++; ST = "" }
+BEGIN { RS = "\001"; M = sprintf("%c", 4) }
+{ s = s (NR > 1 ? "\001" : "") $0 }
+END {
+  if (index(s, "/dev/tcp") || index(s, "/dev/udp")) quit()
+  n = length(s); i = 1; st = 1; ST = ""; cur = ""; np = 0; nh = 0; BAD = 0; WR = 0; TEE = 0; GIT = 0
+  while (i <= n) {
+    c = substr(s, i, 1); nx = substr(s, i + 1, 1); p = (i > 1) ? substr(s, i - 1, 1) : ""
+    if (c == "\\" || c == "`" || c ~ /[(){}]/) quit()
+    if (c == "$" && (nx == "(" || nx == "{" || nx == sq)) quit()
+    if (c == sq) {
+      j = i + 1; while (j <= n && substr(s, j, 1) != sq) j++
+      if (j > n) quit()
+      t = substr(s, i, j - i + 1)
+      if (index(t, "\\\n") || index(t, "${") || index(t, "$(") || index(t, "`")) quit()
+      qtok(t); cand(t, "Q", st); i = j + 1; continue
+    }
+    if (c == "\"") {
+      j = i + 1
+      while (j <= n) {
+        e = substr(s, j, 1)
+        if (e == "\\") { if (substr(s, j + 1, 1) == "\n") quit(); j += 2; continue }
+        if (e == "\"") break
+        if (e == "`" || (e == "$" && substr(s, j + 1, 1) ~ /[({]/)) quit()
+        j++
+      }
+      if (j > n) quit()
+      t = substr(s, i, j - i + 1); qtok(t); cur = cur t; i = j + 1; continue
+    }
+    if (c == "#") {
+      if (!(p == "" || p ~ /[ \t\n;&|]/)) quit()
+      j = i; while (j <= n && substr(s, j, 1) != "\n") j++
+      cur = cur substr(s, i, j - i); i = j; continue
+    }
+    if (c == "<" && nx == "<") {
+      if (substr(s, i + 2, 1) == "<") { cur = cur "<<<"; ST = ST " <<< "; i += 3; continue }
+      j = i + 2; hs = 0; q = 0; w = ""
+      if (substr(s, j, 1) == "-") { hs = 1; j++ }
+      while (j <= n && substr(s, j, 1) ~ /[ \t]/) j++
+      while (j <= n) {
+        e = substr(s, j, 1)
+        if (e ~ /[ \t\n;&|<>()]/) break
+        if (e == sq || e == "\"") {
+          q = 1; j++
+          while (j <= n && substr(s, j, 1) != e) { if (substr(s, j, 1) ~ /[\\$`\n]/) quit(); w = w substr(s, j, 1); j++ }
+          if (j > n) quit()
+          j++; continue
+        }
+        if (e == "\\") { q = 1; if (substr(s, j + 1, 1) ~ /[\n]/ || j + 1 > n) quit(); w = w substr(s, j + 1, 1); j += 2; continue }
+        if (e == "$" || e == "`") quit()
+        w = w e; j++
+      }
+      if (w == "") quit()
+      nh++; HW[nh] = w; HT[nh] = hs; HQ[nh] = q
+      cur = cur substr(s, i, j - i); ST = ST " <<_ "; i = j; continue
+    }
+    if (c == "\n") {
+      endst(); cur = cur c; i++
+      for (h = 1; h <= nh; h++) {
+        b0 = i; found = 0
+        while (i <= n) {
+          k = i; while (k <= n && substr(s, k, 1) != "\n") k++
+          line = substr(s, i, k - i); i = k + 1
+          if (HT[h]) sub(/^\t+/, "", line)
+          if (line == HW[h]) { found = 1; break }
+          if (!HQ[h] && line ~ /\\$/) quit()          # bash joins the next line: unparseable here
+        }
+        if (!found) quit()
+        t = substr(s, b0, i - b0)
+        if (HQ[h]) cand(t, "H", 0); else cur = cur t
+      }
+      nh = 0; continue
+    }
+    if (c == ";" || c == "|") { endst(); cur = cur c; i++; continue }
+    if (c == "&") {
+      if (p == ">" || p == "<" || nx == ">") { cur = cur c; ST = ST c; i++; continue }
+      endst(); cur = cur c; i++; continue
+    }
+    cur = cur c; ST = ST ((c == "\t") ? " " : c); i++
+  }
+  endst()
+  if (nh > 0 || BAD || (GIT && (TEE || WR))) quit()
+  flush(); out = ""
+  for (k = 1; k <= np; k++) {
+    if (PT[k] == "H" || (PT[k] == "Q" && CW[PS[k]] ~ /^(echo|printf)$/)) out = out " "
+    else out = out P[k]
+  }
+  printf "%s", out
+}'
+flat_code=$flat
+if [ "$GUARD_CODE_ON" = 1 ]; then
+  case "$cmd" in
+    *'<<'*|*echo*|*printf*)
+      if _gfc=$(printf '%s' "$cmd" | LC_ALL=C awk -v sq="'" "$GUARD_CODE_AWK" 2>/dev/null) && [ -n "$_gfc" ]; then
+        flat_code=$(printf '%s' "$_gfc" | tr '\n' ' ' | tr -s ' ')
+      fi ;;
+  esac
+fi
+unset _gfc
 cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 cwd_base=$(basename -- "${cwd:-/}")
 in_sub_worktree=false; printf '%s' "$cwd_base" | grep -qE '_[^/]*-sub-' && in_sub_worktree=true

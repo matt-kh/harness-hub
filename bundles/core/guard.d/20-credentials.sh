@@ -23,6 +23,9 @@ READER_RE='\b(cat|tac|less|more|bat|head|tail|nl|yq|jq|grep|rg|sed|awk|cut|pytho
 # ---- Credentials: file reads and secret env dumps deny ------------------------------
 # Clause-wise (split on ; & |, like READER_RE's [^;&|]*). The skills' CLIs (jira, glab, gdoc,
 # k8s) open their own credential files internally; invoking them never matches here.
+# Matched on $flat_code (engine.sh): a quoted-delimiter heredoc body or a single-quoted echo/printf
+# argument is not a read when every stage of the command is on the engine's never-executes list;
+# the command's own arguments (`cat <path> <<'EOF'`) and anything else still are.
 while IFS= read -r rawclause; do
   [ -n "$rawclause" ] || continue
   # spaces doubled so READER_RE's \s+ cannot swallow the boundary ENV_FILE_RE needs ('cat .env')
@@ -51,5 +54,5 @@ while IFS= read -r rawclause; do
     done
   fi
 done <<EOF
-$(printf '%s' "$flat" | tr ';&|' '\n\n\n')
+$(printf '%s' "$flat_code" | tr ';&|' '\n\n\n')
 EOF

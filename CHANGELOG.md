@@ -279,6 +279,36 @@ prints every one between your applied version and the new one.
   Existing callers pass no note and behave as before; the main thread still asks or defers. No
   configuration or default decision changes.
 
+### Fixed
+
+- **Guard: literal text that a command only writes is no longer read as a command in sections
+  20 and 25** (#123). A note, issue comment or commit message that only mentions a credential
+  path (`~/.aws`, `~/.ssh`, `~/.config/jira` …) or a kubeconfig, Secret or cluster-mutation
+  command (`aws eks update-kubeconfig`, `kubectl config use-context` …) was denied when it was
+  written with `cat > f <<'EOF'`, `gh issue comment N -F - <<'EOF'` or `echo '…' >> f`.
+  - The engine builds `$flat_code` from `$flat` and sections 20 and 25 match on it. Exactly
+    two things are dropped: the body of a heredoc with a **quoted** delimiter (`<<'EOF'`,
+    `<<"EOF"`, `<<\EOF`), which bash neither expands nor joins, and the **single-quoted**
+    arguments of `echo` / `printf`.
+  - They are dropped only when every stage of the whole command is `cat`, `tee`, `echo`,
+    `printf` (not `-v`), `mkdir`, `cd`, `true`, or `git` / `gh` / `glab` with a built-in
+    subcommand and no global option (`-c`, `-C`, `--config`). There may be no `VAR=x` prefix,
+    wrapper or path command, and with git, gh or glab present no `tee` and no `>` other than
+    to `/dev/null`.
+  - Anything else keeps the whole command matched as before: `${`, `$(`, a backtick, `$'…'`,
+    an unquoted `( ) { }` or backslash, a `#` inside a word, a backslash-newline, `/dev/tcp`,
+    `/dev/udp`, an unbalanced quote or an unterminated heredoc. The command's own arguments
+    are never dropped (`cat ~/.aws/credentials <<'EOF'` still denies).
+  - Still denied or asked: unquoted-delimiter bodies (`cat >> f <<EOF`, since bash expands
+    `$NAME` there), double-quoted `echo "…"` text, and any command with another program in it
+    (`… && sort f`).
+  - Every deny and ask row that holds `<<`, `echo` or `printf` is also run against a guard with
+    `$flat_code` set to `$flat`, and the test fails if the real decision is weaker. The core
+    suite also re-runs these rows under mawk and the other awks it finds.
+
+  **Migration:** none needed. No configuration changes. The only decisions that change are
+  the commands described above, which used to deny or ask and now pass.
+
 ## [0.2.0] - 2026-12-04
 
 0.2.0 is the first tagged release. It holds everything since the 0.1.0 snapshot of

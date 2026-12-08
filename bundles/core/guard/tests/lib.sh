@@ -70,10 +70,32 @@ t_input() {  # CWD CMD [SESSION] -> the hook input JSON every row helper sends (
     + (if $at != "" then {agent_type:$at} else {} end)'
 }
 
+# Differential sensor for the engine's $flat_code (text a data-only command writes, dropped before
+# sections 20 and 25 match): H_REF is the same guard with GUARD_CODE_ON=0, i.e. flat_code = $flat.
+# Every deny/ask row whose command could take that path (it holds <<, echo or printf) must decide
+# at least as strictly as the reference, so dropping text never weakens a deny or ask row.
+H_REF="$tjd/guard-ref.sh"
+sed 's/^GUARD_CODE_ON=1$/GUARD_CODE_ON=0/' "$H" > "$H_REF"
+if ! grep -q '^GUARD_CODE_ON=0$' "$H_REF"; then
+  fail=$((fail+1)); printf 'FAIL flat_code reference: no GUARD_CODE_ON=1 line in %s (engine.sh) — the differential rows cannot run\n' "$H"
+  H_REF=""
+fi
+t_rank() { case "$1" in deny) echo 3 ;; ask) echo 2 ;; pass) echo 1 ;; *) echo 0 ;; esac; }
+
 tc() {  # expected cwd command
-  local exp="$1" cwd="$2" cmd="$3" out d
+  local exp="$1" cwd="$2" cmd="$3" out d rd
   out=$(t_input "$cwd" "$cmd" | bash "$H")
   d=$(jq -r '.hookSpecificOutput.permissionDecision // "pass"' <<<"${out:-{\}}")
+  if [ -n "$H_REF" ] && { [ "$exp" = deny ] || [ "$exp" = ask ]; }; then
+    case "$cmd" in
+      *'<<'*|*echo*|*printf*)
+        rd=$(t_input "$cwd" "$cmd" | bash "$H_REF" | jq -r '.hookSpecificOutput.permissionDecision // "pass"' 2>/dev/null)
+        if [ "$(t_rank "$d")" -lt "$(t_rank "${rd:-pass}")" ]; then
+          fail=$((fail+1)); printf 'FAIL weaker than flat_code=$flat: got=%s reference=%s | [%s] %s\n' "$d" "$rd" "$(basename "$cwd")" "$cmd"
+          return 0
+        fi ;;
+    esac
+  fi
   if [ "$d" = "$exp" ]; then pass=$((pass+1)); printf 'PASS %-5s | [%s] %s\n' "$d" "$(basename "$cwd")" "$cmd"
   else fail=$((fail+1)); printf 'FAIL want=%s got=%s | [%s] %s\n   %s\n' "$exp" "$d" "$(basename "$cwd")" "$cmd" "$(jq -r '.hookSpecificOutput.permissionDecisionReason // ""' <<<"${out:-{\}}")"; fi
 }
