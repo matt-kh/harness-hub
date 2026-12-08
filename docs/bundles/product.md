@@ -31,8 +31,10 @@ Release notes, or a status update, from the MRs/PRs merged between two refs or d
 1. **Facts** (`scripts/release-facts.sh`, read-only, one JSON object): the provider from the
    origin host (`gh` for GitHub, `glab` for GitLab), the merged MRs/PRs in the range with their
    labels, the issues a PR closes (`closingIssuesReferences`, one `gh issue view` each), and
-   Jira keys in titles looked up with `jira get` (GitLab always, GitHub with `--jira`). A tag
-   bounds the range by its commit time, a date by whole UTC days. `--status-update` adds the
+   Jira keys in titles looked up with `jira get` (GitLab always, GitHub with `--jira`; tokens
+   such as `UTF-8` or `SHA-256` are skipped). Only merges into the default branch count
+   (`--base BRANCH` for a release branch). GitLab is read page by page, newest merge first. A
+   tag bounds the range by its commit time, a date by whole UTC days. `--status-update` adds the
    open MRs/PRs and the open items labelled `blocked`. A missing or unauthenticated CLI is a
    structured error that names the bundle or the login to run.
 2. **Judgement**: the agent writes a small JSON file (`references/notes-model.md`): a title,
@@ -41,13 +43,15 @@ Release notes, or a status update, from the MRs/PRs merged between two refs or d
 3. **Render** (`scripts/render-release-notes.py --check`, the only way the notes are made):
    items are filed under the first `product.release_notes.categories` label (config order)
    found on the MR/PR, a linked issue or a linked Jira issue's type, else under "Other
-   changes". Closing keywords become bare mentions (`--check` refuses them in the model).
+   changes" (labels compare case-insensitively). Closing keywords (the gitlab guard's set)
+   become bare mentions (`--check` refuses them in the model) and `@login` is written as code.
    Unknown refs, uncovered items, a stale range and blank summaries are refused.
 4. **Preview**: counts, what was left out and why, rewrites, warnings, the release commands
    that are yours, and the notes.
 5. **Publish**, only after your yes: as a Google Doc (`gdoc create`, which stamps
-   `agent_provenance=agent-created`; later revisions go only to that doc), or as a file on a
-   new branch delivered through a PR/MR labelled `agent-worked`.
+   `agent_provenance=agent-created`; later revisions go only to that doc), or as a new file
+   (never `CHANGELOG.md`; an existing path only after you agree) on a new branch delivered
+   through a PR/MR labelled `agent-worked`.
 
 It never creates a GitHub or GitLab release, never creates or pushes a tag and never sends
 mail: those stay yours, and the preview prints the commands. PR/MR bodies and issue text in
@@ -116,6 +120,8 @@ categories are used in the order written. Full descriptions:
 | `/write-release-notes` stops: `not authenticated` | the CLI has no login for the origin host | run the login command the message names |
 | `SINCE 'v1.2' is neither a tag or ref` | the tag is not in this clone | `git fetch --tags`, or pass a date `YYYY-MM-DD` |
 | `origin host ... is neither GitHub nor GitLab` | a self-hosted host the facts script cannot classify | set `github.host` or `gitlab.host` in `harness.toml`, or pass `--provider github` (or `gitlab`) |
+| `cannot resolve the default branch` | no `origin/HEAD` and the CLI did not say | `git remote set-head origin --auto`, or pass `--base BRANCH` |
+| `the origin URL carries a credential part with a '/'` | a token or user name with `/` embedded in the origin URL | set origin to an SSH or credential-free HTTPS URL |
 | A Jira key stays a plain mention | `jira` is not on PATH or `jira whoami` fails (a warning in the preview) | add the `jira` bundle, check `jira whoami` |
 | `render-release-notes: ... closing keyword` | a summary says `Fixes #12` | write the bare `#12` in the model and render again |
 | An item lands under "Other changes" | none of its labels (or its linked issues' labels or Jira type) is a configured category | label the MR/PR or issue, add the label to `product.release_notes.categories`, or set the item's `category` in the model |
@@ -206,7 +212,7 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 | sensor | doctor | `doctor_checks` | the product.* config is valid (product-config, lib/check-config.sh); a tracker bundle is guaranteed by any_of and its own doctor checks | `rules/77-product.md` |
 | sensor | doctor | `product-skills` | the write-release-notes skill is rendered (claude) | `skills/write-release-notes` |
 | sensor | test | `tests/run.sh` | lib/check-config.sh per input: valid defaults and overrides, unknown or missing model, bad bucket key or value, a version in two buckets, malformed or duplicate categories, empty or malformed PRD sections, blank headings, unparsable input, a jq failure; tests/unit/test_product.py runs the real templated doctor command against defaults.toml | `rules/77-product.md` |
-| sensor | test | `skills/write-release-notes/scripts/tests/run.sh` | release-facts.sh goldens against the stub kit (tests/stubs): GitHub with linked issues, GitLab with Jira keys, status updates, tag and date ranges, unauthenticated, CLI not installed, repository owns the skill, unknown provider, no origin, bad ranges and usage; stub-log invariants (read verbs only, never gdoc, no credential from the remote URL); render goldens (default and custom ordered categories, Jira issue type as a label, status update) and rejections (closing keyword, unknown ref, empty summary, uncovered item, stale range, shape, status mismatch), the rewrite without --check, refused error facts and config | `rules/77-product.md`, `skills/write-release-notes` |
+| sensor | test | `skills/write-release-notes/scripts/tests/run.sh` | release-facts.sh goldens against the stub kit (tests/stubs): GitHub with linked issues, GitLab with Jira keys (stoplist), status updates, tag and date ranges (merged:SINCE..UNTIL, impossible dates), default-branch base (origin/HEAD, gh repo view, --base; sub-branch merges excluded), GitLab paging (full pages, stop at the range start, --limit), UTC offsets and unparseable merged_at, the origin parse against rf_remote_norm (a '/' in the credential part refused), unauthenticated, CLI not installed, repository owns the skill, unknown provider, no origin, bad ranges and usage; stub-log invariants (read verbs only, never gdoc, no credential from the remote URL); render goldens (default and custom ordered categories, Jira issue type as a label, status update) and rejections (every closing form of the gitlab guard in title, highlights and summaries, the keyword set compared with its CLOSE_RE, unknown ref, empty summary, uncovered item, stale range, shape, status mismatch), the rewrite without --check, refused error facts and config | `rules/77-product.md`, `skills/write-release-notes` |
 | sensor | lint | `yields` | the rule's repository sentence and the skill's Step 0 paragraph | `rules/77-product.md`, `skills/write-release-notes` |
 
 **Not covered:** The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap, score or release-note summary is good stays judgement (human review of the preview). /write-release-notes: its facts and renderer are golden-tested against stubbed gh, glab and jira (read verbs only); its publish step (gdoc create, a file through a PR/MR) is sensed by the gdoc, github and gitlab sections, and that it never creates a release or a tag is guide-only beyond the release asks above. The taxonomy posture (label-gated: promptless writes go only to the agent-created doc or an agent-worked PR/MR) and function (workflow) also describe the planned skills, which arrive with their suites in later parts.

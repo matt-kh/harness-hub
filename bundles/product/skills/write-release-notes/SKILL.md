@@ -67,7 +67,7 @@ offer the most recent tag (`git describe --tags --abbrev=0`; none → ask for a 
 
 ```bash
 SCRATCH=$(mktemp -d)
-bash {{ provider.skills_dir }}/write-release-notes/scripts/release-facts.sh <since> [--until <ref|date>] [--status-update] > "$SCRATCH/facts.json"
+bash {{ provider.skills_dir }}/write-release-notes/scripts/release-facts.sh <since> [--until <ref|date>] [--base BRANCH] [--status-update] > "$SCRATCH/facts.json"
 jq '{provider, repo, repo_owns, range, n: (.items | length), errors, warnings}' "$SCRATCH/facts.json"
 ```
 
@@ -77,7 +77,9 @@ jq '{provider, repo, repo_owns, range, n: (.items | length), errors, warnings}' 
 - `warnings` → carry them into the preview (a full page, a Jira key not looked up).
 - Zero items → tell the user the range is empty and stop (offer a wider range).
 
-`--status-update` also reads open MRs/PRs (in progress) and open items labelled `blocked`
+Only MRs/PRs merged into the default branch count (origin/HEAD, else the CLI says); a release
+branch is given with `--base BRANCH`. `--status-update` also reads open MRs/PRs (in progress)
+and open items labelled `blocked`
 (`--blocked-label NAME` for another label). GitHub repositories that reference Jira keys in
 titles add `--jira`.
 
@@ -114,10 +116,13 @@ Step 3 → Step 4.
   `agent_provenance=agent-created`. Later revisions go only to that same agent-created doc
   (`gdoc import <ID> "$SCRATCH/out/notes.md"`); never import into or append to a human doc.
   Read it back (`gdoc export <ID> --md`) and give the user the link.
-- **File**: copy `notes.md` to the path the user names, on a new non-default branch, commit
-  (imperative subject, no ticket key, no closing keyword) and deliver it through a PR/MR
-  labelled `agent-worked` the way the repository delivers changes (`/work-ticket` when there is
-  a ticket). Never push to the default branch.
+- **File**: a **new** file only, at the path the user names (e.g. `docs/releases/v1.5.0.md`).
+  If that path already exists, ask before replacing it and replace it only on an explicit yes.
+  Never `CHANGELOG.md` (or another hand-kept changelog): the notes are a separate file the
+  human may fold in. Copy `notes.md` there on a new non-default branch, commit (imperative
+  subject, no ticket key, no closing keyword) and deliver it through a PR/MR labelled
+  `agent-worked` the way the repository delivers changes (`/work-ticket` when there is a
+  ticket). Never push to the default branch.
 
 ### Step 6 — Report
 The link or PR/MR, the counts, what was left out, and the human's next commands from the
