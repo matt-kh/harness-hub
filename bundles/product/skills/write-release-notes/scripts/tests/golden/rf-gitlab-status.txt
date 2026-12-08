@@ -5,6 +5,7 @@
   "provider": "gitlab",
   "host": "gitlab.example.com",
   "repo": "group/sub/repo",
+  "base": "main",
   "repo_owns": false,
   "range": {
     "since": "v1.0.0",
@@ -59,6 +60,18 @@
       "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/42",
       "body": "Implements the change.",
       "linked": []
+    },
+    {
+      "ref": "!43",
+      "number": 43,
+      "title": "Fix the export header",
+      "labels": [
+        "bug"
+      ],
+      "merged_at": "2026-02-15T00:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/43",
+      "body": "Implements the change.",
+      "linked": []
     }
   ],
   "open": [
@@ -95,12 +108,14 @@
   ],
   "errors": [],
   "warnings": [
+    "2 merged MR(s) without a parseable merged_at were left out; check them by hand",
     "jira get PROJ-124 failed: kept as a plain mention"
   ]
 }
 # calls:
 glab auth status --hostname gitlab.example.com
-glab mr list -R group/sub/repo --merged -F json --per-page 200
+glab repo view group/sub/repo -F json
+glab mr list -R group/sub/repo --merged --target-branch main --order merged_at --sort desc -F json -P 100 -p 1
 jira whoami
 jira get PROJ-123
 jira get PROJ-124

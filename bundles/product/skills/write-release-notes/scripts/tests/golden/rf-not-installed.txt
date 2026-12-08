@@ -5,6 +5,7 @@
   "provider": "github",
   "host": "github.com",
   "repo": "owner/repo",
+  "base": null,
   "repo_owns": false,
   "range": {
     "since": "v1.0.0",

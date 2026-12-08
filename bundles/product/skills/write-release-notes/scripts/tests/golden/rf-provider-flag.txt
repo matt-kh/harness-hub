@@ -5,6 +5,7 @@
   "provider": "gitlab",
   "host": "git.example.com",
   "repo": "team/repo",
+  "base": "main",
   "repo_owns": false,
   "range": {
     "since": "v1.0.0",
@@ -33,4 +34,5 @@
 }
 # calls:
 glab auth status --hostname git.example.com
-glab mr list -R team/repo --merged -F json --per-page 200
+glab repo view team/repo -F json
+glab mr list -R team/repo --merged --target-branch main --order merged_at --sort desc -F json -P 100 -p 1

@@ -10,28 +10,30 @@
    "web_url": "https://gitlab.example.com/group/sub/repo/-/issues/60"
   }
  ],
- "mr list -R group/sub/repo --merged -F json": [
+ "mr list -R group/sub/repo --merged --target-branch main --order merged_at --sort desc -F json -P 100 -p 1": [
   {
-   "description": "Implements the change.",
+   "description": "",
    "draft": false,
-   "iid": 40,
+   "iid": 37,
    "labels": [],
-   "merged_at": "2026-01-12T08:00:00.000Z",
+   "merged_at": "yesterday",
    "state": "merged",
-   "title": "PROJ-123 Add audit log",
-   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/40"
+   "target_branch": "main",
+   "title": "Garbled timestamp",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/37"
   },
   {
    "description": "Implements the change.",
    "draft": false,
-   "iid": 41,
+   "iid": 43,
    "labels": [
     "bug"
    ],
-   "merged_at": "2026-01-25T08:30:00.123Z",
+   "merged_at": "2026-02-15T00:00:00Z",
    "state": "merged",
-   "title": "Fix login timeout",
-   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/41"
+   "target_branch": "main",
+   "title": "Fix the export header",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/43"
   },
   {
    "description": "Implements the change.",
@@ -40,10 +42,46 @@
    "labels": [
     "maintenance"
    ],
-   "merged_at": "2026-02-01T00:00:00.000Z",
+   "merged_at": "2026-01-31T19:00:00-0500",
    "state": "merged",
+   "target_branch": "main",
    "title": "PROJ-124 Tidy the build scripts",
    "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/42"
+  },
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 41,
+   "labels": [
+    "bug"
+   ],
+   "merged_at": "2026-01-25T16:30:00.123+08:00",
+   "state": "merged",
+   "target_branch": "main",
+   "title": "Fix login timeout",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/41"
+  },
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 44,
+   "labels": [],
+   "merged_at": "2026-01-13T00:00:00Z",
+   "state": "merged",
+   "target_branch": "feature-sub-01-audit",
+   "title": "Sub part: audit table",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/44"
+  },
+  {
+   "description": "Implements the change.",
+   "draft": false,
+   "iid": 40,
+   "labels": [],
+   "merged_at": "2026-01-12T08:00:00.000Z",
+   "state": "merged",
+   "target_branch": "main",
+   "title": "PROJ-123 Add audit log",
+   "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/40"
   },
   {
    "description": "Implements the change.",
@@ -52,6 +90,7 @@
    "labels": [],
    "merged_at": "2026-01-05T00:00:00.000Z",
    "state": "merged",
+   "target_branch": "main",
    "title": "Older change",
    "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/39"
   },
@@ -62,6 +101,7 @@
    "labels": [],
    "merged_at": null,
    "state": "closed",
+   "target_branch": "main",
    "title": "Never merged",
    "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/38"
   }
@@ -85,5 +125,9 @@
    "title": "Upgrade the database",
    "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/51"
   }
- ]
+ ],
+ "repo view group/sub/repo -F json": {
+  "default_branch": "main",
+  "path_with_namespace": "group/sub/repo"
+ }
 }

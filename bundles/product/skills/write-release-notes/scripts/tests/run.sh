@@ -13,16 +13,23 @@ pd_init "$here"   # hermetic: HARNESS_CONFIG_JSON=/dev/null, empty HOME, stubbed
 
 # ------------------------------------------------------------------ release-facts.sh
 RP="$tmp/repos"
-mkrepo() {  # DIR URL [LAYOUT]: base commit 2026-01-01, v1.0.0 2026-01-10, v1.1.0 2026-02-10, HEAD 2026-03-01
+mkrepo() {  # DIR URL [LAYOUT] [head]: base commit 2026-01-01, v1.0.0 2026-01-10, v1.1.0 2026-02-10,
+            # HEAD 2026-03-01; `head` also sets origin/main and origin/HEAD (the default branch offline)
   pd_repo "$1" "$2" "${3:-}"
   pd_commit "$1" 2026-01-10T00:00:00Z v1.0.0
   pd_commit "$1" 2026-02-10T00:00:00Z v1.1.0
   pd_commit "$1" 2026-03-01T00:00:00Z
+  if [ "${4:-}" = head ]; then
+    pd_q git -C "$1" update-ref refs/remotes/origin/main HEAD
+    pd_q git -C "$1" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  fi
 }
-mkrepo "$RP/gh"   "git@github.com:owner/repo.git"
+mkrepo "$RP/gh"   "git@github.com:owner/repo.git" "" head
+mkrepo "$RP/ghapi" "git@github.com:owner/repo.git"
 mkrepo "$RP/gl"   "https://dev:not-a-token@gitlab.example.com/group/sub/repo.git/"  # pragma: allowlist secret (fake credential: must never reach the output)
 mkrepo "$RP/owns" "https://github.com/owner/repo" "$FIXT/repos/owns"
 mkrepo "$RP/odd"  "ssh://git@git.example.com:2222/team/repo.git"
+mkrepo "$RP/slash" "https://dev/ops:not-a-token@git.example.com/owner/repo.git"  # pragma: allowlist secret (fake credential with a '/')
 pd_repo "$RP/none" ""
 
 pd_run rf-github              0 -            "$RP/gh"   "$RF" v1.0.0
@@ -47,12 +54,20 @@ pd_run rf-unknown-tag         1 -            "$RP/gh"   "$RF" v9.9.9
 pd_run rf-until-before-since  1 -            "$RP/gh"   "$RF" v1.1.0 --until v1.0.0
 pd_run rf-usage               1 -            "$RP/gh"   "$RF"
 pd_run rf-bad-option          1 -            "$RP/gh"   "$RF" v1.0.0 --publish
+pd_run rf-github-default-api  0 -            "$RP/ghapi" "$RF" v1.0.0 --until v1.1.0
+pd_run rf-base-override       0 -            "$RP/gh"   "$RF" v1.0.0 --base feature-sub-01-csv
+pd_run rf-gitlab-paged        0 gl-paged     "$RP/gl"   "$RF" v1.0.0 --until v1.1.0
+pd_run rf-gitlab-page-stop    0 gl-page-stop "$RP/gl"   "$RF" v1.0.0
+pd_run rf-gitlab-limit        0 gl-limit     "$RP/gl"   "$RF" v1.0.0 --limit 100
+pd_run rf-impossible-date     1 -            "$RP/gh"   "$RF" 2026-02-31
+pd_run rf-empty-until         1 -            "$RP/gh"   "$RF" v1.0.0 --until ""
+pd_run rf-slash-credential    0 -            "$RP/slash" "$RF" v1.0.0
 
 A="$tmp/calls.all"
-bad=$(grep '^gh ' "$A" | grep -vE '^gh (auth status --hostname [^ ]+|pr list -R [^ ]+ --state (merged --search merged:[^ ]+|open) --json [^ ]+ --limit [0-9]+|issue view [0-9]+ -R [^ ]+ --json [^ ]+|issue list -R [^ ]+ --state open --label [^ ]+ --json [^ ]+ --limit [0-9]+)$' | head -3)
-ck "release-facts: gh calls are reads (auth status, pr list, issue view, issue list)${bad:+ — $bad}" [ -z "$bad" ]
-bad=$(grep '^glab ' "$A" | grep -vE '^glab (auth status --hostname [^ ]+|mr list -R [^ ]+( --merged)? -F json --per-page [0-9]+|issue list -R [^ ]+ --label [^ ]+ -F json --per-page [0-9]+)$' | head -3)
-ck "release-facts: glab calls are reads (auth status, mr list, issue list)${bad:+ — $bad}" [ -z "$bad" ]
+bad=$(grep '^gh ' "$A" | grep -vE '^gh (auth status --hostname [^ ]+|repo view [^ ]+ --json defaultBranchRef|pr list -R [^ ]+ --state (merged --base [^ ]+ --search merged:[^ ]+|open) --json [^ ]+ --limit [0-9]+|issue view [0-9]+ -R [^ ]+ --json [^ ]+|issue list -R [^ ]+ --state open --label [^ ]+ --json [^ ]+ --limit [0-9]+)$' | head -3)
+ck "release-facts: gh calls are reads (auth status, repo view, pr list, issue view, issue list)${bad:+ — $bad}" [ -z "$bad" ]
+bad=$(grep '^glab ' "$A" | grep -vE '^glab (auth status --hostname [^ ]+|repo view [^ ]+ -F json|mr list -R [^ ]+ --merged --target-branch [^ ]+ --order merged_at --sort desc -F json -P 100 -p [0-9]+|mr list -R [^ ]+ -F json --per-page [0-9]+|issue list -R [^ ]+ --label [^ ]+ -F json --per-page [0-9]+)$' | head -3)
+ck "release-facts: glab calls are reads (auth status, repo view, mr list, issue list)${bad:+ — $bad}" [ -z "$bad" ]
 bad=$(grep '^jira ' "$A" | grep -vE '^jira (whoami|get [A-Z][A-Z0-9]*-[0-9]+)$' | head -3)
 ck "release-facts: jira calls are whoami and get${bad:+ — $bad}" [ -z "$bad" ]
 ck "release-facts: never calls gdoc" sh -c "! grep -q '^gdoc ' '$A'"
@@ -68,6 +83,58 @@ ck "release-facts: dates are whole UTC days (2026-01-20 .. 2026-02-05)" \
 ck "release-facts: a missing gh is a structured error naming the bundle" \
   [ "$(jq -r '.errors[0].code + " " + (.errors[0].message | test("github bundle") | tostring)' "$tmp/rf-not-installed.out")" = "not-installed true" ]
 ck "release-facts: an owned repository reads nothing" [ ! -s "$tmp/run/rf-repo-owns/calls" ]
+ck "release-facts: GitHub searches merged:SINCE..UNTIL when --until is set" \
+  grep -q -- '--search merged:2026-01-10T00:00:00Z\.\.2026-02-10T00:00:00Z ' "$tmp/run/rf-tag-range/calls"
+ck "release-facts: GitHub date range searches merged:DATE..DATE" grep -q -- '--search merged:2026-01-20\.\.2026-02-05 ' "$tmp/run/rf-date-range/calls"
+ck "release-facts: a PR merged into a sub branch never counts (#15)" \
+  sh -c "! jq -e '.items[] | select(.ref == \"#15\")' '$tmp/rf-github.out' >/dev/null"
+ck "release-facts: --base selects that branch's merges only" [ "$(jq -c '[.items[].ref]' "$tmp/rf-base-override.out")" = '["#15"]' ]
+ck "release-facts: without origin/HEAD the default branch comes from gh repo view" \
+  sh -c "grep -q '^gh repo view owner/repo ' '$tmp/run/rf-github-default-api/calls' && [ \"\$(jq -r .base '$tmp/rf-github-default-api.out')\" = main ]"
+ck "release-facts: GitLab MRs into a sub branch never count, --until bounds the range (!43, !44 out)" \
+  [ "$(jq -c '[.items[].ref]' "$tmp/rf-gitlab-jira.out")" = '["!40","!41","!42"]' ]
+ck "release-facts: GitLab merged_at offsets are normalised to UTC" \
+  [ "$(jq -c '[.items[].merged_at]' "$tmp/rf-gitlab-jira.out")" = '["2026-01-12T08:00:00Z","2026-01-25T08:30:00Z","2026-02-01T00:00:00Z"]' ]
+ck "release-facts: rows without a parseable merged_at are counted in a warning" \
+  grep -q '"2 merged MR(s) without a parseable merged_at were left out' "$tmp/rf-gitlab-jira.out"
+ck "release-facts: a full GitLab page reads the next one (101 in range)" \
+  sh -c "grep -q -- ' -p 2\$' '$tmp/run/rf-gitlab-paged/calls' && [ \"\$(jq '.items | length' '$tmp/rf-gitlab-paged.out')\" = 101 ]"
+ck "release-facts: a full page reaching back past SINCE stops paging" sh -c "! grep -q -- ' -p 2\$' '$tmp/run/rf-gitlab-page-stop/calls'"
+ck "release-facts: --limit reached on a full page is a warning, no further page" \
+  sh -c "! grep -q -- ' -p 2\$' '$tmp/run/rf-gitlab-limit/calls' && grep -q 'read 100 merged MRs (--limit 100)' '$tmp/rf-gitlab-limit.out'"
+ck "release-facts: impossible dates are refused" grep -q "SINCE '2026-02-31' is neither" "$tmp/rf-impossible-date.out"
+ck "release-facts: an empty --until is a usage error" grep -q '"--until needs a ref or a date' "$tmp/rf-empty-until.out"
+ck "release-facts: a credential part with a '/' is refused, never printed" \
+  sh -c "grep -q '\"bad-origin\"' '$tmp/rf-slash-credential.out' && ! grep -rq 'ops:not' '$tmp/run/rf-slash-credential'"
+ck "release-facts: Jira stoplist tokens are never looked up (UTF-8, SHA-256)" sh -c "! grep -qE '^jira get (UTF|SHA)-' '$A'"
+# the origin parse gives the host/path rf_remote_norm (ticket-workflow repo-facts.sh) gives
+rfsh="$here/../../../../../ticket-workflow/skills/work-ticket/scripts/lib/repo-facts.sh"
+pr_repo="$tmp/parse"; pd_repo "$pr_repo" "git@example.com:x/y.git"
+while IFS='|' read -r url want; do
+  case "$url" in ''|'#'*) continue ;; esac
+  # fake passwords are spliced in here so no literal user:password@host sits in this file
+  url=${url/@TOK@/not-a-token}; url=${url/@PW@/p@ss}
+  got=$(bash "$RF" --parse-remote "$url" 2>/dev/null)
+  ref=""; if [ -f "$rfsh" ]; then
+    git -C "$pr_repo" remote set-url origin "$url"
+    ref=$(cd "$pr_repo" && HARNESS_CONFIG_JSON=/dev/null bash -c '. "$1"; rf_remote_id "$(rf_root)"' _ "$rfsh" 2>/dev/null)
+  fi
+  label=$(printf '%s' "$url" | sed -E 's#://[^/@]*@#://***@#')
+  ck "release-facts: --parse-remote $label -> $want${ref:+ (rf_remote_norm: $ref)}" \
+    sh -c '[ "$1" = "$2" ] && { [ -z "$3" ] || [ "$3" = "$2" ]; }' _ "$got" "$want" "$ref"
+done <<'URLS'
+ssh://git@git.example.com:2222/team/repo.git|git.example.com/team/repo
+git@gitlab.example.com:group/sub/repo.git|gitlab.example.com/group/sub/repo
+https://dev:@TOK@@gitlab.example.com/group/repo.git/|gitlab.example.com/group/repo
+https://dev:@PW@@gitlab.example.com/group/repo.git|gitlab.example.com/group/repo
+https://github.com:443/owner/repo|github.com/owner/repo
+ssh://git@ssh.github.com:443/owner/repo.git|github.com/owner/repo
+HTTPS://WWW.GitHub.com/owner/repo|github.com/owner/repo
+git.example.com:/srv/git/repo.git|git.example.com/srv/git/repo
+URLS
+bash "$RF" --parse-remote "https://u/x:tok@host.example.com/g/r" > "$tmp/slash.out" 2>&1; rc=$?
+ck "release-facts: --parse-remote refuses a '/' in the credential part (rc 2, nothing echoed)" \
+  sh -c '[ "$1" = 2 ] && ! grep -q tok "$2"' _ "$rc" "$tmp/slash.out"
 
 # ------------------------------------------------------------------ render-release-notes.py
 # rr NAME FACTS-CASE MODEL [CONFIG] [ARGS...]: render with --check into golden/render-NAME/

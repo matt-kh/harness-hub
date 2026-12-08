@@ -5,6 +5,7 @@
   "provider": "github",
   "host": "github.com",
   "repo": "owner/repo",
+  "base": "main",
   "repo_owns": false,
   "range": {
     "since": "v1.0.0",
@@ -41,7 +42,7 @@
     {
       "ref": "#11",
       "number": 11,
-      "title": "Fix crash on empty input",
+      "title": "Fix crash on empty UTF-8 input (SHA-256 check)",
       "labels": [],
       "merged_at": "2026-01-20T00:00:00Z",
       "url": "https://github.com/owner/repo/pull/11",
@@ -153,7 +154,7 @@
 }
 # calls:
 gh auth status --hostname github.com
-gh pr list -R owner/repo --state merged --search merged:>2026-01-10T00:00:00Z --json number,title,labels,mergedAt,url,body,closingIssuesReferences --limit 200
+gh pr list -R owner/repo --state merged --base main --search merged:>2026-01-10T00:00:00Z --json number,title,labels,mergedAt,url,body,closingIssuesReferences,baseRefName --limit 200
 gh issue view 7 -R other/lib --json number,title,labels,state,url
 gh issue view 5 -R owner/repo --json number,title,labels,state,url
 gh issue view 6 -R owner/repo --json number,title,labels,state,url

@@ -5,6 +5,7 @@
   "provider": "gitlab",
   "host": "gitlab.example.com",
   "repo": "group/sub/repo",
+  "base": null,
   "repo_owns": false,
   "range": {
     "since": "v1.0.0",

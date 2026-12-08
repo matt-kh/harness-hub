@@ -5,6 +5,7 @@
   "provider": null,
   "host": null,
   "repo": null,
+  "base": null,
   "repo_owns": false,
   "range": {
     "since": null,
@@ -19,7 +20,7 @@
     {
       "source": "release-facts",
       "code": "usage",
-      "message": "SINCE is missing; usage: release-facts.sh SINCE(tag|YYYY-MM-DD) [--until REF|YYYY-MM-DD] [--status-update] [--blocked-label NAME] [--provider github|gitlab] [--jira] [--limit N]"
+      "message": "SINCE is missing; usage: release-facts.sh SINCE(tag|YYYY-MM-DD) [--until REF|YYYY-MM-DD] [--base BRANCH] [--status-update] [--blocked-label NAME] [--provider github|gitlab] [--jira] [--limit N]"
     }
   ],
   "warnings": []

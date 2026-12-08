@@ -4,6 +4,7 @@ Range: v1.0.0 to v1.1.0; 3 merged item(s) in the facts, 3 in the notes, 0 left o
 
 ## Warnings from the facts
 
+- 2 merged MR(s) without a parseable merged_at were left out; check them by hand
 - jira get PROJ-124 failed: kept as a plain mention
 
 ## The human's decisions (never run by the agent)

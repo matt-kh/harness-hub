@@ -1,0 +1,1016 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "provider": "gitlab",
+  "host": "gitlab.example.com",
+  "repo": "group/sub/repo",
+  "base": "main",
+  "repo_owns": false,
+  "range": {
+    "since": "v1.0.0",
+    "since_kind": "ref",
+    "since_at": "2026-01-10T00:00:00Z",
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [
+    {
+      "ref": "!1098",
+      "number": 1098,
+      "title": "Change 98",
+      "labels": [],
+      "merged_at": "2026-02-05T21:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1098",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1097",
+      "number": 1097,
+      "title": "Change 97",
+      "labels": [],
+      "merged_at": "2026-02-05T22:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1097",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1096",
+      "number": 1096,
+      "title": "Change 96",
+      "labels": [],
+      "merged_at": "2026-02-05T23:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1096",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1095",
+      "number": 1095,
+      "title": "Change 95",
+      "labels": [],
+      "merged_at": "2026-02-06T00:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1095",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1094",
+      "number": 1094,
+      "title": "Change 94",
+      "labels": [],
+      "merged_at": "2026-02-06T01:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1094",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1093",
+      "number": 1093,
+      "title": "Change 93",
+      "labels": [],
+      "merged_at": "2026-02-06T02:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1093",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1092",
+      "number": 1092,
+      "title": "Change 92",
+      "labels": [],
+      "merged_at": "2026-02-06T03:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1092",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1091",
+      "number": 1091,
+      "title": "Change 91",
+      "labels": [],
+      "merged_at": "2026-02-06T04:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1091",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1090",
+      "number": 1090,
+      "title": "Change 90",
+      "labels": [],
+      "merged_at": "2026-02-06T05:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1090",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1089",
+      "number": 1089,
+      "title": "Change 89",
+      "labels": [],
+      "merged_at": "2026-02-06T06:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1089",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1088",
+      "number": 1088,
+      "title": "Change 88",
+      "labels": [],
+      "merged_at": "2026-02-06T07:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1088",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1087",
+      "number": 1087,
+      "title": "Change 87",
+      "labels": [],
+      "merged_at": "2026-02-06T08:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1087",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1086",
+      "number": 1086,
+      "title": "Change 86",
+      "labels": [],
+      "merged_at": "2026-02-06T09:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1086",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1085",
+      "number": 1085,
+      "title": "Change 85",
+      "labels": [],
+      "merged_at": "2026-02-06T10:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1085",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1084",
+      "number": 1084,
+      "title": "Change 84",
+      "labels": [],
+      "merged_at": "2026-02-06T11:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1084",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1083",
+      "number": 1083,
+      "title": "Change 83",
+      "labels": [],
+      "merged_at": "2026-02-06T12:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1083",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1082",
+      "number": 1082,
+      "title": "Change 82",
+      "labels": [],
+      "merged_at": "2026-02-06T13:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1082",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1081",
+      "number": 1081,
+      "title": "Change 81",
+      "labels": [],
+      "merged_at": "2026-02-06T14:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1081",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1080",
+      "number": 1080,
+      "title": "Change 80",
+      "labels": [],
+      "merged_at": "2026-02-06T15:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1080",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1079",
+      "number": 1079,
+      "title": "Change 79",
+      "labels": [],
+      "merged_at": "2026-02-06T16:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1079",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1078",
+      "number": 1078,
+      "title": "Change 78",
+      "labels": [],
+      "merged_at": "2026-02-06T17:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1078",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1077",
+      "number": 1077,
+      "title": "Change 77",
+      "labels": [],
+      "merged_at": "2026-02-06T18:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1077",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1076",
+      "number": 1076,
+      "title": "Change 76",
+      "labels": [],
+      "merged_at": "2026-02-06T19:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1076",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1075",
+      "number": 1075,
+      "title": "Change 75",
+      "labels": [],
+      "merged_at": "2026-02-06T20:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1075",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1074",
+      "number": 1074,
+      "title": "Change 74",
+      "labels": [],
+      "merged_at": "2026-02-06T21:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1074",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1073",
+      "number": 1073,
+      "title": "Change 73",
+      "labels": [],
+      "merged_at": "2026-02-06T22:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1073",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1072",
+      "number": 1072,
+      "title": "Change 72",
+      "labels": [],
+      "merged_at": "2026-02-06T23:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1072",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1071",
+      "number": 1071,
+      "title": "Change 71",
+      "labels": [],
+      "merged_at": "2026-02-07T00:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1071",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1070",
+      "number": 1070,
+      "title": "Change 70",
+      "labels": [],
+      "merged_at": "2026-02-07T01:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1070",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1069",
+      "number": 1069,
+      "title": "Change 69",
+      "labels": [],
+      "merged_at": "2026-02-07T02:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1069",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1068",
+      "number": 1068,
+      "title": "Change 68",
+      "labels": [],
+      "merged_at": "2026-02-07T03:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1068",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1067",
+      "number": 1067,
+      "title": "Change 67",
+      "labels": [],
+      "merged_at": "2026-02-07T04:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1067",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1066",
+      "number": 1066,
+      "title": "Change 66",
+      "labels": [],
+      "merged_at": "2026-02-07T05:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1066",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1065",
+      "number": 1065,
+      "title": "Change 65",
+      "labels": [],
+      "merged_at": "2026-02-07T06:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1065",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1064",
+      "number": 1064,
+      "title": "Change 64",
+      "labels": [],
+      "merged_at": "2026-02-07T07:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1064",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1063",
+      "number": 1063,
+      "title": "Change 63",
+      "labels": [],
+      "merged_at": "2026-02-07T08:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1063",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1062",
+      "number": 1062,
+      "title": "Change 62",
+      "labels": [],
+      "merged_at": "2026-02-07T09:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1062",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1061",
+      "number": 1061,
+      "title": "Change 61",
+      "labels": [],
+      "merged_at": "2026-02-07T10:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1061",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1060",
+      "number": 1060,
+      "title": "Change 60",
+      "labels": [],
+      "merged_at": "2026-02-07T11:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1060",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1059",
+      "number": 1059,
+      "title": "Change 59",
+      "labels": [],
+      "merged_at": "2026-02-07T12:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1059",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1058",
+      "number": 1058,
+      "title": "Change 58",
+      "labels": [],
+      "merged_at": "2026-02-07T13:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1058",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1057",
+      "number": 1057,
+      "title": "Change 57",
+      "labels": [],
+      "merged_at": "2026-02-07T14:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1057",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1056",
+      "number": 1056,
+      "title": "Change 56",
+      "labels": [],
+      "merged_at": "2026-02-07T15:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1056",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1055",
+      "number": 1055,
+      "title": "Change 55",
+      "labels": [],
+      "merged_at": "2026-02-07T16:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1055",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1054",
+      "number": 1054,
+      "title": "Change 54",
+      "labels": [],
+      "merged_at": "2026-02-07T17:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1054",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1053",
+      "number": 1053,
+      "title": "Change 53",
+      "labels": [],
+      "merged_at": "2026-02-07T18:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1053",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1052",
+      "number": 1052,
+      "title": "Change 52",
+      "labels": [],
+      "merged_at": "2026-02-07T19:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1052",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1051",
+      "number": 1051,
+      "title": "Change 51",
+      "labels": [],
+      "merged_at": "2026-02-07T20:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1051",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1050",
+      "number": 1050,
+      "title": "Change 50",
+      "labels": [],
+      "merged_at": "2026-02-07T21:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1050",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1049",
+      "number": 1049,
+      "title": "Change 49",
+      "labels": [],
+      "merged_at": "2026-02-07T22:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1049",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1048",
+      "number": 1048,
+      "title": "Change 48",
+      "labels": [],
+      "merged_at": "2026-02-07T23:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1048",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1047",
+      "number": 1047,
+      "title": "Change 47",
+      "labels": [],
+      "merged_at": "2026-02-08T00:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1047",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1046",
+      "number": 1046,
+      "title": "Change 46",
+      "labels": [],
+      "merged_at": "2026-02-08T01:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1046",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1045",
+      "number": 1045,
+      "title": "Change 45",
+      "labels": [],
+      "merged_at": "2026-02-08T02:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1045",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1044",
+      "number": 1044,
+      "title": "Change 44",
+      "labels": [],
+      "merged_at": "2026-02-08T03:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1044",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1043",
+      "number": 1043,
+      "title": "Change 43",
+      "labels": [],
+      "merged_at": "2026-02-08T04:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1043",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1042",
+      "number": 1042,
+      "title": "Change 42",
+      "labels": [],
+      "merged_at": "2026-02-08T05:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1042",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1041",
+      "number": 1041,
+      "title": "Change 41",
+      "labels": [],
+      "merged_at": "2026-02-08T06:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1041",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1040",
+      "number": 1040,
+      "title": "Change 40",
+      "labels": [],
+      "merged_at": "2026-02-08T07:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1040",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1039",
+      "number": 1039,
+      "title": "Change 39",
+      "labels": [],
+      "merged_at": "2026-02-08T08:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1039",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1038",
+      "number": 1038,
+      "title": "Change 38",
+      "labels": [],
+      "merged_at": "2026-02-08T09:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1038",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1037",
+      "number": 1037,
+      "title": "Change 37",
+      "labels": [],
+      "merged_at": "2026-02-08T10:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1037",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1036",
+      "number": 1036,
+      "title": "Change 36",
+      "labels": [],
+      "merged_at": "2026-02-08T11:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1036",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1035",
+      "number": 1035,
+      "title": "Change 35",
+      "labels": [],
+      "merged_at": "2026-02-08T12:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1035",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1034",
+      "number": 1034,
+      "title": "Change 34",
+      "labels": [],
+      "merged_at": "2026-02-08T13:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1034",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1033",
+      "number": 1033,
+      "title": "Change 33",
+      "labels": [],
+      "merged_at": "2026-02-08T14:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1033",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1032",
+      "number": 1032,
+      "title": "Change 32",
+      "labels": [],
+      "merged_at": "2026-02-08T15:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1032",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1031",
+      "number": 1031,
+      "title": "Change 31",
+      "labels": [],
+      "merged_at": "2026-02-08T16:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1031",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1030",
+      "number": 1030,
+      "title": "Change 30",
+      "labels": [],
+      "merged_at": "2026-02-08T17:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1030",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1029",
+      "number": 1029,
+      "title": "Change 29",
+      "labels": [],
+      "merged_at": "2026-02-08T18:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1029",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1028",
+      "number": 1028,
+      "title": "Change 28",
+      "labels": [],
+      "merged_at": "2026-02-08T19:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1028",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1027",
+      "number": 1027,
+      "title": "Change 27",
+      "labels": [],
+      "merged_at": "2026-02-08T20:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1027",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1026",
+      "number": 1026,
+      "title": "Change 26",
+      "labels": [],
+      "merged_at": "2026-02-08T21:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1026",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1025",
+      "number": 1025,
+      "title": "Change 25",
+      "labels": [],
+      "merged_at": "2026-02-08T22:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1025",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1024",
+      "number": 1024,
+      "title": "Change 24",
+      "labels": [],
+      "merged_at": "2026-02-08T23:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1024",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1023",
+      "number": 1023,
+      "title": "Change 23",
+      "labels": [],
+      "merged_at": "2026-02-09T00:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1023",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1022",
+      "number": 1022,
+      "title": "Change 22",
+      "labels": [],
+      "merged_at": "2026-02-09T01:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1022",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1021",
+      "number": 1021,
+      "title": "Change 21",
+      "labels": [],
+      "merged_at": "2026-02-09T02:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1021",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1020",
+      "number": 1020,
+      "title": "Change 20",
+      "labels": [],
+      "merged_at": "2026-02-09T03:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1020",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1019",
+      "number": 1019,
+      "title": "Change 19",
+      "labels": [],
+      "merged_at": "2026-02-09T04:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1019",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1018",
+      "number": 1018,
+      "title": "Change 18",
+      "labels": [],
+      "merged_at": "2026-02-09T05:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1018",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1017",
+      "number": 1017,
+      "title": "Change 17",
+      "labels": [],
+      "merged_at": "2026-02-09T06:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1017",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1016",
+      "number": 1016,
+      "title": "Change 16",
+      "labels": [],
+      "merged_at": "2026-02-09T07:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1016",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1015",
+      "number": 1015,
+      "title": "Change 15",
+      "labels": [],
+      "merged_at": "2026-02-09T08:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1015",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1014",
+      "number": 1014,
+      "title": "Change 14",
+      "labels": [],
+      "merged_at": "2026-02-09T09:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1014",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1013",
+      "number": 1013,
+      "title": "Change 13",
+      "labels": [],
+      "merged_at": "2026-02-09T10:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1013",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1012",
+      "number": 1012,
+      "title": "Change 12",
+      "labels": [],
+      "merged_at": "2026-02-09T11:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1012",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1011",
+      "number": 1011,
+      "title": "Change 11",
+      "labels": [],
+      "merged_at": "2026-02-09T12:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1011",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1010",
+      "number": 1010,
+      "title": "Change 10",
+      "labels": [],
+      "merged_at": "2026-02-09T13:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1010",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1009",
+      "number": 1009,
+      "title": "Change 9",
+      "labels": [],
+      "merged_at": "2026-02-09T14:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1009",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1008",
+      "number": 1008,
+      "title": "Change 8",
+      "labels": [],
+      "merged_at": "2026-02-09T15:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1008",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1007",
+      "number": 1007,
+      "title": "Change 7",
+      "labels": [],
+      "merged_at": "2026-02-09T16:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1007",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1006",
+      "number": 1006,
+      "title": "Change 6",
+      "labels": [],
+      "merged_at": "2026-02-09T17:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1006",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1005",
+      "number": 1005,
+      "title": "Change 5",
+      "labels": [],
+      "merged_at": "2026-02-09T18:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1005",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1004",
+      "number": 1004,
+      "title": "Change 4",
+      "labels": [],
+      "merged_at": "2026-02-09T19:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1004",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1003",
+      "number": 1003,
+      "title": "Change 3",
+      "labels": [],
+      "merged_at": "2026-02-09T20:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1003",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1002",
+      "number": 1002,
+      "title": "Change 2",
+      "labels": [],
+      "merged_at": "2026-02-09T21:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1002",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1001",
+      "number": 1001,
+      "title": "Change 1",
+      "labels": [],
+      "merged_at": "2026-02-09T22:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1001",
+      "body": "Implements the change.",
+      "linked": []
+    },
+    {
+      "ref": "!1000",
+      "number": 1000,
+      "title": "Change 0",
+      "labels": [],
+      "merged_at": "2026-02-09T23:00:00Z",
+      "url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/1000",
+      "body": "Implements the change.",
+      "linked": []
+    }
+  ],
+  "errors": [],
+  "warnings": []
+}
+# calls:
+glab auth status --hostname gitlab.example.com
+glab repo view group/sub/repo -F json
+glab mr list -R group/sub/repo --merged --target-branch main --order merged_at --sort desc -F json -P 100 -p 1

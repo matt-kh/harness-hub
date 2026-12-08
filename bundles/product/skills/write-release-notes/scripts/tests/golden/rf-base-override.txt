@@ -1,0 +1,37 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "provider": "github",
+  "host": "github.com",
+  "repo": "owner/repo",
+  "base": "feature-sub-01-csv",
+  "repo_owns": false,
+  "range": {
+    "since": "v1.0.0",
+    "since_kind": "ref",
+    "since_at": "2026-01-10T00:00:00Z",
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [
+    {
+      "ref": "#15",
+      "number": 15,
+      "title": "Sub part: CSV writer",
+      "labels": [
+        "enhancement"
+      ],
+      "merged_at": "2026-01-16T00:00:00Z",
+      "url": "https://github.com/owner/repo/pull/15",
+      "body": "",
+      "linked": []
+    }
+  ],
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gh auth status --hostname github.com
+gh pr list -R owner/repo --state merged --base feature-sub-01-csv --search merged:>2026-01-10T00:00:00Z --json number,title,labels,mergedAt,url,body,closingIssuesReferences,baseRefName --limit 200

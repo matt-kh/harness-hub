@@ -5,6 +5,7 @@
   "provider": null,
   "host": null,
   "repo": null,
+  "base": null,
   "repo_owns": false,
   "range": {
     "since": "v9.9.9",

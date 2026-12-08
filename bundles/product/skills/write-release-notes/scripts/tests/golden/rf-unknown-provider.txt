@@ -5,6 +5,7 @@
   "provider": null,
   "host": "git.example.com",
   "repo": "team/repo",
+  "base": null,
   "repo_owns": false,
   "range": {
     "since": "v1.0.0",
