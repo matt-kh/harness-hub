@@ -69,6 +69,13 @@ prints every one between your applied version and the new one.
   as an agent-created Google Doc (revisions only into that doc) or as `docs/prd/<slug>.md`
   through a PR/MR labelled `agent-worked`; a human-owned document is never written. The
   `product-skills` doctor check now covers both skills.
+- **Shared closing-keyword rewriter** (`bundles/core/lib/closing_rewrite.py`, block
+  `closing_rewrite`). The gitlab guard's closing-keyword set, the references it applies to, the
+  repeat-until-stable rewrite to bare mentions and the `@mention`-as-code escaping, previously
+  copied by hand into each product renderer, are now one core block that
+  `render-release-notes.py` and `render-prd.py` inline through `sync_inline.py` (eight blocks
+  now). `tests/unit/test_closing_rewrite.py` covers every keyword form and compares the keyword
+  set with `CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`.
 - **Shared JSON-shape validator** (`bundles/core/lib/shape_check.py`, block `shape_check`).
   Types, required and optional keys, no extra keys, non-blank and one-line strings, type-strict
   enums, lists of shapes; a malformed shape is an error (CLI exit 2). Renderers inline it through `sync_inline.py` (the release-notes renderer is

@@ -223,9 +223,9 @@ ck "render: CLOSING_KEYWORDS equals the keyword alternation of CLOSE_RE in gitla
   sh -c '[ -n "$1" ] && [ "$1" = "$2" ]' _ "$gk" "$rk"
 # the inlined blocks match core (sync_inline.py --check runs in the core suite; this is a fast local copy check)
 core="$here/../../../../../core/lib"
-for b in harness_config shape_check; do
+for b in harness_config shape_check closing_rewrite; do
   blk() { sed -n "/^# >>> $b\$/,/^# <<< $b\$/p" "$1"; }
-  src="$core/harness_config.py"; [ "$b" = shape_check ] && src="$core/shape_check.py"
+  src="$core/$b.py"
   [ -n "$(blk "$RP")" ] && cmp -s <(blk "$RP") <(blk "$src")
   chk $? "render: the inlined $b block matches bundles/core/lib (run bundles/core/lib/sync_inline.py)"
 done

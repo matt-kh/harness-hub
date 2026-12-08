@@ -72,8 +72,10 @@ never written to).
 
 ## Closing keywords and mentions
 
-The keyword set is the gitlab guard's (`CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`;
-the suite fails when the two drift), the same set as `/write-release-notes`: `close`, `fix`,
+The keyword set and the rewrite are the core `closing_rewrite` block
+(`bundles/core/lib/closing_rewrite.py`, inlined), whose keywords are the gitlab guard's
+(`CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`; the unit tests and the suite fail
+when the two drift), the same set as `/write-release-notes`: `close`, `fix`,
 `resolve`, `implement` and their forms, in any case, with an optional colon and an optional
 `issue(s)` word, followed by `#N`, `project#N`, `group/project#N`, an issue, MR/PR or work-item
 URL, or a Jira-style key. `--check` refuses them in every text (title, summary, bodies, items,

@@ -42,9 +42,10 @@ script, adding a `depends_on`, calling another bundle's tool, or creating `skill
   `work-ticket/SKILL.md`, `create-ticket/SKILL.md`). Fakes in `tests/fakes/bin/` stand in for
   every CLI in tests.
 - **One canonical source, inlined copies, one check.** `bundles/core/lib/compat.sh`,
-  `harness_config.{py,sh}`, `harness_repo.{py,sh}`, `redact.py` and `shape_check.py` each hold
-  a block between `# >>> NAME` and `# <<< NAME` markers (`hn_timeout`, `harness_config`, `hcfg`,
-  `hrepo`, `harness_repo`, `redact`, `shape_check`). The copies in the guard engine and in the skill scripts are rewritten by
+  `harness_config.{py,sh}`, `harness_repo.{py,sh}`, `redact.py`, `shape_check.py` and
+  `closing_rewrite.py` each hold a block between `# >>> NAME` and `# <<< NAME` markers
+  (`hn_timeout`, `harness_config`, `hcfg`, `hrepo`, `harness_repo`, `redact`, `shape_check`,
+  `closing_rewrite`). The copies in the guard engine and in the skill scripts are rewritten by
   `bundles/core/lib/sync_inline.py` and verified by `sync_inline.py --check` from
   `bundles/core/tests/run.sh`. Adding a shared helper means adding a block to `SOURCES` in
   that script, nothing else.
@@ -86,7 +87,7 @@ script, adding a `depends_on`, calling another bundle's tool, or creating `skill
 
 | Check | Kind | Where |
 |---|---|---|
-| Inlined copies of the seven core blocks match their canonical source | bundle test | `bundles/core/tests/run.sh` (`sync_inline.py --check`) |
+| Inlined copies of the eight core blocks match their canonical source | bundle test | `bundles/core/tests/run.sh` (`sync_inline.py --check`) |
 | `harness_repo.sh` and `harness_repo.py` agree on fixture files | bundle test | `bundles/core/tests/run.sh` |
 | Unknown names in `depends_on`, `recommends`, `conflicts_with`, `any_of`; profiles that do not resolve | lint error `manifest`, `profile-sane` | `harness lint` |
 | Fragment directories target a skill some declared dependency provides; public bundles ship none | lint error and warning `fragments-target` | `harness lint` |

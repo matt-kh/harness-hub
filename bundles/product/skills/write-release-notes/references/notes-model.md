@@ -49,8 +49,10 @@ mentions of its linked issues: `- Summary ([#10](url), #5)`.
 
 ## Closing keywords
 
-The keyword set is the gitlab guard's (`CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`;
-the suite fails when the two drift): `close`, `closes`, `closed`, `closing`, `fix`, `fixes`,
+The keyword set and the rewrite are the core `closing_rewrite` block
+(`bundles/core/lib/closing_rewrite.py`, inlined), whose keywords are the gitlab guard's
+(`CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`; the unit tests and the suite fail
+when the two drift): `close`, `closes`, `closed`, `closing`, `fix`, `fixes`,
 `fixed`, `fixing`, `resolve`, `resolves`, `resolved`, `resolving`, `implement`, `implements`,
 `implemented`, `implementing`, in any case, with an optional colon and an optional `issue` /
 `issues` word, followed by `#N`, `project#N`, `group/project#N`, an issue, MR/PR or work-item URL
