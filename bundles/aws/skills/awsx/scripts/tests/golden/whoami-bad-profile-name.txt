@@ -1,0 +1,5 @@
+# exit=1
+# stderr:
+awsx: invalid profile name: 'x;rm'
+# stdout:
+# calls:

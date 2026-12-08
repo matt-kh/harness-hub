@@ -250,12 +250,13 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `kubernetes` | `k8s/guard.d/25-k8s-rules` | `k8s/skills/k8s` |
 | `workspace` | `gdoc/guard.d/80-gdoc` | `gdoc/skills/gdoc` |
 | `operations` | `obs/guard.d/32-obs` | `obs/skills/obs` |
-| `infrastructure` | `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `linux/skills/linux`, `provision/skills/provision` |
+| `infrastructure` | `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `aws/skills/awsx`, `linux/skills/linux`, `provision/skills/provision` |
 | `security` | `supply-chain/guard.d/38-supply-chain` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps`, `supply-chain/skills/supply` |
 | `product` | — | `product/skills/plan-epic`, `product/skills/prioritise`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 
 | id | kind | domain | bundle |
 |---|---|---|---|
+| `aws/skills/awsx` | skill | infrastructure | aws |
 | `core/guard.d/30-git` | guard | scm | core |
 | `core/guard.d/35-shell-hygiene` | guard | base | core |
 | `gdoc/guard.d/80-gdoc` | guard | workspace | gdoc |

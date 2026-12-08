@@ -22,6 +22,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 <!-- generated:begin source=bundles/*/bundle.toml#readme -->
 | Bundle | Domain / posture | Stability | What agents get | One-time setup |
 |---|---|---|---|---|
+| [aws](docs/bundles/aws.md) | infrastructure / read-only | experimental | AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command | [3 steps](docs/bundles/aws.md#manual-steps) |
 | [core](docs/bundles/core.md) | base / local | stable | Guard engine, credential and git rules, conventions, Plan / Auto / code-reviewer agents | [3 steps](docs/bundles/core.md#manual-steps) |
 | [gdoc](docs/bundles/gdoc.md) | workspace / label-gated | beta | gdoc CLI for Google Docs / Drive / Sheets / Gmail with provenance-gated writes; drafts only, never sends | [6 steps](docs/bundles/gdoc.md#manual-steps) |
 | [github](docs/bundles/github.md) | scm / label-gated | stable | GitHub CLI, PR-based workflow, GitHub Issues as the tracker, gh governance rules | [5 steps](docs/bundles/github.md#manual-steps) |

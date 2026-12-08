@@ -1,0 +1,7 @@
+# exit=2
+# stderr:
+awsx: not logged in: Error when retrieving token from sso: Token has expired and refresh failed — see manual step aws-sso-login (`aws sso login --profile P`, run by you)
+# stdout:
+# calls:
+aws configure list-profiles --no-cli-pager
+aws sts get-caller-identity --profile expired --no-cli-pager --output json

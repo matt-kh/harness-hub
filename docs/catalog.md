@@ -11,6 +11,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | posture | functions | stability | summary |
 |---|---|---|---|---|---|
+| [`aws`](bundles/aws.md#components) | infrastructure | read-only | govern, client, setup | experimental | AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command |
 | [`core`](bundles/core.md#components) | base | local | govern, plan, execute, review, setup | stable | Guard engine, credential and git rules, conventions, Plan / Auto / code-reviewer agents |
 | [`gdoc`](bundles/gdoc.md#components) | workspace | label-gated | govern, client, setup | beta | gdoc CLI for Google Docs / Drive / Sheets / Gmail with provenance-gated writes; drafts only, never sends |
 | [`github`](bundles/github.md#components) | scm | label-gated | govern, setup | stable | GitHub CLI, PR-based workflow, GitHub Issues as the tracker, gh governance rules |
@@ -34,6 +35,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | function | posture | model | yields | summary |
 |---|---|---|---|---|---|---|---|
+| `aws/skills/awsx` | guide | infrastructure | client | read-only | execute | declaration | Read-only AWS client via the `awsx` CLI and explicit-profile AWS CLI reads. |
 | `gdoc/skills/gdoc` | guide | workspace | client | label-gated | execute | declaration | Read, write and search the user's corporate Google Workspace ({{ google.domain }}) — Google Docs, Drive, Sheets and Gmail — with the `gdoc` CLI. |
 | `jira/skills/jira` | guide | tracker | client | label-gated | execute | declaration | Interact with the org's self-hosted Jira Server ({{ jira.url }}) — read/search/update tickets, sprints, versions, transitions, attachments, comments. |
 | `k8s/skills/k8s` | guide | kubernetes | client | read-only | execute | declaration | Read-only Kubernetes operator client for every context in the user's kubeconfig via the `k8s` CLI and explicit-context kubectl. |
@@ -140,6 +142,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | decisions | yields | note |
 |---|---|---|---|---|---|
+| `aws/permissions` | guide | infrastructure | allow 1 | config | awsx allowed |
 | `core/permissions` | guide | base | deny 11 · ask 2 · allow 2 | never | denies reads of credential files in the provider's own permission system |
 | `gdoc/permissions` | guide | workspace | ask 1 · allow 12 | config | read commands allowed, writes left to the guard |
 | `github/permissions` | guide | scm | deny 1 · ask 73 · allow 34 | config | read-only gh commands allowed; token printing denied |
@@ -171,6 +174,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | posture | target |
 |---|---|---|---|
+| `aws/bin/awsx` | infrastructure | read-only | `skills/awsx/scripts/awsx.py` |
 | `gdoc/bin/gdoc` | workspace | label-gated | `skills/gdoc/scripts/gdoc.py` |
 | `jira/bin/jira` | tracker | label-gated | `skills/jira/scripts/jira.py` |
 | `k8s/bin/k8s` | kubernetes | read-only | `skills/k8s/scripts/k8s.py` |
@@ -195,6 +199,10 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | title |
 |---|---|---|---|
+| [`aws/doctor/aws-cli`](bundles/aws.md#doctor-checks) | sensor | infrastructure | AWS CLI v2 on PATH |
+| [`aws/doctor/aws-identity`](bundles/aws.md#doctor-checks) | sensor | infrastructure | the default AWS profile is logged in (awsx whoami) |
+| [`aws/doctor/aws-prod-re`](bundles/aws.md#doctor-checks) | sensor | infrastructure | aws.prod_re compiles as a POSIX ERE (grep -E) |
+| [`aws/doctor/awsx-cli`](bundles/aws.md#doctor-checks) | sensor | infrastructure | awsx CLI on PATH |
 | [`core/doctor/bash-version`](bundles/core.md#doctor-checks) | sensor | base | bash >= 4 on PATH |
 | [`core/doctor/guard-denies-credentials`](bundles/core.md#doctor-checks) | sensor | base | Guard denies reading a credential file |
 | [`core/doctor/guard-hook`](bundles/core.md#doctor-checks) | sensor | base | Guard hook rendered, non-empty, executable and parses |
@@ -267,6 +275,9 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | title |
 |---|---|---|
+| [`aws/steps/aws-cli-install`](bundles/aws.md#aws-cli-install) | infrastructure | Install the AWS CLI v2 |
+| [`aws/steps/aws-readonly-profile`](bundles/aws.md#aws-readonly-profile) | infrastructure | Make a read-only role the default profile |
+| [`aws/steps/aws-sso-login`](bundles/aws.md#aws-sso-login) | infrastructure | Configure an SSO profile and log in |
 | [`core/steps/bash4`](bundles/core.md#bash4) | base | Use bash >= 4 (macOS ships 3.2) |
 | [`core/steps/install-jq`](bundles/core.md#install-jq) | base | Install jq (the guard fails closed without it) |
 | [`core/steps/local-bin-path`](bundles/core.md#local-bin-path) | base | Put ~/.local/bin on your PATH |
@@ -346,7 +357,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | kubernetes | `k8s/agents/infra-architect`, `k8s/agents/k8s-auditor`, `k8s/agents/k8s-triage`, `k8s/bin/k8s`, `k8s/skills/k8s` | — | — |
 | workspace | — | — | `gdoc/bin/gdoc`, `gdoc/skills/gdoc` |
 | operations | `obs/agents/obs-triage`, `obs/bin/obs`, `obs/skills/obs` | — | — |
-| infrastructure | `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
+| infrastructure | `aws/bin/awsx`, `aws/skills/awsx`, `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
 | security | `supply-chain/agents/supply-architect`, `supply-chain/agents/supply-auditor`, `supply-chain/agents/supply-triage`, `supply-chain/bin/supply`, `supply-chain/skills/supply` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps` | — |
 | product | `product/skills/prioritise` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 <!-- generated:end -->

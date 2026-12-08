@@ -1,0 +1,41 @@
+# exit=0
+# stderr:
+# stdout:
+# awsx profiles (4)
+
+| profile | region | sso account | sso role | role_arn | source | flags |
+|---|---|---|---|---|---|---|
+| example-dev | eu-west-1 | 123456789012 | AdministratorAccess | - | - | - |
+| example-dev-ro | eu-west-1 | 123456789012 | ReadOnlyAccess | - | - | default |
+| example-prod | us-east-1 | 111122223333 | AdministratorAccess | - | - | [PROD] |
+| example-assume | - | - | - | arn:aws:iam::123456789012:role/example-reader | example-dev-ro | - |
+# calls:
+aws configure list-profiles --no-cli-pager
+aws configure get region --profile example-dev --no-cli-pager
+aws configure get output --profile example-dev --no-cli-pager
+aws configure get sso_start_url --profile example-dev --no-cli-pager
+aws configure get sso_account_id --profile example-dev --no-cli-pager
+aws configure get sso_role_name --profile example-dev --no-cli-pager
+aws configure get role_arn --profile example-dev --no-cli-pager
+aws configure get source_profile --profile example-dev --no-cli-pager
+aws configure get region --profile example-dev-ro --no-cli-pager
+aws configure get output --profile example-dev-ro --no-cli-pager
+aws configure get sso_start_url --profile example-dev-ro --no-cli-pager
+aws configure get sso_account_id --profile example-dev-ro --no-cli-pager
+aws configure get sso_role_name --profile example-dev-ro --no-cli-pager
+aws configure get role_arn --profile example-dev-ro --no-cli-pager
+aws configure get source_profile --profile example-dev-ro --no-cli-pager
+aws configure get region --profile example-prod --no-cli-pager
+aws configure get output --profile example-prod --no-cli-pager
+aws configure get sso_start_url --profile example-prod --no-cli-pager
+aws configure get sso_account_id --profile example-prod --no-cli-pager
+aws configure get sso_role_name --profile example-prod --no-cli-pager
+aws configure get role_arn --profile example-prod --no-cli-pager
+aws configure get source_profile --profile example-prod --no-cli-pager
+aws configure get region --profile example-assume --no-cli-pager
+aws configure get output --profile example-assume --no-cli-pager
+aws configure get sso_start_url --profile example-assume --no-cli-pager
+aws configure get sso_account_id --profile example-assume --no-cli-pager
+aws configure get sso_role_name --profile example-assume --no-cli-pager
+aws configure get role_arn --profile example-assume --no-cli-pager
+aws configure get source_profile --profile example-assume --no-cli-pager

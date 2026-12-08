@@ -1,0 +1,7 @@
+# exit=2
+# stderr:
+awsx: aws sts get-caller-identity timed out after 1s (AWSX_TIMEOUT)
+# stdout:
+# calls:
+aws configure list-profiles --no-cli-pager
+aws sts get-caller-identity --profile slow --no-cli-pager --output json
