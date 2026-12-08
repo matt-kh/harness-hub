@@ -168,6 +168,10 @@ t deny  'gh issue create -t x -l bug'
 t deny  'gh issue create -t x'
 t deny  'gh issue create -t agent-drafted -l bug'
 t deny  'gh issue create -t a -l agent-drafted && gh issue create -t b'
+# plan-epic's run line (epic-progress.py next): create.sh verbatim, output and exit code to files
+t allow "gh issue create -R owner/repo -t 'CSV export' -F /tmp/pe/items/01-epic/body.md -l agent-drafted > /tmp/pe/items/01-epic/create.out 2>&1; echo \$? > /tmp/pe/items/01-epic/create.rc"
+t deny  "gh issue create -R owner/repo -t 'CSV export' -F /tmp/pe/items/01-epic/body.md > /tmp/pe/items/01-epic/create.out 2>&1; echo \$? > /tmp/pe/items/01-epic/create.rc"
+t deny  "gh issue create -R owner/repo -t a -l agent-drafted > /tmp/pe/a.out 2>&1; gh issue create -R owner/repo -t b > /tmp/pe/b.out 2>&1"
 t pass  'gh issue create --web'
 tr 'provenance label' 'gh issue create -t x'
 # issue write gate
