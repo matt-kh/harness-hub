@@ -1,0 +1,12 @@
+{
+    "LaunchTemplateVersions": [
+        {
+            "LaunchTemplateName": "example-lt",
+            "VersionNumber": 2,
+            "LaunchTemplateData": {
+                "InstanceType": "t3.micro",
+                "UserData": "IyEvYmluL2Jhc2gKZWNobyBGSVhUVVJFLVNFQ1JFVC0xNAo="
+            }
+        }
+    ]
+}

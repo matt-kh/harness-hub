@@ -14,7 +14,7 @@ Environment override for any key: `HARNESS_<SECTION>_<KEY>` (e.g. `HARNESS_JIRA_
 |---|---|---|---|---|
 | `aws.default_profile` | string | `""` | aws | Profile awsx uses without --profile (and with AWS_PROFILE unset). Empty = the AWS CLI's own default. Recommended: a ReadOnlyAccess profile (manual step aws-readonly-profile). HARNESS_AWS_DEFAULT_PROFILE. |
 | `aws.prod_re` | string | `"(^\|[-_.])(prod\|production)($\|[-_.])"` | aws | Case-insensitive POSIX ERE matched against the AWS profile name; a match marks production ([PROD] banner; remediations become suggestions only). An empty or unknown profile (not in `aws configure list-profiles`) is treated as production too, unless it is aws.default_profile. Use [0-9] and [A-Za-z0-9_], never \d, \w or (?…). HARNESS_AWS_PROD_RE. |
-| `aws.redact_extra_re` | string | `""` | aws | Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact` (a later part of this bundle). |
+| `aws.redact_extra_re` | string | `""` | aws | Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact`. HARNESS_AWS_REDACT_EXTRA_RE. |
 | `core.agent_label_re` | string | `"^agent-"` | core | Any label / Drive marker matching this regex tags an artefact as agent-owned (WORK_TICKET_AGENT_LABEL_RE). |
 | `core.agent_labels.created` | string |  |  |  |
 | `core.agent_labels.drafted` | string |  |  |  |

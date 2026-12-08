@@ -1,0 +1,10 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+  "KeyPairSpec": "RSA_2048",
+  "PrivateKeyPlaintext": "<17 bytes>",
+  "PublicKey": "cHVibGljLWtleS1pcy1maW5l"
+}
+# calls:

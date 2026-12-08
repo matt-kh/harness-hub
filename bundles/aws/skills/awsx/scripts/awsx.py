@@ -19,9 +19,23 @@ Commands (run with no args, or -h, to print this text):
                         Configured profiles with region, output, SSO start URL, SSO account
                         and role, role_arn and source_profile; never a key. Each profile is
                         flagged default and prod (rule below). No AWS API call.
+  redact [--text]       stdin -> stdout filter, no AWS call. JSON in (an object, or an array
+                        of objects) -> the same JSON with secret values masked: the core
+                        key-name and token-shape redactor plus AWS secret shapes (Secrets
+                        Manager SecretString/SecretBinary, SSM Value unless Type is String or
+                        StringList, KMS Plaintext/PrivateKeyPlaintext, EC2 PasswordData and
+                        UserData, CloudFormation ParameterValue/ResolvedValue, Lambda
+                        Environment.Variables, ECS/Batch environment[].value, CodeBuild
+                        environmentVariables[].value, App Runner RuntimeEnvironment*). Keys and
+                        structure stay; text becomes ***REDACTED***, base64 blobs `<N bytes>`.
+                        Fails closed: anything else (text, a scalar, an array of scalars,
+                        --query or --output text output) prints only `<N bytes redacted: ...>`
+                        and exits 0. --text: free-text mode for logs (key=value, access key
+                        ids, JWTs, PEM keys, URL credentials); the guard never accepts it as
+                        the pipe that makes a secret read safe.
 
 Output: JSON when stdout is not a TTY (or --json), Markdown on a TTY (or --md).
-Exit codes: 0 ok · 1 usage error · 2 access error (the AWS CLI is missing, not logged in,
+Exit codes: 0 ok · 1 usage error (or a bad aws.prod_re / aws.redact_extra_re) · 2 access error (the AWS CLI is missing, not logged in,
 the SSO session expired, an unknown profile, a timeout) · 3 refused by the allow-list.
 
 Banner on stderr (whoami): `profile=<p> account=<id> [PROD]`. The profile is --profile, else
@@ -35,6 +49,8 @@ Reads stay free on [PROD]; every remediation there is a suggestion for the human
 Config (env first, then the compiled harness config via HARNESS_CONFIG_JSON / HARNESS_HOME):
   HARNESS_AWS_PROD_RE [aws.prod_re]   default `(^|[-_.])(prod|production)($|[-_.])`
   HARNESS_AWS_DEFAULT_PROFILE [aws.default_profile]   default "" (the AWS CLI's default)
+  HARNESS_AWS_REDACT_EXTRA_RE [aws.redact_extra_re]   extra Python regex of token shapes
+                                      `redact` masks too (default "": built-in list only)
   AWSX_TIMEOUT                        seconds per AWS CLI call (20)
 Test hook: AWSX_AWS=PATH runs PATH instead of `aws` (the suite's fake).
 
@@ -43,6 +59,7 @@ reading ~/.aws. Fix a login problem with the manual steps: `harness steps` (aws-
 aws-sso-login).
 """
 import argparse
+import base64
 import datetime
 import json
 import os
@@ -78,6 +95,238 @@ def cfg(key, default=None):
         cur = cur[part]
     return cur
 # <<< harness_config
+
+
+# --------------------------------------------------------------------------- redaction
+# >>> redact
+KEY_BODY = (r"(pass(word|wd)?|secret|token|api[-_]?key|private[-_]?key|access[-_]?key"
+            r"|client[-_]?secret|credential|auth|cert(ificate)?|jwt|dsn"
+            r"|connection[-_]?string)")
+SECRET_KEY_RE = re.compile(r"(?i)" + KEY_BODY)
+REDACTED = "***REDACTED***"
+_TEXT_KEY_RE = re.compile(r"^(\s*[\w.-]*" + KEY_BODY + r"[\w.-]*\s*[:=]\s*)(.+)$", re.I)
+# the anchored rule above only catches `key: value` lines; logs usually carry a timestamp
+# and a level first, so the same key=value shape is redacted anywhere in the line too.
+# An HTTP auth scheme word (`Authorization: Bearer X`) is consumed with the token after it,
+# so the credential does not survive behind a masked scheme word. Accepted cost: a value
+# that merely looks like a scheme word (`token=basic retry`) also masks the word after it.
+_AUTH_SCHEME = r"(?:bearer|basic|token|digest|negotiate|api-?key|ssws|oauth)"
+_TEXT_KEY_INLINE_RE = re.compile(
+    r"(?P<key>[\w.-]*" + KEY_BODY + r"[\w.-]*)(?P<sep>\s*[:=]\s*)"
+    r"(?P<val>\"[^\"]*\"|'[^']*'|" + _AUTH_SCHEME + r"\s+\S+|\S+)", re.I)
+_AKIA_RE = re.compile(r"AKIA[0-9A-Z]{16}")
+_JWT_RE = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
+_PEM_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+                     re.S)
+_URLCRED_RE = re.compile(r"://[^/:@\s]+:[^@\s]+@")
+
+
+def _secret_sizes(obj):
+    """Replace a Secret's data/stringData values with '<N bytes>' (never the value)."""
+    out = dict(obj)
+    for field in ("data", "stringData"):
+        blob = obj.get(field)
+        if not isinstance(blob, dict):
+            continue
+        sized = {}
+        for k, v in blob.items():
+            if field == "data":
+                try:
+                    n = len(base64.b64decode(v or "", validate=False))
+                except Exception:
+                    n = len(v or "")
+            else:
+                n = len(v or "")
+            sized[k] = "<%d bytes>" % n
+        out[field] = sized
+    return out
+
+
+_EXTRA_WARNED: list = []
+
+
+def _usable_extra(extra_re):
+    """extra_re, or None when it is unset or matches the empty string (warned once)."""
+    if extra_re is None or not extra_re.match(""):
+        return extra_re
+    if not _EXTRA_WARNED:
+        _EXTRA_WARNED.append(True)
+        sys.stderr.write("redact: extra pattern matches the empty string; ignored\n")
+    return None
+
+
+def redact_obj(obj, extra_re=None):
+    """Walk a JSON structure: secret-ish keys -> ***REDACTED***, Secret data -> sizes.
+    extra_re (compiled regex or None): its matches inside the remaining string values are
+    redacted too, after key masking; Secret `<N bytes>` sizes are never passed to it."""
+    return _redact_walk(obj, _usable_extra(extra_re))
+
+
+def _redact_walk(obj, extra_re):
+    if isinstance(obj, dict):
+        sized = ()
+        if obj.get("kind") == "Secret":
+            obj = _secret_sizes(obj)
+            sized = ("data", "stringData")
+        out = {}
+        for k, v in obj.items():
+            if k in sized and isinstance(v, dict):
+                out[k] = v  # byte sizes only: no value left to mask
+            elif isinstance(v, (dict, list)):
+                out[k] = _redact_walk(v, extra_re)
+            elif SECRET_KEY_RE.search(str(k)) and v is not None and not (
+                    isinstance(v, str) and v.startswith("<") and v.endswith("bytes>")):
+                out[k] = REDACTED
+            else:
+                out[k] = _redact_walk(v, extra_re)
+        return out
+    if isinstance(obj, list):
+        return [_redact_walk(x, extra_re) for x in obj]
+    if extra_re is not None and isinstance(obj, str):
+        return extra_re.sub(REDACTED, obj)
+    return obj
+
+
+def redact_text(text, extra_re=None):
+    """Redact free text / logs: key=value lines, AWS keys, JWTs, PEM blocks, URL creds.
+    extra_re (compiled regex or None): its matches are redacted too, after the built-in
+    rules, so a pattern naming a key or scheme word cannot hide what they would catch."""
+    if not text:
+        return text
+    extra_re = _usable_extra(extra_re)
+    text = _PEM_RE.sub(REDACTED, text)
+    lines = []
+    for line in text.split("\n"):
+        m = _TEXT_KEY_RE.match(line)
+        if m:
+            line = m.group(1) + REDACTED
+        else:
+            line = _TEXT_KEY_INLINE_RE.sub(
+                lambda x: x.group("key") + x.group("sep") + REDACTED, line)
+        line = _AKIA_RE.sub(REDACTED, line)
+        line = _JWT_RE.sub(REDACTED, line)
+        line = _URLCRED_RE.sub("://***:***@", line)
+        lines.append(line)
+    text = "\n".join(lines)
+    if extra_re is not None:
+        text = extra_re.sub(REDACTED, text)
+    return text
+# <<< redact
+
+
+# AWS structural layer (outside the synced block): AWS secret shapes the core key-name walk
+# cannot see because their key names are generic (`Value`, `Plaintext`, `ParameterValue`,
+# environment variable names). Applied to the parsed JSON before the core walk; it keeps every
+# key and the structure and replaces values with the core placeholders: REDACTED for text,
+# `<N bytes>` (decoded size, like a Kubernetes Secret's data) for base64 blobs.
+AWS_BLOB_KEYS = frozenset([
+    "SecretBinary",          # secretsmanager get-secret-value
+    "Plaintext",             # kms decrypt / generate-data-key* / generate-random
+    "PrivateKeyPlaintext",   # kms generate-data-key-pair*
+    "PasswordData",          # ec2 get-password-data
+    "UserData",              # ec2 describe-instance-attribute, launch templates and configurations
+])
+AWS_TEXT_KEYS = frozenset([
+    "SecretString",          # secretsmanager get-secret-value / batch-get-secret-value
+    "ParameterValue",        # cloudformation Parameters[] (NoEcho shows ****; the rest do not)
+    "ResolvedValue",         # cloudformation Parameters[] resolved from SSM
+])
+# Maps whose every value is masked (the variable names stay).
+AWS_ENV_MAPS = frozenset([
+    "Variables",                     # lambda Environment.Variables (only under Environment)
+    "RuntimeEnvironmentVariables",   # apprunner
+    "RuntimeEnvironmentSecrets",     # apprunner
+])
+# Lists of {name, value} whose `value` is masked.
+AWS_ENV_LISTS = frozenset([
+    "environment",           # ecs containerDefinitions[] / containerOverrides[], batch
+    "environmentVariables",  # codebuild projects / builds
+])
+SSM_PLAIN_TYPES = frozenset(["String", "StringList"])
+REDACT_NEEDS_JSON = ("<%d bytes redacted: awsx redact needs JSON — rerun with --output json "
+                     "and without --query>")
+
+
+def _blob_size(v: Any) -> Any:
+    if v is None:
+        return None
+    s = v if isinstance(v, str) else json.dumps(v)
+    try:
+        n = len(base64.b64decode(s, validate=False))
+    except Exception:
+        n = len(s.encode("utf-8"))
+    return "<%d bytes>" % n
+
+
+def _mask_all(v: Any) -> Any:
+    """Every leaf value masked, keys and structure kept."""
+    if isinstance(v, dict):
+        return {k: _mask_all(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_mask_all(x) for x in v]
+    return None if v is None else REDACTED
+
+
+def _ssm_param(d: Dict[str, Any]) -> Dict[str, Any]:
+    """An SSM parameter: Value masked unless Type says String/StringList (a missing Type fails safe)."""
+    if "Value" in d and d.get("Type") not in SSM_PLAIN_TYPES:
+        d = dict(d)
+        d["Value"] = _mask_all(d["Value"])
+    return d
+
+
+def aws_redact(obj: Any, parent: Optional[str] = None) -> Any:
+    """Mask the AWS secret shapes in a parsed JSON document. `parent` is the key holding obj;
+    None means the document root, where a --query-unwrapped Parameter or Environment may sit."""
+    if isinstance(obj, list):
+        return [aws_redact(x, parent) for x in obj]
+    if not isinstance(obj, dict):
+        return obj
+    if parent in ("Parameter", "Parameters", None) or obj.get("Type") == "SecureString":
+        obj = _ssm_param(obj)
+    out: Dict[str, Any] = {}
+    for k, v in obj.items():
+        if k in AWS_BLOB_KEYS:
+            if isinstance(v, dict) and "Value" in v:   # describe-instance-attribute: {"Value": b64}
+                out[k] = dict(v, Value=_blob_size(v["Value"]))
+            elif isinstance(v, (dict, list)):
+                out[k] = _mask_all(v)
+            else:
+                out[k] = _blob_size(v)
+        elif k in AWS_TEXT_KEYS:
+            out[k] = _mask_all(v)
+        elif k in AWS_ENV_MAPS and isinstance(v, dict) and (
+                k != "Variables" or parent in ("Environment", None)):
+            out[k] = _mask_all(v)
+        elif k in AWS_ENV_LISTS and isinstance(v, list):
+            out[k] = [dict(e, value=_mask_all(e["value"])) if isinstance(e, dict) and "value" in e
+                      else aws_redact(e, k) for e in v]
+        else:
+            out[k] = aws_redact(v, k)
+    return out
+
+
+def _redact_extra_re() -> "Optional[re.Pattern[str]]":
+    src = os.environ.get("HARNESS_AWS_REDACT_EXTRA_RE") or cfg("aws.redact_extra_re") or ""
+    try:
+        return re.compile(str(src)) if src else None
+    except re.error as e:
+        raise AwsxError("aws.redact_extra_re is not a valid Python regex: %s "
+                        "(HARNESS_AWS_REDACT_EXTRA_RE / aws.redact_extra_re; fix it in "
+                        "local/harness.toml and run `harness apply`, or unset it)" % e, 1) from None
+
+
+def redact_document(raw: str, extra: "Optional[re.Pattern[str]]") -> str:
+    """JSON in -> redacted JSON out. Fails closed: anything that is not a JSON object, or a JSON
+    array of objects, becomes one line with its byte count and none of its content."""
+    try:
+        obj = json.loads(raw)
+    except ValueError:
+        obj = None
+    ok = isinstance(obj, dict) or (isinstance(obj, list) and all(isinstance(x, dict) for x in obj))
+    if not ok:
+        return REDACT_NEEDS_JSON % len(raw.encode("utf-8", "replace")) + "\n"
+    return json.dumps(redact_obj(aws_redact(obj), extra), indent=2) + "\n"
 
 
 DEFAULT_PROD_RE = r"(^|[-_.])(prod|production)($|[-_.])"
@@ -334,6 +583,17 @@ def cmd_profiles(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_redact(a: argparse.Namespace) -> int:
+    extra = _redact_extra_re()  # fail on a bad aws.redact_extra_re before reading anything
+    raw = sys.stdin.read()
+    if a.text:
+        out = redact_text(raw, extra)
+        sys.stdout.write(out + ("\n" if out and not out.endswith("\n") else ""))
+        return 0
+    sys.stdout.write(redact_document(raw, extra))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="awsx", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -352,6 +612,10 @@ def parser() -> argparse.ArgumentParser:
     pr = sub.add_parser("profiles", help="configured profiles and their non-secret settings")
     fmt(pr)
     pr.set_defaults(func=cmd_profiles)
+    rd = sub.add_parser("redact", help="stdin -> stdout filter: AWS JSON with secrets masked (fails closed)")
+    rd.add_argument("--text", action="store_true",
+                    help="free-text mode (logs): the core text redactor; never accepted by the guard")
+    rd.set_defaults(func=cmd_redact, json=True)
     return p
 
 

@@ -37,6 +37,7 @@ repository declares and any `.claude/skills|agents` name collisions.
 # hook: allow
 awsx whoami [--profile P] [--region R] [--json|--md]   # ALWAYS first: account, ARN, alias, region, [PROD]
 awsx profiles [--json|--md]                            # configured profiles, SSO/role settings, default and [PROD]
+awsx redact [--text] < input                           # stdin -> stdout: AWS JSON with secret values masked
 ```
 
 ## Contract & rules
@@ -55,10 +56,39 @@ awsx profiles [--json|--md]                            # configured profiles, SS
 - **Never a credential.** Never print or read access keys, session tokens or SSO tokens, never
   open files under `~/.aws`, and never `configure get` a key. `awsx profiles` shows only the
   non-secret settings.
-- **Exit codes**: `0` ok · `1` usage error (or a bad `aws.prod_re`) · `2` access error (AWS CLI
+- **Exit codes**: `0` ok · `1` usage error (or a bad `aws.prod_re` / `aws.redact_extra_re`) · `2` access error (AWS CLI
   missing, not logged in, SSO session expired, unknown profile, timeout) · `3` refused by
   awsx's allow-list. On exit 2 name the profile and the error line, and point the user at the
   manual step it names (`aws-cli-install`, `aws-sso-login`); never log in for them.
+
+## Secret values: `awsx redact`
+
+Some reads print secret values: Secrets Manager and SSM SecureString values, KMS plaintext,
+EC2 password data, and the environment variables, template parameters and user data that
+Lambda, ECS, App Runner, CodeBuild, CloudFormation and EC2 describe calls carry. Read them
+only through the pipe, with JSON output and no `--query`:
+
+```bash
+aws ssm get-parameter --name /app/db/url --with-decryption --profile P --region R --output json | awsx redact
+aws lambda get-function-configuration --function-name api --profile P --region R | awsx redact
+```
+
+- **JSON only.** `awsx redact` keeps every key and the structure and masks the values: the
+  core redactor (secret-looking key names, token shapes, `aws.redact_extra_re`) plus the AWS
+  shapes listed in `references/secrets.md`. Text becomes `***REDACTED***`, base64 blobs
+  (`SecretBinary`, `Plaintext`, `PasswordData`, `UserData`) become `<N bytes>`.
+- **It fails closed.** Anything that is not a JSON object, or an array of objects, prints one
+  line, `<N bytes redacted: awsx redact needs JSON — rerun with --output json and without
+  --query>`, and exits 0. That is why `--query` and `--output text|table|yaml` are refused:
+  they drop or rename the keys the redactor masks by, so it could not tell a secret from a
+  name. Narrow the redacted JSON with `jq` *after* the pipe instead.
+- **`--text` is for logs only** (`key=value`, access key ids, JWTs, PEM keys, URL
+  credentials). It cannot see a secret without a key, so the guard never accepts
+  `awsx redact --text` as the pipe that makes a secret read safe.
+- A missing SSM `Type` masks the `Value` (fail safe); `String` and `StringList` values stay.
+- Credential-printing commands (`configure export-credentials`, `sts get-session-token`,
+  `ecr get-login-password`, …) are never run, piped or not; the full list, and the
+  secret-minting changes the human runs in their own terminal, is `references/secrets.md`.
 
 ## Procedure
 
@@ -82,4 +112,4 @@ Not gaps — decisions. Tell the user what to run instead.
 
 - **Any AWS change** through awsx.
 - **Logging in** (`aws sso login`) or editing profiles (`aws configure`): the human runs them.
-- **Printing a credential** in any form.
+- **Printing a credential** in any form, and **unredacted secret values**.

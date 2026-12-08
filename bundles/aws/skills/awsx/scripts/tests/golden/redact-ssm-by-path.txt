@@ -1,0 +1,33 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Parameters": [
+    {
+      "Name": "/example/region",
+      "Type": "String",
+      "Value": "eu-west-1",
+      "Version": 1
+    },
+    {
+      "Name": "/example/zones",
+      "Type": "StringList",
+      "Value": "eu-west-1a,eu-west-1b",
+      "Version": 2
+    },
+    {
+      "Name": "/example/token",
+      "Type": "SecureString",
+      "Value": "***REDACTED***",
+      "Version": 7
+    },
+    {
+      "Name": "/example/odd",
+      "Type": "SomeFutureType",
+      "Value": "***REDACTED***",
+      "Version": 1
+    }
+  ],
+  "InvalidParameters": []
+}
+# calls:

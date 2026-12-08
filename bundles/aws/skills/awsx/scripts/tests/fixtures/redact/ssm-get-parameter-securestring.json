@@ -1,0 +1,9 @@
+{
+    "Parameter": {
+        "Name": "/example/db/password",
+        "Type": "SecureString",
+        "Value": "FIXTURE-SECRET-03",
+        "Version": 3,
+        "DataType": "text"
+    }
+}

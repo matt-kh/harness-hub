@@ -240,13 +240,23 @@ prints every one between your applied version and the new one.
   - The bundle also brings the permission `Bash(awsx:*)`, doctor checks, manual steps
     (install, SSO login, a read-only default profile), `docs/bundles/aws.md` and the
     credential rotation runbook.
-  - The guard section (`27-aws`), `awsx redact`, `awsx classify` and the `aws-triage` agent
-    follow in later parts. The roadmap reserves `28-gcp` and `29-azure`.
+  - `awsx redact [--text]` is a stdin → stdout filter. On JSON it runs the shared core
+    redactor plus an AWS layer that masks Secrets Manager `SecretString`/`SecretBinary`, SSM
+    `Value` (unless `Type` is `String`/`StringList`; a missing `Type` is masked), KMS
+    `Plaintext`/`PrivateKeyPlaintext`, EC2 `PasswordData` and `UserData`, CloudFormation
+    `ParameterValue`/`ResolvedValue` and the Lambda, ECS/Batch, App Runner and CodeBuild
+    environment variables, keeping keys and structure. It fails closed: anything but a JSON
+    object or an array of objects prints only `<N bytes redacted: …>`. `--text` is the core
+    free-text redactor for logs and is never accepted by the guard as a secret gate.
+    `references/secrets.md` lists the credential-printing commands, the secret-value and
+    env-carrying reads and the secret-minting changes the guard section will quote.
+  - The guard section (`27-aws`), `awsx classify` and the `aws-triage` agent follow in later
+    parts. The roadmap reserves `28-gcp` and `29-azure`.
 
   **Migration:** new config keys `aws.prod_re` (default
   `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
-  `aws.redact_extra_re` (default empty). The first two are exported as `HARNESS_AWS_PROD_RE`
-  and `HARNESS_AWS_DEFAULT_PROFILE`. Nothing changes for an install that does not enable the
+  `aws.redact_extra_re` (default empty), exported as `HARNESS_AWS_PROD_RE`,
+  `HARNESS_AWS_DEFAULT_PROFILE` and `HARNESS_AWS_REDACT_EXTRA_RE`. Nothing changes for an install that does not enable the
   `aws` bundle, and no existing default or guard decision changes.
 
 ### Taxonomy

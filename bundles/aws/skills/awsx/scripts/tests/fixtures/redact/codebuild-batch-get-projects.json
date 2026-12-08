@@ -1,0 +1,24 @@
+{
+    "projects": [
+        {
+            "name": "example-build",
+            "environment": {
+                "type": "LINUX_CONTAINER",
+                "image": "aws/codebuild/standard:7.0",
+                "environmentVariables": [
+                    {
+                        "name": "NPM_TOKEN",
+                        "value": "FIXTURE-SECRET-20",
+                        "type": "PLAINTEXT"
+                    },
+                    {
+                        "name": "DB",
+                        "value": "example/db",
+                        "type": "SECRETS_MANAGER"
+                    }
+                ]
+            }
+        }
+    ],
+    "projectsNotFound": []
+}

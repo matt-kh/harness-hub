@@ -1,0 +1,8 @@
+{
+    "Stacks": [
+        {
+            "StackName": "example-app",
+            "Description": "owned by team-blue, see ticket internal-4711"
+        }
+    ]
+}

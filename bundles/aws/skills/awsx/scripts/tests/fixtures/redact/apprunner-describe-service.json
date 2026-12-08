@@ -1,0 +1,20 @@
+{
+    "Service": {
+        "ServiceName": "example-svc",
+        "Status": "RUNNING",
+        "SourceConfiguration": {
+            "ImageRepository": {
+                "ImageIdentifier": "example/svc:latest",
+                "ImageConfiguration": {
+                    "Port": "8080",
+                    "RuntimeEnvironmentVariables": {
+                        "SESSION_KEY": "FIXTURE-SECRET-18"
+                    },
+                    "RuntimeEnvironmentSecrets": {
+                        "DB_PASS": "FIXTURE-SECRET-19"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -5,8 +5,9 @@ summary = "AWS client for agents (awsx CLI + skill): reads free, credential and 
 description = """
 Ships the stdlib `awsx` CLI and its skill. Every AWS CLI call `awsx` makes goes through one
 allow-listed, bounded, read-only chokepoint that never opens a file under ~/.aws. The verbs
-are `whoami` (identity, account alias, region and a [PROD] banner) and `profiles` (the
-configured profiles and their SSO or role settings, never a key). The bundle's intent, built
+are `whoami` (identity, account alias, region and a [PROD] banner), `profiles` (the
+configured profiles and their SSO or role settings, never a key) and `redact` (a fail-closed
+stdin filter that masks secret values in AWS JSON). The bundle's intent, built
 up over its later parts: reads are free, production included; printing a credential or a
 secret value is denied; every AWS change is exactly one command a human approves. This part
 ships the CLI, the skill and the permission; the guard section follows in a later part.
@@ -46,7 +47,7 @@ example = "example-dev"
 [requires.config."aws.redact_extra_re"]
 type = "string"
 default = ""
-description = "Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact` (a later part of this bundle)."
+description = "Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact`. HARNESS_AWS_REDACT_EXTRA_RE."
 example = "(?i)x-internal-token=[^ ]+"
 
 [requires.secrets.aws_credentials]
@@ -69,6 +70,7 @@ bin = [{ name = "awsx", target = "skills/awsx/scripts/awsx.py" }]
 [provides.env]
 HARNESS_AWS_PROD_RE = "{{ aws.prod_re }}"
 HARNESS_AWS_DEFAULT_PROFILE = "{{ aws.default_profile }}"
+HARNESS_AWS_REDACT_EXTRA_RE = "{{ aws.redact_extra_re }}"
 
 [[manual_steps]]
 id = "aws-cli-install"
@@ -185,11 +187,11 @@ function = "client"
 [harness]
 coverage_note = "No guard section yet: it arrives in a later part of this bundle, so raw `aws` commands are not sensed by this bundle today. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws."
 guides = [
-  { kind = "skill", ref = "skills/awsx", checks = ["skills/awsx/scripts/tests/run.sh", "doctor_checks"], note = "the awsx CLI: whoami first, explicit --profile and --region, reads only" },
+  { kind = "skill", ref = "skills/awsx", checks = ["skills/awsx/scripts/tests/run.sh", "doctor_checks"], note = "the awsx CLI: whoami first, explicit --profile and --region, reads only; secret values only through `--output json | awsx redact` (references/secrets.md)" },
   { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard"], note = "awsx allowed" },
 ]
 sensors = [
-  { kind = "test", ref = "skills/awsx/scripts/tests/run.sh", note = "awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened" },
+  { kind = "test", ref = "skills/awsx/scripts/tests/run.sh", note = "awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape, fail-closed on non-JSON, no fixture secret in any output" },
   { kind = "test", ref = "tests/run.sh", note = "this bundle's suites against core + aws only" },
   { kind = "doctor", ref = "doctor_checks", note = "the AWS CLI, awsx, the default profile's identity and aws.prod_re" },
   { kind = "lint", ref = "permissions-vs-guard", note = "each Bash allow rule of permissions.toml run through the guard: no allowed command the guard denies or asks" },

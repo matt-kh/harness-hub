@@ -1,0 +1,14 @@
+{
+    "FunctionName": "example-api",
+    "Runtime": "python3.12",
+    "Handler": "app.handler",
+    "Environment": {
+        "Variables": {
+            "DATABASE_URL": "postgres://app:FIXTURE-SECRET-01@db.example.com:5432/app",
+            "LOG_LEVEL": "FIXTURE-SECRET-02"
+        }
+    },
+    "TracingConfig": {
+        "Mode": "PassThrough"
+    }
+}
