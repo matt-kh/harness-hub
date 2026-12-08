@@ -51,6 +51,12 @@ class ScalarTest(unittest.TestCase):
         self.assertEqual(errors("c", shape), ['$: "c" is not one of "a", "b"'])
         self.assertEqual(errors(True, ("enum", [1])), ['$: true is not one of 1'])
 
+    def test_enum_is_type_strict(self):
+        self.assertEqual(errors(1, ("enum", [1, 2])), [])
+        self.assertEqual(errors(1.0, ("enum", [1, 2])), ["$: 1.0 is not one of 1, 2"])
+        self.assertEqual(errors(1, ("enum", [1.0])), ["$: 1 is not one of 1.0"])
+        self.assertEqual(errors("1", ("enum", [1])), ['$: "1" is not one of 1'])
+
 
 class CompositeTest(unittest.TestCase):
     SHAPE = {"title": "str", "items": [{"ref": "str", "summary": "line", "category?": "str"}],
@@ -86,7 +92,8 @@ class CompositeTest(unittest.TestCase):
 
 class MalformedShapeTest(unittest.TestCase):
     def test_bad_shapes_raise(self):
-        for shape in ("string", ("enum",), ("one_of", ["a"]), ["str", "int"], 3):
+        for shape in ("string", ("enum",), ("one_of", ["a"]), ["str", "int"], 3, ("enum", [True]),
+                      ("enum", ["a", None]), {"x": "str", "x?": "str"}):
             with self.assertRaises(ValueError, msg=repr(shape)):
                 errors("x", shape)
 
@@ -102,6 +109,13 @@ class CliTest(unittest.TestCase):
         res = self.run_cli({"a": ["enum", ["x"]], "b?": ["str"]}, {"a": "y", "b": [""]})
         self.assertEqual(res.returncode, 1)
         self.assertEqual(res.stdout.splitlines(), ['$.a: "y" is not one of "x"', "$.b[0]: is empty or blank; write the text"])
+
+    def test_malformed_shape_is_exit_2(self):
+        res = self.run_cli({"a": "str", "a?": "str"}, {"a": "x"})
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("both required and optional", res.stderr)
+        res = self.run_cli(["enum", [True]], True)
+        self.assertEqual(res.returncode, 2)
 
     def test_bad_input(self):
         res = subprocess.run([sys.executable, PATH, "{"], input="{}", capture_output=True, text=True, timeout=30)

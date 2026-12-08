@@ -106,9 +106,10 @@ def shape_errors(value: object, shape: object, path: str = "$") -> list:
             return ["%s: has a line break; write one line" % path]
         return []
     if isinstance(shape, tuple):
-        if len(shape) != 2 or shape[0] != "enum" or not isinstance(shape[1], (list, tuple)):
-            raise ValueError("shape_check: malformed enum shape at %s" % path)
-        if value in shape[1] and not isinstance(value, bool):
+        if len(shape) != 2 or shape[0] != "enum" or not isinstance(shape[1], (list, tuple)) or any(
+                isinstance(m, bool) or not isinstance(m, (str, int, float)) for m in shape[1]):
+            raise ValueError("shape_check: malformed enum shape at %s (members are strings or numbers)" % path)
+        if any(type(value) is type(m) and value == m for m in shape[1]):
             return []
         return ["%s: %s is not one of %s" % (path, json.dumps(value), ", ".join(json.dumps(x) for x in shape[1]))]
     if isinstance(shape, list):
@@ -121,13 +122,17 @@ def shape_errors(value: object, shape: object, path: str = "$") -> list:
             out.extend(shape_errors(item, shape[0], "%s[%d]" % (path, i)))
         return out
     if isinstance(shape, dict):
-        if not isinstance(value, dict):
-            return ["%s: expected an object, got %s" % (path, _shape_kind(value))]
-        out = []
         known = set()
         for key in shape:
             name = key[:-1] if key.endswith("?") else key
+            if name in known:
+                raise ValueError("shape_check: key %r is both required and optional at %s" % (name, path))
             known.add(name)
+        if not isinstance(value, dict):
+            return ["%s: expected an object, got %s" % (path, _shape_kind(value))]
+        out = []
+        for key in shape:
+            name = key[:-1] if key.endswith("?") else key
             if name in value:
                 out.extend(shape_errors(value[name], shape[key], "%s.%s" % (path, name)))
             elif not key.endswith("?"):
