@@ -10,7 +10,9 @@ configured profiles and their SSO or role settings, never a key) and `redact` (a
 stdin filter that masks secret values in AWS JSON). The bundle's intent, built
 up over its later parts: reads are free, production included; printing a credential or a
 secret value is denied; every AWS change is exactly one command a human approves. This part
-ships the CLI, the skill and the permission; the guard section follows in a later part.
+ships the CLI, the skill, the permission and the first piece of guard section 27: credential
+printing and secret minting denied, secret reads only through `awsx redact`, local AWS config
+and kubeconfig edits denied. Change classification follows in a later part.
 """
 depends_on = ["core"]
 recommends = ["k8s", "obs"]
@@ -58,11 +60,11 @@ description = "The AWS CLI's config, SSO token cache and any credentials file. a
 rotate = "docs/runbooks/rotate-aws-credentials.md"
 
 [provides]
-rules = []
+rules = ["rules/27-aws.md"]
 skills = ["skills/awsx"]
 skill_fragments = []
 agents = []
-guard_rules = []
+guard_rules = ["guard.d/27-aws.sh"]
 permissions = "permissions.toml"
 mcp = ""
 bin = [{ name = "awsx", target = "skills/awsx/scripts/awsx.py" }]
@@ -185,14 +187,17 @@ function = "client"
 
 # Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
 [harness]
-coverage_note = "No guard section yet: it arrives in a later part of this bundle, so raw `aws` commands are not sensed by this bundle today. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws."
+coverage_note = "Guard section 27 reads raw `aws` commands with a quote-aware walker (wrappers, sh -c / bash -c / eval strings, $( ), heredocs fed to a shell, loops); it does not see commands in scripts or heredoc files run later, $VAR indirection (a $VAR service or operation is only recorded as unknown, and passes until a later part), aliases or shell functions, or SDK calls (boto3, the JavaScript SDK, Terraform providers). Change classification (one human-approved change per command, [PROD]) and the read fast path arrive in later parts; until then reads and changes not named in the rule pass to the provider. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws."
 guides = [
+  { kind = "rule", ref = "rules/27-aws.md", checks = ["guard.d/27-aws.sh", "guard.d/tests.sh"], note = "read-only default, explicit --profile and --region, credentials never printed, secret minting for the human, secret values only through `| awsx redact`, local config and sessions for the human" },
   { kind = "skill", ref = "skills/awsx", checks = ["skills/awsx/scripts/tests/run.sh", "doctor_checks"], note = "the awsx CLI: whoami first, explicit --profile and --region, reads only; secret values only through `--output json | awsx redact` (references/secrets.md)" },
   { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard"], note = "awsx allowed" },
 ]
 sensors = [
+  { kind = "guard", ref = "guard.d/27-aws.sh", note = "credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; configure set|import|add-model and eks update-kubeconfig denied; sso login|logout, login, configure sso and logs tail --follow asked" },
+  { kind = "test", ref = "guard.d/tests.sh", note = "guard rows for every decision incl. wrapper, quoting, nesting, heredoc and loop bypasses, data-only heredocs and awsx classify strings, and the infrastructure yield" },
   { kind = "test", ref = "skills/awsx/scripts/tests/run.sh", note = "awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape, fail-closed on non-JSON, no fixture secret in any output" },
-  { kind = "test", ref = "tests/run.sh", note = "this bundle's suites against core + aws only" },
+  { kind = "test", ref = "tests/run.sh", note = "this bundle's guard rows against core + aws only, then the skill suites" },
   { kind = "doctor", ref = "doctor_checks", note = "the AWS CLI, awsx, the default profile's identity and aws.prod_re" },
   { kind = "lint", ref = "permissions-vs-guard", note = "each Bash allow rule of permissions.toml run through the guard: no allowed command the guard denies or asks" },
 ]

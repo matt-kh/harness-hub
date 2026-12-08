@@ -250,14 +250,48 @@ prints every one between your applied version and the new one.
     free-text redactor for logs and is never accepted by the guard as a secret gate.
     `references/secrets.md` lists the credential-printing commands, the secret-value and
     env-carrying reads and the secret-minting changes the guard section will quote.
-  - The guard section (`27-aws`), `awsx classify` and the `aws-triage` agent follow in later
-    parts. The roadmap reserves `28-gcp` and `29-azure`.
+  - Guard section `27-aws` and the rule `27-aws.md` (first piece). A quote-aware walker reads
+    every `aws` call in command position, through wrappers (`env`, `sudo`, `command`,
+    `timeout`, `xargs`, `find -exec`, `watch`, `parallel`), `sh -c` / `bash -c` / `eval`
+    strings, `$( )`, heredocs fed to a shell and loops. Quoted text and data-only heredocs
+    (`awsx classify '…'`, `cat > notes.md <<EOF`) are not commands. Decisions:
+    - **Denied, even when the repository owns `infrastructure`:** the credential-printing
+      commands of `references/secrets.md` list (a), an `aws` call that names the AWS
+      credentials or config file or an ssh private key in its arguments, and the
+      secret-minting commands of list (d).
+    - **Denied:** the secret reads of list (b), unless each one's JSON output is piped
+      directly into bare `awsx redact`. `--query`, a non-JSON `--output`, a stage in between
+      or `awsx redact --text` keep the deny. Also denied: `aws configure set|import|add-model`
+      and `aws eks update-kubeconfig`.
+    - **Asked:** the env / parameter-carrying reads of list (c) unless piped the same way,
+      `aws sso login|logout`, `aws login|logout`, `aws configure sso|sso-session` and
+      `aws logs tail --follow`.
+    - **Fail closed:** a list (a)/(d) operation in a form the walker cannot read precisely is
+      denied too: a `$VAR`, `$( )` or brace service or operation, a `$`-command word (`$c`,
+      `${AWS:-aws}`), an interpreter or runner stage (`python3 -c`, `perl`, `node`, `awk`,
+      `.`/`source`, `make`, `docker`, `uv run`, `su`, `script`, `ssh`, …), a shell running a
+      script file or stdin (`echo '…' | bash`), `xargs`/`parallel` feeding the operation,
+      unbalanced quotes, more than 64 nested items or a walker failure. A list (b) read inside
+      such a stage is denied after the `repo_owns` line. `$'…'` is decoded, `{a,b}` is
+      expanded, `${…}` and `((…))` are no heredocs, and wrapper options with values
+      (`sudo -iu`, `--user`, `env --unset`, `timeout --signal`) are read.
+    - **The redactor gate is stricter:** only bare `awsx redact` (or `~/.local/bin/awsx`)
+      counts, not `./awsx` or another path; a secret read is denied with a stdout redirection,
+      with `--debug` unless stderr is discarded or piped into the redactor, or when the same
+      command defines an `awsx` function or alias, assigns `PATH`, `BASH_ENV` or `ENV`, or
+      sources a file. Long options also match their argparse abbreviations (`--quer`, `--deb`).
+
+    Change classification and the read fast path follow in later parts, as do `awsx classify`
+    and the `aws-triage` agent. The roadmap reserves `28-gcp` and `29-azure`.
 
   **Migration:** new config keys `aws.prod_re` (default
   `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
   `aws.redact_extra_re` (default empty), exported as `HARNESS_AWS_PROD_RE`,
-  `HARNESS_AWS_DEFAULT_PROFILE` and `HARNESS_AWS_REDACT_EXTRA_RE`. Nothing changes for an install that does not enable the
-  `aws` bundle, and no existing default or guard decision changes.
+  `HARNESS_AWS_DEFAULT_PROFILE` and `HARNESS_AWS_REDACT_EXTRA_RE`. With the `aws` bundle
+  enabled, raw `aws` commands get the new guard decisions above. Pipe secret reads through
+  `awsx redact`, and hand credential, secret-minting and local-config commands to the human.
+  Nothing changes for an install that does not enable the `aws` bundle, and no existing
+  default or guard decision of another bundle changes.
 
 ### Taxonomy
 

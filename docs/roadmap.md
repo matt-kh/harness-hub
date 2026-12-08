@@ -45,7 +45,7 @@ ARCHITECTURE §3 is updated when a band is first used.
 | `15` | `15-lessons` | lessons | in use: asks on `harness lessons confirm|retire|propose` (human decisions); before `20` so a credential deny still wins |
 | `22` | `22-secrets` | secrets | credential-class denies; must run before any later `ask` |
 | `26` | `26-iac` | iac | next to `25-k8s-rules`, which already asks on `terraform apply` and `pulumi up`; same decisions, first wins |
-| `27` | `27-aws` | aws | after `25`, so the k8s deny on `aws eks update-kubeconfig` fires before aws's generic `update-* -> ask`; per-provider bundles (`aws` first, `gcp`/`azure` later) |
+| `27` | `27-aws` | aws | in use (credential and secret gates, local config denies; change classification planned): after `25`, so the k8s deny on `aws eks update-kubeconfig` fires before aws's generic `update-* -> ask`; per-provider bundles (`aws` first, `gcp`/`azure` later) |
 | `28` | `28-gcp` | gcp | reserved: the per-provider bundle for Google Cloud, next to `27-aws` |
 | `29` | `29-azure` | azure | reserved: the per-provider bundle for Azure, next to `28-gcp` |
 | `31` | `31-git-hygiene` | core | git family, after `30-git` |
