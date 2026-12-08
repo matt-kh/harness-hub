@@ -1,0 +1,20 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/owns",
+  "repo_owns": true,
+  "repo_declaration": "SANDBOX/repos/owns/.harness.toml",
+  "tracker": null,
+  "provider": null,
+  "provider_source": null,
+  "project": null,
+  "query": null,
+  "me": null,
+  "clis": {},
+  "items": [],
+  "truncated": false,
+  "errors": [],
+  "warnings": []
+}
+# calls:

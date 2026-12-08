@@ -1,0 +1,86 @@
+{
+ "model": "rice",
+ "period": "quarter",
+ "ranked": [
+  {
+   "assumed": [],
+   "confidence": 1,
+   "effort": 2,
+   "impact": 1,
+   "milestone": null,
+   "priority": "High",
+   "rank": 1,
+   "rationale": "Every invoice shows the totals; the bug is reproduced.",
+   "reach": 1000,
+   "ref": "PROJ-11",
+   "score": 500.0,
+   "status": "To Do",
+   "title": "PROJ-9 rounding in totals",
+   "url": "https://jira.example.com/browse/PROJ-11"
+  },
+  {
+   "assumed": [],
+   "confidence": 0.8,
+   "effort": 4,
+   "impact": 2,
+   "milestone": null,
+   "priority": "Medium",
+   "rank": 2,
+   "rationale": "Report users copy tables by hand today.",
+   "reach": 400,
+   "ref": "PROJ-10",
+   "score": 160.0,
+   "status": "To Do",
+   "title": "Export reports as CSV",
+   "url": "https://jira.example.com/browse/PROJ-10"
+  },
+  {
+   "assumed": [],
+   "confidence": 0.8,
+   "effort": 2,
+   "impact": 2,
+   "milestone": null,
+   "priority": "Low",
+   "rank": 3,
+   "rationale": "Sharing was asked for in most customer calls this quarter; small change.",
+   "reach": 200,
+   "ref": "PROJ-13",
+   "score": 160.0,
+   "status": "To Do",
+   "title": "Share | link to a report",
+   "url": "https://jira.example.com/browse/PROJ-13"
+  },
+  {
+   "assumed": [
+    "reach"
+   ],
+   "confidence": 0.5,
+   "effort": 6,
+   "impact": 3,
+   "milestone": null,
+   "priority": "Medium",
+   "rank": 4,
+   "rationale": "Needed by the compliance customers; their number of users is a guess.",
+   "reach": 50,
+   "ref": "PROJ-12",
+   "score": 12.5,
+   "status": "In Progress",
+   "title": "Audit log for exports",
+   "url": "https://jira.example.com/browse/PROJ-12"
+  }
+ ],
+ "rice_model": 1,
+ "skipped": [
+  {
+   "reason": "Waiting on the design review; no reach estimate yet.",
+   "ref": "PROJ-14"
+  }
+ ],
+ "source": {
+  "project": "PROJ",
+  "provider": "jira",
+  "query": {
+   "jql": "project = PROJ AND statusCategory != Done ORDER BY Rank ASC"
+  }
+ }
+}

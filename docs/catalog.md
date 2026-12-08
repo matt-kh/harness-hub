@@ -40,6 +40,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `linux/skills/linux` | guide | infrastructure | client | read-only | execute | declaration | Read-only Linux host client over the aliases in ~/.ssh/config via the `lx` CLI and plain read-only `ssh HOST <command>`. |
 | `obs/skills/obs` | guide | operations | client | read-only | execute | declaration | Read-only observability client for SigNoz, Prometheus and Grafana via the `obs` CLI. |
 | `product/skills/plan-epic` | guide | product | workflow | label-gated | execute | declaration | Break a PRD written by /write-prd (docs/prd/<slug>.json, its .md, or the write-prd Google Doc) into one epic and child tickets (Jira) or issues (GitHub): read-… |
+| `product/skills/prioritise` | guide | product | workflow | read-only | execute | declaration | Score a backlog with the configured model (product.prioritisation.model, RICE) as a draft for the human: a read-only facts script reads the items of a Jira JQL… |
 | `product/skills/write-prd` | guide | product | workflow | label-gated | execute | declaration | Draft a product requirement document (PRD) in the sections of `product.prd_sections` from rough notes, a Jira ticket, a GitHub issue or a Google Doc: a read-on… |
 | `product/skills/write-release-notes` | guide | product | workflow | label-gated | execute | declaration | Draft release notes (or a status update) from the MRs/PRs merged between two refs or dates: a read-only facts script reads them with gh or glab (linked issues,… |
 | `provision/skills/provision` | guide | infrastructure | workflow | local | execute | declaration | Provision or reinstall hosts from one reviewed spec with the external `prov` renderer: draft `<kind>/<name>/spec.toml`, render and validate its backend's artef… |
@@ -231,7 +232,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`obs/doctor/obs-keys`](bundles/obs.md#doctor-checks) | sensor | operations | every backend's key file exists |
 | [`obs/doctor/obs-reach`](bundles/obs.md#doctor-checks) | sensor | operations | every backend reachable and accepts its key |
 | [`product/doctor/product-config`](bundles/product.md#doctor-checks) | sensor | product | product.* config is valid (PRD sections, release-note categories, prioritisation model, roadmap buckets) |
-| [`product/doctor/product-skills`](bundles/product.md#doctor-checks) | sensor | product | write-release-notes, write-prd and plan-epic skills rendered |
+| [`product/doctor/product-skills`](bundles/product.md#doctor-checks) | sensor | product | write-release-notes, write-prd, plan-epic and prioritise skills rendered |
 | [`provision/doctor/infra-root`](bundles/provision.md#doctor-checks) | sensor | infrastructure | provision.infra_root is set and is a git repository |
 | [`provision/doctor/kvm`](bundles/provision.md#doctor-checks) | sensor | infrastructure | /dev/kvm is writable (fast local VM tests; without it QEMU falls back to slow TCG) |
 | [`provision/doctor/nix`](bundles/provision.md#doctor-checks) | sensor | infrastructure | nix installed (optional: locking and building nixos-disko flakes, the installer ISO, nixos-anywhere --vm-test) |
@@ -342,7 +343,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | operations | `obs/agents/obs-triage`, `obs/bin/obs`, `obs/skills/obs` | — | — |
 | infrastructure | `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
 | security | `supply-chain/agents/supply-architect`, `supply-chain/agents/supply-auditor`, `supply-chain/agents/supply-triage`, `supply-chain/bin/supply`, `supply-chain/skills/supply` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps` | — |
-| product | — | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
+| product | `product/skills/prioritise` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 <!-- generated:end -->
 
 Posture says what a component does without a prompt; which writes stay with a human whatever

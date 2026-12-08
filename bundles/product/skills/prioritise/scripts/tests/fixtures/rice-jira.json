@@ -1,0 +1,18 @@
+{
+ "rice_model": 1,
+ "model": "rice",
+ "period": "quarter",
+ "items": [
+  {"ref": "PROJ-13", "reach": 200, "impact": 2, "confidence": 0.8, "effort": 2,
+   "rationale": "Sharing was asked for in most customer calls this quarter; small change."},
+  {"ref": "PROJ-11", "reach": 1000, "impact": 1, "confidence": 1, "effort": 2,
+   "rationale": "Every invoice shows the totals; the bug is reproduced."},
+  {"ref": "PROJ-12", "reach": 50, "impact": 3, "confidence": 0.5, "effort": 6, "assumed": ["reach"],
+   "rationale": "Needed by the compliance customers; their number of users is a guess."},
+  {"ref": "PROJ-10", "reach": 400, "impact": 2, "confidence": 0.8, "effort": 4,
+   "rationale": "Report users copy tables by hand today."}
+ ],
+ "skipped": [
+  {"ref": "PROJ-14", "reason": "Waiting on the design review; no reach estimate yet."}
+ ]
+}

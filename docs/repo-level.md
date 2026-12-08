@@ -252,7 +252,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `operations` | `obs/guard.d/32-obs` | `obs/skills/obs` |
 | `infrastructure` | `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `linux/skills/linux`, `provision/skills/provision` |
 | `security` | `supply-chain/guard.d/38-supply-chain` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps`, `supply-chain/skills/supply` |
-| `product` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
+| `product` | — | `product/skills/plan-epic`, `product/skills/prioritise`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 
 | id | kind | domain | bundle |
 |---|---|---|---|
@@ -275,6 +275,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `obs/guard.d/32-obs` | guard | operations | obs |
 | `obs/skills/obs` | skill | operations | obs |
 | `product/skills/plan-epic` | skill | product | product |
+| `product/skills/prioritise` | skill | product | product |
 | `product/skills/write-prd` | skill | product | product |
 | `product/skills/write-release-notes` | skill | product | product |
 | `provision/guard.d/85-provision` | guard | infrastructure | provision |

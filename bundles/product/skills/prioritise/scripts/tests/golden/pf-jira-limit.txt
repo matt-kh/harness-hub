@@ -1,0 +1,69 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": null,
+  "query": {
+    "jql": "project = PROJ ORDER BY Rank"
+  },
+  "me": "dev",
+  "clis": {
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [
+    {
+      "ref": "PROJ-10",
+      "title": "Export reports as CSV",
+      "url": null,
+      "type": "Story",
+      "status": "To Do",
+      "priority": "Medium",
+      "rank": "0|i0000f:",
+      "labels": [
+        "customer"
+      ],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-11",
+      "title": "Fix PROJ-9 rounding in totals",
+      "url": null,
+      "type": "Bug",
+      "status": "To Do",
+      "priority": "High",
+      "rank": "0|i0000n:",
+      "labels": [],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-12",
+      "title": "Audit log for exports",
+      "url": null,
+      "type": "Story",
+      "status": "In Progress",
+      "priority": "Medium",
+      "rank": "0|i0000v:",
+      "labels": [
+        "compliance"
+      ],
+      "milestone": null
+    }
+  ],
+  "truncated": true,
+  "errors": [],
+  "warnings": [
+    "the backlog holds more than 3 items: only the first 3 are scored (narrow the query or pass --limit up to 200)"
+  ]
+}
+# calls:
+jira whoami
+jira api /rest/api/2/field
+jira api /rest/api/2/search?jql=project%20%3D%20PROJ%20ORDER%20BY%20Rank&fields=summary,status,issuetype,priority,labels,customfield_20019&maxResults=3

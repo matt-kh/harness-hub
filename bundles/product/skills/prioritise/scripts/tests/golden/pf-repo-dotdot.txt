@@ -1,0 +1,25 @@
+# exit=1
+# stderr:
+# stdout:
+{
+  "repo_root": null,
+  "repo_owns": false,
+  "tracker": null,
+  "provider": null,
+  "provider_source": null,
+  "project": null,
+  "query": null,
+  "me": null,
+  "clis": {},
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "prioritise-facts",
+      "code": "usage",
+      "message": "--repo needs owner/repo without . or .. segments; usage: prioritise-facts.sh [--jql 'JQL' | --project KEY | --repo OWNER/REPO] [--milestone NAME] [--label NAME]... [--limit N]"
+    }
+  ],
+  "warnings": []
+}
+# calls:

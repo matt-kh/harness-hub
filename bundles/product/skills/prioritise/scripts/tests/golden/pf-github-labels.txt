@@ -1,0 +1,48 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "query": {
+    "milestone": null,
+    "labels": [
+      "customer",
+      "ux"
+    ]
+  },
+  "me": "dev",
+  "clis": {
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [
+    {
+      "ref": "#18",
+      "title": "Keyboard shortcuts",
+      "url": "https://github.com/owner/repo/issues/18",
+      "type": "issue",
+      "status": "open",
+      "priority": null,
+      "rank": null,
+      "labels": [
+        "ux",
+        "customer"
+      ],
+      "milestone": "v1.4"
+    }
+  ],
+  "truncated": false,
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gh auth status --hostname github.com
+gh api user
+gh issue list -R owner/repo --state open --label customer --label ux --json number,title,url,labels,milestone --limit 100

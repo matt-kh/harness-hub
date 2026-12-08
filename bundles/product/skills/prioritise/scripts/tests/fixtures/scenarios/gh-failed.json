@@ -1,0 +1,8 @@
+{
+ "gh": {
+  "issue list -R owner/repo --state open --milestone v1.4": {
+   "rc": 1,
+   "err": "could not find milestone"
+  }
+ }
+}
