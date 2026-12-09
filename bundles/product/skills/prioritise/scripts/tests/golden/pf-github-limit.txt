@@ -1,0 +1,71 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "query": {
+    "milestone": null,
+    "labels": []
+  },
+  "me": "dev",
+  "clis": {
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [
+    {
+      "ref": "#21",
+      "title": "Bulk edit for tags",
+      "url": "https://github.com/owner/repo/issues/21",
+      "type": "issue",
+      "status": "open",
+      "priority": null,
+      "rank": null,
+      "labels": [
+        "customer"
+      ],
+      "milestone": "v1.4"
+    },
+    {
+      "ref": "#18",
+      "title": "Keyboard shortcuts",
+      "url": "https://github.com/owner/repo/issues/18",
+      "type": "issue",
+      "status": "open",
+      "priority": null,
+      "rank": null,
+      "labels": [
+        "ux",
+        "customer"
+      ],
+      "milestone": "v1.4"
+    },
+    {
+      "ref": "#15",
+      "title": "Offline mode",
+      "url": "https://github.com/owner/repo/issues/15",
+      "type": "issue",
+      "status": "open",
+      "priority": null,
+      "rank": null,
+      "labels": [],
+      "milestone": "v1.4"
+    }
+  ],
+  "truncated": true,
+  "errors": [],
+  "warnings": [
+    "the backlog holds more than 3 items: only the first 3 are scored (narrow the query or pass --limit up to 200)"
+  ]
+}
+# calls:
+gh auth status --hostname github.com
+gh api user
+gh issue list -R owner/repo --state open --json number,title,url,labels,milestone --limit 4

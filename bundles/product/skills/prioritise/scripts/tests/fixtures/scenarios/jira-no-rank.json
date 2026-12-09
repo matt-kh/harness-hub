@@ -1,0 +1,45 @@
+{
+ "jira": {
+  "api /rest/api/2/field": [
+   {
+    "id": "summary",
+    "name": "Summary"
+   }
+  ],
+  "api /rest/api/2/search?jql=project%20%3D%20PROJ%20AND%20statusCategory%20%21%3D%20Done%20ORDER%20BY%20Rank%20ASC&fields=summary,status,issuetype,priority,labels&maxResults=100": {
+   "total": 2,
+   "issues": [
+    {
+     "key": "PROJ-10",
+     "fields": {
+      "summary": "Export reports as CSV",
+      "issuetype": {
+       "name": "Story"
+      },
+      "status": {
+       "name": "To Do"
+      },
+      "priority": null,
+      "labels": []
+     }
+    },
+    {
+     "key": "PROJ-11",
+     "fields": {
+      "summary": "Rounding",
+      "issuetype": {
+       "name": "Bug"
+      },
+      "status": {
+       "name": "To Do"
+      },
+      "priority": {
+       "name": "High"
+      },
+      "labels": []
+     }
+    }
+   ]
+  }
+ }
+}

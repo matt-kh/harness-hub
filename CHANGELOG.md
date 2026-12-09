@@ -21,8 +21,8 @@ prints every one between your applied version and the new one.
   - four config keys;
   - the doctor check `product-config` (`lib/check-config.sh` validates the keys).
 
-  The skills `/write-release-notes`, `/write-prd`, `/plan-epic` and `/prioritise` follow in
-  later parts. Guard band `77` is reserved with no section in v1. Releases and writes to human
+  The skills `/write-release-notes`, `/write-prd`, `/plan-epic` and `/prioritise` arrive in
+  parts 2 to 6 (entries below). Guard band `77` is reserved with no section in v1. Releases and writes to human
   artefacts are sensed by the github, gitlab, jira and gdoc sections. Rank, Priority, due-date
   and fixVersion writes on agent-labelled tickets, and tag pushes, are guide-only for now. The
   rule yields by its closing sentence. Docs: [product](docs/bundles/product.md).
@@ -30,11 +30,15 @@ prints every one between your applied version and the new one.
   **Migration:** new config keys, read only when the `product` bundle is active; no action is
   needed unless you want to override them:
   - `product.prd_sections`: an ordered array of `{id, heading, required}`; default problem,
-    users, goals, non_goals, success_metrics, open_questions.
+    users, goals, non_goals, success_metrics (required) and open_questions (optional); the ids
+    `requirements` and `sources` are reserved. Read by `/write-prd`; `/plan-epic` reads the
+    sections the PRD itself carries, not this key.
   - `product.release_notes.categories`: an ordered array of `{label, heading}`; default
-    `enhancement` -> Added, `bug` -> Fixed, `documentation` -> Documentation.
-  - `product.prioritisation.model`: default `rice`, the only model.
-  - `product.roadmap.buckets`: default `now`, `next` and `later`, all empty.
+    `enhancement` -> Added, `bug` -> Fixed, `documentation` -> Documentation. Read by
+    `/write-release-notes`.
+  - `product.prioritisation.model`: default `rice`, the only model. Read by `/prioritise`.
+  - `product.roadmap.buckets`: default `now`, `next` and `later`, all empty. Read by
+    `/plan-epic`.
 
   Arrays you set replace the default whole.
 
@@ -115,6 +119,25 @@ prints every one between your applied version and the new one.
   the human. `--roadmap` shows the open epics or issues under
   now, next and later, writing nothing. The `product-skills` doctor check now covers it.
   No migration needed: no config key, default or guard decision changed.
+- **`/prioritise`** (`product` bundle, #124 part 6, the last). A backlog scored with
+  `product.prioritisation.model` (RICE) as a draft for the human. `scripts/prioritise-facts.sh`
+  is read-only: the items of a Jira query (`--jql`, one argument) or project (`--project KEY`,
+  open items by Rank), or a GitHub repository's open issues narrowed by `--milestone` and
+  `--label` (`--repo`, or the repository's `[repo] tracker`), with their type, status, labels,
+  and the current Priority and Rank (Jira) or milestone (GitHub); `--limit` bounds the read.
+  The model writes reach, impact, confidence and effort with a one-line rationale per item
+  (`references/rice-model.md`, `"rice_model": 1`), marking the inputs it could not source, or
+  skips an item with a reason. `scripts/score.py --check` is the only way the scores are made:
+  it refuses a model other than the configured one, factors off their scales (reach up to
+  10^12, effort from 0.01, no NaN or Infinity), items not scored or skipped exactly once,
+  malformed facts or refs that are not a Jira key or `#N`, and closing keywords in the model's
+  text (tracker text is rewritten, never refused); it orders by score with ties kept in the
+  tracker's order, shell-quotes every printed command, and writes a Markdown table (every input shown, assumptions marked) and
+  `scores.json`. Rank, Priority, priority labels and milestones stay the human's: the table ends
+  with the `jira set` / `gh issue edit` commands, printed, never run. Nothing is written to the
+  tracker (taxonomy posture `read-only`). GitLab issues are not read in v1. The
+  `product-skills` doctor check now covers all four skills. No migration needed: no config key,
+  default or guard decision changed (`product.prioritisation.model` shipped with the skeleton).
 - **Shared PRD contract block** (`bundles/core/lib/prd_extract.py`, block `prd_extract`). The
   `"prd_model": 1` shape and the reader of a write-prd Google Doc's "Machine-readable model
   (write-prd)" appendix, previously local to `render-prd.py`, are now one core block inlined into

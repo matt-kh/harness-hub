@@ -1,0 +1,33 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "PROJ",
+  "query": {
+    "jql": "project = PROJ AND statusCategory != Done ORDER BY Rank ASC"
+  },
+  "me": null,
+  "clis": {
+    "jira": {
+      "installed": true,
+      "authenticated": false
+    }
+  },
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "jira",
+      "code": "unauthenticated",
+      "message": "jira is not authenticated: the user runs jira whoami (and the jira bundle's setup), then the skill starts again"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+jira whoami

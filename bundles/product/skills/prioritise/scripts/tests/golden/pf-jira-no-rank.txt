@@ -1,0 +1,54 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "PROJ",
+  "query": {
+    "jql": "project = PROJ AND statusCategory != Done ORDER BY Rank ASC"
+  },
+  "me": "dev",
+  "clis": {
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [
+    {
+      "ref": "PROJ-10",
+      "title": "Export reports as CSV",
+      "url": null,
+      "type": "Story",
+      "status": "To Do",
+      "priority": null,
+      "rank": null,
+      "labels": [],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-11",
+      "title": "Rounding",
+      "url": null,
+      "type": "Bug",
+      "status": "To Do",
+      "priority": "High",
+      "rank": null,
+      "labels": [],
+      "milestone": null
+    }
+  ],
+  "truncated": false,
+  "errors": [],
+  "warnings": [
+    "the Jira Rank field could not be read: items carry rank null (the query's own order is kept)"
+  ]
+}
+# calls:
+jira whoami
+jira api /rest/api/2/field
+jira api /rest/api/2/search?jql=project%20%3D%20PROJ%20AND%20statusCategory%20%21%3D%20Done%20ORDER%20BY%20Rank%20ASC&fields=summary,status,issuetype,priority,labels&maxResults=100

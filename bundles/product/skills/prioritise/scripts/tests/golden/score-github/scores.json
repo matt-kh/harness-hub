@@ -1,0 +1,67 @@
+{
+ "model": "rice",
+ "period": "month",
+ "ranked": [
+  {
+   "assumed": [],
+   "confidence": 0.8,
+   "effort": 1,
+   "impact": 1,
+   "milestone": "v1.4",
+   "priority": null,
+   "rank": 1,
+   "rationale": "Tag edits are the top support request.",
+   "reach": 300,
+   "ref": "#21",
+   "score": 240.0,
+   "status": "open",
+   "title": "Bulk edit for tags",
+   "url": "https://github.com/owner/repo/issues/21"
+  },
+  {
+   "assumed": [],
+   "confidence": 1,
+   "effort": 0.25,
+   "impact": 0.5,
+   "milestone": "v1.4",
+   "priority": null,
+   "rank": 2,
+   "rationale": "Power users asked for it; a day of work.",
+   "reach": 120,
+   "ref": "#18",
+   "score": 240.0,
+   "status": "open",
+   "title": "Keyboard shortcuts",
+   "url": "https://github.com/owner/repo/issues/18"
+  },
+  {
+   "assumed": [
+    "reach",
+    "effort"
+   ],
+   "confidence": 0.5,
+   "effort": 8,
+   "impact": 1,
+   "milestone": "v1.4",
+   "priority": null,
+   "rank": 3,
+   "rationale": "No user has asked for it yet.",
+   "reach": 0,
+   "ref": "#15",
+   "score": 0.0,
+   "status": "open",
+   "title": "Offline mode",
+   "url": "https://github.com/owner/repo/issues/15"
+  }
+ ],
+ "rice_model": 1,
+ "skipped": [],
+ "source": {
+  "project": "owner/repo",
+  "provider": "github",
+  "query": {
+   "labels": [],
+   "milestone": "v1.4"
+  }
+ }
+}

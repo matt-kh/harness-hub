@@ -1,0 +1,200 @@
+{
+ "whoami": {
+  "name": "dev",
+  "displayName": "Dev"
+ },
+ "api /rest/api/2/field": [
+  {
+   "id": "summary",
+   "name": "Summary"
+  },
+  {
+   "id": "customfield_20019",
+   "name": "Rank"
+  },
+  {
+   "id": "customfield_20002",
+   "name": "Story Points"
+  }
+ ],
+ "api /rest/api/2/search?jql=project%20%3D%20PROJ%20AND%20statusCategory%20%21%3D%20Done%20ORDER%20BY%20Rank%20ASC&fields=summary,status,issuetype,priority,labels,customfield_20019&maxResults=100": {
+  "total": 5,
+  "issues": [
+   {
+    "key": "PROJ-10",
+    "fields": {
+     "summary": "Export reports as CSV",
+     "issuetype": {
+      "name": "Story"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "Medium"
+     },
+     "customfield_20019": "0|i0000f:",
+     "labels": [
+      "customer"
+     ]
+    }
+   },
+   {
+    "key": "PROJ-11",
+    "fields": {
+     "summary": "Fix PROJ-9 rounding in totals",
+     "issuetype": {
+      "name": "Bug"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "High"
+     },
+     "customfield_20019": "0|i0000n:",
+     "labels": []
+    }
+   },
+   {
+    "key": "PROJ-12",
+    "fields": {
+     "summary": "Audit log for exports",
+     "issuetype": {
+      "name": "Story"
+     },
+     "status": {
+      "name": "In Progress"
+     },
+     "priority": {
+      "name": "Medium"
+     },
+     "customfield_20019": "0|i0000v:",
+     "labels": [
+      "compliance"
+     ]
+    }
+   },
+   {
+    "key": "PROJ-13",
+    "fields": {
+     "summary": "Share | link to a report",
+     "issuetype": {
+      "name": "Improvement"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "Low"
+     },
+     "customfield_20019": "0|i00013:",
+     "labels": []
+    }
+   },
+   {
+    "key": "PROJ-14",
+    "fields": {
+     "summary": "Dark mode",
+     "issuetype": {
+      "name": "Story"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "Lowest"
+     },
+     "customfield_20019": "0|i0001b:",
+     "labels": [
+      "ux"
+     ]
+    }
+   }
+  ]
+ },
+ "api /rest/api/2/search?jql=labels%20%3D%20customer%20ORDER%20BY%20Rank&fields=summary,status,issuetype,priority,labels,customfield_20019&maxResults=100": {
+  "total": 1,
+  "issues": [
+   {
+    "key": "PROJ-10",
+    "fields": {
+     "summary": "Export reports as CSV",
+     "issuetype": {
+      "name": "Story"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "Medium"
+     },
+     "customfield_20019": "0|i0000f:",
+     "labels": [
+      "customer"
+     ]
+    }
+   }
+  ]
+ },
+ "api /rest/api/2/search?jql=project%20%3D%20PROJ%20ORDER%20BY%20Rank&fields=summary,status,issuetype,priority,labels,customfield_20019&maxResults=3": {
+  "total": 5,
+  "issues": [
+   {
+    "key": "PROJ-10",
+    "fields": {
+     "summary": "Export reports as CSV",
+     "issuetype": {
+      "name": "Story"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "Medium"
+     },
+     "customfield_20019": "0|i0000f:",
+     "labels": [
+      "customer"
+     ]
+    }
+   },
+   {
+    "key": "PROJ-11",
+    "fields": {
+     "summary": "Fix PROJ-9 rounding in totals",
+     "issuetype": {
+      "name": "Bug"
+     },
+     "status": {
+      "name": "To Do"
+     },
+     "priority": {
+      "name": "High"
+     },
+     "customfield_20019": "0|i0000n:",
+     "labels": []
+    }
+   },
+   {
+    "key": "PROJ-12",
+    "fields": {
+     "summary": "Audit log for exports",
+     "issuetype": {
+      "name": "Story"
+     },
+     "status": {
+      "name": "In Progress"
+     },
+     "priority": {
+      "name": "Medium"
+     },
+     "customfield_20019": "0|i0000v:",
+     "labels": [
+      "compliance"
+     ]
+    }
+   }
+  ]
+ }
+}

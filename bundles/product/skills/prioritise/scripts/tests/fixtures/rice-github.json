@@ -1,0 +1,13 @@
+{
+ "rice_model": 1,
+ "model": "rice",
+ "period": "month",
+ "items": [
+  {"ref": "#18", "reach": 120, "impact": 0.5, "confidence": 1, "effort": 0.25,
+   "rationale": "Power users asked for it; a day of work."},
+  {"ref": "#15", "reach": 0, "impact": 1, "confidence": 0.5, "effort": 8, "assumed": ["reach", "effort"],
+   "rationale": "No user has asked for it yet."},
+  {"ref": "#21", "reach": 300, "impact": 1, "confidence": 0.8, "effort": 1,
+   "rationale": "Tag edits are the top support request."}
+ ]
+}

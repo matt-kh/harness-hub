@@ -443,7 +443,8 @@ label-gated workflow, experimental), is a workflow layer over the `jira`, `githu
 and `gdoc` clients: agents draft, humans decide priorities, roadmap dates, ranks and
 publication. Four skills: `/write-release-notes`, `/write-prd`, `/plan-epic` and
 `/prioritise`. Band `77` is reserved for it with no guard section in v1. Tracking issue: #124.
-**Status: in progress** (domain, rule and bundle skeleton first; the skills follow).
+**Status: shipped (experimental)**: the rule, the four config keys, the doctor checks and all
+four skills.
 Planned: band-77 asks for Rank/Priority/fixVersion writes and tag pushes.
 
 ## Tranche P2: breadth

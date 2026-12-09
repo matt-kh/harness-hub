@@ -1,0 +1,32 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "PROJ",
+  "query": {
+    "jql": "project = PROJ AND statusCategory != Done ORDER BY Rank ASC"
+  },
+  "me": null,
+  "clis": {
+    "jira": {
+      "installed": false,
+      "authenticated": null
+    }
+  },
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "jira",
+      "code": "not-installed",
+      "message": "jira is not installed: add the jira bundle to [hub].bundles and run harness apply; never fall back to raw API calls"
+    }
+  ],
+  "warnings": []
+}
+# calls:
