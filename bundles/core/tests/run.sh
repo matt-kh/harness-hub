@@ -68,7 +68,7 @@ ck "the credential section never yields (no repo_owns line)" \
   [ -z "$(grep -E '^[[:space:]]*repo_owns ' "$core/guard.d/20-credentials.sh")" ]
 
 # 3. inlined helper copies match their canonical source
-python3 "$core/lib/sync_inline.py" --check "$bundles"; chk $? "inlined hn_timeout / harness_config / hcfg / hrepo / harness_repo / redact copies are in sync"
+python3 "$core/lib/sync_inline.py" --check "$bundles"; chk $? "inlined hn_timeout / harness_config / hcfg / hrepo / harness_repo / redact / shape_check copies are in sync"
 
 # 4. every shell file parses (under /bin/bash too, which is 3.2 on macOS)
 bad=""
@@ -156,6 +156,15 @@ printf 'x\n' | rd '(' > /dev/null 2> "$tmp/rd-bad.err"; rc=$?
 [ "$rc" = 1 ] && grep -q '^redact: not a valid Python regex: ' "$tmp/rd-bad.err" \
   && [ "$(($(wc -l < "$tmp/rd-bad.err")))" = 1 ]
 chk $? "redact.py rejects an invalid extra regex with exit 1 and a clean message"
+
+# 6c. shape validator (the `shape_check` block the renderers inline; full cases in
+#     tests/unit/test_shape_check.py)
+sc() { python3 "$core/lib/shape_check.py" "$@"; }
+printf '{"a":["x"]}' | sc '{"a":["str"]}' >/dev/null; chk $? "shape_check.py accepts a fitting value"
+ck "shape_check.py names the path of a blank string" \
+  [ "$(printf '{"a":["x"," "]}' | sc '{"a":["str"]}')" = '$.a[1]: is empty or blank; write the text' ]
+ck "shape_check.py rejects unknown keys" \
+  [ "$(printf '{"a":"x","b":1}' | sc '{"a":"str"}')" = '$: unknown key(s) b; keep only a' ]
 
 # 7. repository declaration helpers (principle 8): bash and python answer the same
 # shellcheck source=../lib/harness_repo.sh

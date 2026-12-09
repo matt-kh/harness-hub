@@ -38,6 +38,26 @@ prints every one between your applied version and the new one.
 
   Arrays you set replace the default whole.
 
+- **`/write-release-notes`** (`product` bundle, #124 part 2). Release notes, or a status update
+  (Shipped / In progress / Blocked), from the MRs/PRs merged between two tags or dates.
+  `scripts/release-facts.sh` reads them read-only with `gh` or `glab`: labels, the issues a PR
+  closes, Jira keys in titles via `jira get`. The model writes one-line summaries as a small
+  JSON file. `scripts/render-release-notes.py --check` is the only way the Markdown is made: it
+  groups items by `product.release_notes.categories` in config order ("Other changes" for the
+  rest), refuses unknown refs, uncovered items and blank summaries, and turns closing keywords
+  into bare mentions (the gitlab guard's keyword set, checked against it by the suite). Only
+  merges into the default branch count (`--base` for another branch); GitLab is read page by
+  page. Publication happens only after the user's yes, as an agent-created Google Doc or a new
+  file (never `CHANGELOG.md`) delivered through a PR/MR. Releases and tags stay the human's: the preview
+  prints those commands. New doctor check `product-skills` (claude). The bundle's new stub kit
+  (`bundles/product/tests/stubs/`: fixture-routed `gh`, `glab`, `jira`, `gdoc`) backs the
+  golden suite.
+- **Shared JSON-shape validator** (`bundles/core/lib/shape_check.py`, block `shape_check`).
+  Types, required and optional keys, no extra keys, non-blank and one-line strings, type-strict
+  enums, lists of shapes; a malformed shape is an error (CLI exit 2). Renderers inline it through `sync_inline.py` (the release-notes renderer is
+  the first), and `sync_inline.py --check` keeps the copies identical. Unit tests:
+  `tests/unit/test_shape_check.py`.
+
 - **Python lint and types in CI** (#117). The `lint` job, the pre-commit hooks and
   `make lint` now run ruff and mypy over the engine, the bundle CLIs, the tests and the tools.
   Both are dev-only, pinned by hash in `tools/lint/requirements.txt`, and target python 3.9;

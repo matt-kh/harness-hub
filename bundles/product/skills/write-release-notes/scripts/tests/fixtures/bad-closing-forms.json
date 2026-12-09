@@ -1,0 +1,41 @@
+{
+ "title": "Example 1.1.0 closes #5",
+ "range": {
+  "since": "v1.0.0",
+  "until": "now"
+ },
+ "highlights": [
+  "Implements PROJ-2 for admins",
+  "Export closing #6",
+  "Search fixing #7",
+  "Resolving #8 at last",
+  "Closes issue #5",
+  "Closes other-proj#9",
+  "Closes https://gitlab.example.com/g/p/-/work_items/14",
+  "Thanks @alice for the review"
+ ],
+ "items": [
+  {
+   "ref": "#10",
+   "summary": "Fix fixes #1 in the export"
+  },
+  {
+   "ref": "#11",
+   "summary": "The app no longer crashes when the input is empty."
+  },
+  {
+   "ref": "#12",
+   "summary": "The setup guide covers the new configuration steps."
+  },
+  {
+   "ref": "#13",
+   "summary": "Dependencies are up to date.",
+   "category": "chore"
+  },
+  {
+   "ref": "#14",
+   "summary": "Totals are rounded correctly."
+  }
+ ],
+ "omitted": []
+}

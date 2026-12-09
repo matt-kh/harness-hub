@@ -1,7 +1,7 @@
 # Claude Code permission rules contributed by bundle `product` (merged into settings.json
 # `permissions` by the claude provider; other providers translate what they can).
-# Bundle `product` adds no permission rules: its skills (arriving in later parts) call the jira,
-# gh, glab and gdoc CLIs, whose rules come from those bundles.
+# Bundle `product` adds no permission rules: its skills call the jira, gh, glab and gdoc CLIs,
+# whose rules come from those bundles.
 
 [permissions]
 allow = []

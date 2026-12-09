@@ -1,0 +1,28 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "provider": null,
+  "host": "git.example.com",
+  "repo": "team/repo",
+  "base": null,
+  "repo_owns": false,
+  "range": {
+    "since": "v1.0.0",
+    "since_kind": "ref",
+    "since_at": "2026-01-10T00:00:00Z",
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [],
+  "errors": [
+    {
+      "source": "release-facts",
+      "code": "unknown-provider",
+      "message": "origin host git.example.com is neither GitHub nor GitLab; pass --provider github|gitlab (or set github.host / gitlab.host in the harness config)"
+    }
+  ],
+  "warnings": []
+}
+# calls:

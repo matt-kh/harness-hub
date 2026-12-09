@@ -1,0 +1,28 @@
+# exit=1
+# stderr:
+# stdout:
+{
+  "provider": null,
+  "host": null,
+  "repo": null,
+  "base": null,
+  "repo_owns": false,
+  "range": {
+    "since": "v1.0.0",
+    "since_kind": null,
+    "since_at": null,
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [],
+  "errors": [
+    {
+      "source": "release-facts",
+      "code": "usage",
+      "message": "unknown option --publish; usage: release-facts.sh SINCE(tag|YYYY-MM-DD) [--until REF|YYYY-MM-DD] [--base BRANCH] [--status-update] [--blocked-label NAME] [--provider github|gitlab] [--jira] [--limit N]"
+    }
+  ],
+  "warnings": []
+}
+# calls:

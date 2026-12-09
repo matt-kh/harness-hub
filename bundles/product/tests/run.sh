@@ -2,8 +2,8 @@
 # Bundle `product` tests: the doctor check script lib/check-config.sh (product-config) per
 # input, exit code and first output line. The inputs are JSON equivalent to what the doctor
 # command templates from the config; tests/unit/test_product.py runs the real templated command
-# against defaults.toml. Skill suites (skills/*/scripts/tests/run.sh) are run on their own by
-# `harness test product` once the skills land. Exit 1 on any failure.
+# against defaults.toml. Skill suites (skills/*/scripts/tests/run.sh, built on the stub kit in
+# tests/stubs/) are run on their own by `harness test product`. Exit 1 on any failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 bdir=$(cd "$here/.." && pwd); name=$(basename "$bdir")

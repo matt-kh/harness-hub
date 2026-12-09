@@ -1,0 +1,8 @@
+{
+ "gh": {
+  "pr list -R owner/repo --state merged --base main --search merged:>2026-01-10T00:00:00Z": {
+   "err": "GraphQL: Could not resolve to a Repository with the name 'owner/repo'.",
+   "rc": 1
+  }
+ }
+}

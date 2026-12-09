@@ -1,0 +1,24 @@
+{
+ "glab": {
+  "auth status --hostname git.example.com": "",
+  "mr list -R team/repo --merged --target-branch main --order merged_at --sort desc -F json -P 100 -p 1": [
+   {
+    "description": "Implements the change.",
+    "draft": false,
+    "iid": 41,
+    "labels": [
+     "bug"
+    ],
+    "merged_at": "2026-01-25T08:30:00.123Z",
+    "state": "merged",
+    "target_branch": "main",
+    "title": "Fix login timeout",
+    "web_url": "https://gitlab.example.com/group/sub/repo/-/merge_requests/41"
+   }
+  ],
+  "repo view team/repo -F json": {
+   "default_branch": "main"
+  }
+ },
+ "jira": {}
+}

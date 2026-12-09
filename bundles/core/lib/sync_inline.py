@@ -15,6 +15,7 @@ Canonical sources (bundles/core/lib):
     hrepo           harness_repo.sh     (repository declaration, principle 8)
     harness_repo    harness_repo.py
     redact          redact.py           (secret / token-shape redactor for CLI output)
+    shape_check     shape_check.py      (JSON-shape validator for the renderers' model input)
 
 Usage: sync_inline.py [--check] [ROOT]   ROOT defaults to the bundles/ directory.
   --check  exit 1 and list every drifted copy (CI / bundles/core/tests/run.sh)
@@ -26,7 +27,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCES = {"hn_timeout": "compat.sh", "harness_config": "harness_config.py", "hcfg": "harness_config.sh",
-           "hrepo": "harness_repo.sh", "harness_repo": "harness_repo.py", "redact": "redact.py"}
+           "hrepo": "harness_repo.sh", "harness_repo": "harness_repo.py", "redact": "redact.py",
+           "shape_check": "shape_check.py"}
 BLOCK = r"(?ms)^# >>> {n}\n.*?^# <<< {n}$"
 
 

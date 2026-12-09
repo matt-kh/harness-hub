@@ -1,0 +1,33 @@
+{
+ "title": "Example 1.1.0",
+ "range": {
+  "since": "v0.9.0",
+  "until": "now"
+ },
+ "highlights": [
+  "Export your data as CSV from every report."
+ ],
+ "items": [
+  {
+   "ref": "#10",
+   "summary": "Export any report as a CSV file."
+  },
+  {
+   "ref": "#11",
+   "summary": "The app no longer crashes when the input is empty."
+  },
+  {
+   "ref": "#12",
+   "summary": "The setup guide covers the new configuration steps."
+  },
+  {
+   "ref": "#13",
+   "summary": "Dependencies are up to date.",
+   "category": "chore"
+  },
+  {
+   "ref": "#14",
+   "summary": "Totals are rounded correctly."
+  }
+ ]
+}
