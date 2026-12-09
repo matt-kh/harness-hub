@@ -461,6 +461,8 @@ genv=$(mktemp); printf '%s\n' "HARNESS_CRED_EXTRA_RE='/etc/org-vault/'" > "$genv
 HARNESS_GUARD_ENV=$genv r deny 'cat /etc/org-vault/token'    # the file cannot replace a guard.env credential regex
 HARNESS_GUARD_ENV=$genv tn deny 'HARNESS_GUARD_ENV is settable only from your own environment' "$rpd" 'cat /etc/org-vault/token'
 rm -f "$genv"
+decl '[overrides]' 'HARNESS_AWS_READ_EXTRA_RE = ".*"'               # deny-listed: guard.env only (section 27)
+tn pass 'HARNESS_AWS_READ_EXTRA_RE is settable only in your own harness config' "$rpd" 'ls'
 decl '[overrides]' 'GUARD_GIT = "/bin/true"'
 GIT_STUB_BRANCH=master tn deny 'GUARD_GIT is settable only from your own environment' "$rpd" 'git push'
 decl '[overrides]' 'WORK_TICKET_FOO_PY = "/tmp/x"'                     # pattern: *_PY are client paths

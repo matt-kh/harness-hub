@@ -11,7 +11,11 @@
 # never a command word unless it stands in command position ("aws" runs aws; `awsx classify
 # 'aws …'` and `echo "aws …"` hold no aws command). $'…' is decoded (\n \t \xHH \NNN \uHHHH;
 # \c and non-ASCII mark the word dynamic); an unquoted {a,b} word is brace-expanded into its
-# words. Code read again as a nested item: the string of a shell's `-c` (any `[a-z]*sh`,
+# words. A word the shell would still expand is dynamic, like a $-word: an unquoted glob (*, ?
+# or [, the test commands [ and [[ aside) and an unquoted {X..Y} sequence. A control character
+# (below 0x20 but tab and newline, or 0x7f; raw or from $'…') makes its word dynamic too: every
+# such byte is first replaced by \006, so none can pose as the walker's own markers (\002 for a
+# redirection, \003-\005 for braces, \037 between words). Code read again as a nested item: the string of a shell's `-c` (any `[a-z]*sh`,
 # `rbash`, `bash5`, or a $-word such as $SHELL), `eval`'s arguments, `env -S`, `trap`, `watch`
 # and `parallel` command strings, `alias` values, $( ), backticks, <( ), >( ) (also inside "…" and ${…}), a
 # herestring or a heredoc fed to a shell reading stdin (`sh <<EOF`, `bash -s`, `cat <<EOF |
@@ -34,7 +38,7 @@
 # Record format (one line per record; part 06 builds on it). Nine tab-separated fields, never
 # empty (an absent value is `-`), then a last line `end` (no `end`: the walker failed, which the
 # rules below treat like an unreadable command):
-#   1 kind     aws | unk | run | dyn | tool | sigv4
+#   1 kind     aws | unk | run | dyn | tool | sigv4 (then stage and shape, below)
 #              aws: an aws call in command position.
 #              tool: a deployment tool in command position (or run by npx, pnpm, yarn, bunx,
 #              uvx, pipx …) with a changing verb among its words: cdk|aws-cdk deploy, destroy,
@@ -77,8 +81,10 @@
 #              /dev/null: > >> >| 1> &> >&2), stderr=null|out|file|pipe (2>/dev/null, 2>&1,
 #              2>FILE, |& or 2>&1 into a pipe), shadow (the command defines an awsx function or
 #              alias, assigns PATH, BASH_ENV or ENV, or sources a file), profopt (--profile
-#              given), dynsafe (every $-word is a quoted "s3://$B/..." word). Long options match
-#              any unique argparse prefix (--q, --o, --p, --r, --e: the first in option order).
+#              given), dynsafe (every $-word is a quoted "s3://$B/..." word), endpoint
+#              (--endpoint-url), cabundle (--ca-bundle), noverify (--no-v…: --no-verify-ssl),
+#              prompt (--cli-a…: --cli-auto-prompt). Long options match any unique argparse prefix (--q, --o, --p,
+#              --r, --e: the first in option order).
 #   7 pipe     - when the stage is not piped; else the next stage's words with redirections
 #              dropped and its command word as written, except that ~/.local/bin/awsx (the link
 #              the bundle installs) reads `awsx` (`awsx redact`, `awsx redact --text`, `jq .`,
@@ -89,6 +95,16 @@
 #   9 args     every word after the command word (values, quotes removed), redirection
 #              targets included, joined with \037 (unit separator); a run or dyn record also
 #              carries the heredoc bodies and herestrings fed to it
+# After the records, one `stage` record per stage of the command, in order, for the read fast
+# path: 2 the command word as written (quotes removed; ~/.local/bin/awsx reads awsx; $ for a
+# $-word; - when the stage has none, e.g. a bare assignment), 3 1 when every word before it is
+# AWS_PROFILE=x or AWS_REGION=x (x of [A-Za-z0-9_.-]) or AWS_PAGER= / AWS_PAGER=cat, else 0
+# (another assignment, a wrapper, if, !, {), 4 the nested item (1 = the command itself), 5 1 when
+# a pipe feeds it, 6 dyn when a word is a $-word (the awsx command word aside), else -, 7 how
+# it pipes on (0 none, 1 |, 2 |&, ? into nothing), 8 loop, 9 its words after the command word,
+# redirection operators kept as \002OP before their target. Then one `shape` record: 2 the
+# number of items (more than 1: nested code), 3 1 for an unquoted ( ), 4 1 for a lone &, 5 1
+# for an awsx shadow (see flags), 6 1 for odd quoting or too much nesting; 7-9 are -.
 # Not seen: scripts run from files, make/npm/just targets, curl -K config files, $VAR
 # indirection beyond the backstop below, aliases and functions defined earlier, and what SDK
 # code does (part 06 counts an SDK name inside a run record as one change).
@@ -98,7 +114,7 @@
 # Every other rule below is per record (per clause): `a | awsx redact; b` judges a and b apart.
 # never-yields: prints or mints the developer's own credentials (principle 8 exemption; runs even when the repository owns infrastructure)
 # rule: aws configure export-credentials | configure get aws_access_key_id|aws_secret_access_key|aws_session_token|aws_security_token (any case) | sts get-session-token|assume-role*|assume-root|get-federation-token|get-web-identity-token | sso get-role-credentials -> deny : prints credentials; check the identity with 'awsx whoami' or 'aws sts get-caller-identity', and use a --profile with role_arn or SSO instead
-# rule: aws eks get-token | eks-auth assume-role-for-pod-identity | ecr|ecr-public get-login-password|get-authorization-token | rds generate-db-auth-token | codeartifact get-authorization-token|login | s3 presign | s3api create-session | s3control get-data-access | redshift get-cluster-credentials* | redshift-serverless get-credentials | dsql generate-db-connect*auth-token | cognito-identity get-credentials-for-identity|get-open-id-token* | cognito-idp (admin-)initiate-auth|(admin-)respond-to-auth-challenge | lightsail get-instance-access-details|download-default-key-pair|get-relational-database-master-user-password|get-bucket-access-keys|create-gui-session-access-details | connect get-federation-token | gamelift get-instance-access|get-compute-access|get-compute-auth-token | emr get-cluster-session-credentials | emr-containers get-managed-endpoint-session-credentials | finspace-data get-programmatic-access-credentials|get-external-data-view-access-details | datazone get-environment-credentials | deadline assume-fleet|queue-role-for-* | mwaa create-cli-token|create-web-login-token | quicksight get-dashboard-embed-url|get-session-embed-url|generate-embed-url-for-registered-user|generate-embed-url-for-anonymous-user | emr-serverless get-dashboard-for-job-run | acm export-certificate | apigateway get-api-key(s) --include-value(s) | appsync list-api-keys | pca-connector-scep get-challenge-password | codecommit credential-helper -> deny : prints a token, key or password; hand the command to the user to run in their own terminal (piped straight into the client that needs it)
+# rule: aws eks get-token | eks-auth assume-role-for-pod-identity | ecr|ecr-public get-login-password|get-authorization-token | rds generate-db-auth-token | codeartifact get-authorization-token|login | s3 presign | s3api create-session | s3control get-data-access | redshift get-cluster-credentials* | redshift-serverless get-credentials | dsql generate-db-connect*auth-token | cognito-identity get-credentials-for-identity|get-open-id-token* | cognito-idp (admin-)initiate-auth|(admin-)respond-to-auth-challenge | lightsail get-instance-access-details|download-default-key-pair|get-relational-database-master-user-password|get-bucket-access-keys|create-gui-session-access-details | connect get-federation-token | gamelift get-instance-access|get-compute-access|get-compute-auth-token | emr get-cluster-session-credentials | emr-containers get-managed-endpoint-session-credentials | finspace-data get-programmatic-access-credentials|get-external-data-view-access-details | datazone get-environment-credentials | deadline assume-fleet|queue-role-for-* | mwaa create-cli-token|create-web-login-token | quicksight get-dashboard-embed-url|get-session-embed-url|generate-embed-url-for-registered-user|generate-embed-url-for-anonymous-user | emr-serverless get-dashboard-for-job-run | acm export-certificate | apigateway get-api-key(s) --include-value(s) | appsync list-api-keys | pca-connector-scep get-challenge-password | codecommit credential-helper | ecr get-login | location describe-key | ivs get-stream-key|batch-get-stream-key | ivs-realtime get-ingest-configuration -> deny : prints a token, key or password; hand the command to the user to run in their own terminal (piped straight into the client that needs it)
 # rule: aws history show -> deny : replays past commands with their full output, credentials included; rerun the specific read you need instead
 # rule: aws … <AWS credentials/config file or ~/.ssh private key> (arguments, file://, fileb://, redirections, $AWS_SHARED_CREDENTIALS_FILE, $AWS_CONFIG_FILE) -> deny : sends a credential file through the AWS CLI; use 'awsx whoami' or 'awsx profiles', or the *.pub key, instead
 # rule: aws iam create-access-key|create-service-specific-credential|reset-service-specific-credential|create-virtual-mfa-device | ec2|lightsail create-key-pair | lightsail create-bucket-access-key | kms generate-data-key*|derive-shared-secret | sso-oidc create-token*|register-client | iot create-keys-and-certificate|create-provisioning-claim | apigateway|appsync create-api-key | cognito-idp create-user-pool-client --generate-secret | codecatalyst create-access-token | grafana create-workspace-api-key|create-workspace-service-account-token | finspace-data reset-user-password | iotsecuretunneling open-tunnel|rotate-tunnel-access-token | ivschat create-chat-token | ivs-realtime create-participant-token -> deny : mints a secret and prints it once; hand the command to the user to run in their own terminal, so the secret never enters the transcript
@@ -151,11 +167,12 @@ function bexp(w,   pass, i, k, x, pre, suf, inn, d, c, a, nt, ch) {
 }
 function addw(   j) {
   if (inw) {
+    if (index(cw, CTLP) || (cwg && cw != "[" && cw != "[[") || (cwb && cw ~ SEQRE)) { cwd = 1; cwu = 1 }   # control char, glob, {X..Y}
     if (cwb && length(cw) <= 512 && bexp(cw)) { for (j = 1; j <= NB; j++) if (BB[j] != "") { nw++; W[nw] = BB[j]; WD[nw] = cwd; WQ[nw] = cwq; WU[nw] = cwu } }
     else if (cwb) { gsub(BO, "{", cw); gsub(BM, ",", cw); gsub(BC, "}", cw); nw++; W[nw] = cw; WD[nw] = 1; WQ[nw] = cwq; WU[nw] = 1 }
     else { nw++; W[nw] = cw; WD[nw] = cwd; WQ[nw] = cwq; WU[nw] = cwu }
   }
-  inw = 0; cw = ""; cwd = 0; cwb = 0; cwq = 0; cwu = 0
+  inw = 0; cw = ""; cwd = 0; cwb = 0; cwq = 0; cwu = 0; cwg = 0
 }
 function endst(pp,   k) {
   addw()
@@ -578,6 +595,9 @@ function rec(g, k, loop, prof, reg, out, xa,   n, j, w, svc, op, fl, args, unk, 
       else if (o == "follow") fl = fl ",follow"; else if (o == "debug") fl = fl ",debug"
       else if (o ~ /^cli-input-/) fl = fl ",cliinput"
       else if (o == "attribute" && tolower(nv) == "userdata") fl = fl ",userdata"
+      else if (o == "endpoint-url") fl = fl ",endpoint"; else if (o == "ca-bundle") fl = fl ",cabundle"
+      else if (o == "" && nm ~ /^--no-v/) fl = fl ",noverify"           # --no-verify-ssl (any prefix)
+      else if (o == "" && nm ~ /^--cli-a/) fl = fl ",prompt"            # --cli-auto-prompt: interactive
       continue
     }
     if (w == "-f") fl = fl ",follow"
@@ -656,12 +676,12 @@ function bodies(t, i,   n, h, b0, k, line, found, body, g, m, sh, rr) {
   return i
 }
 function walk(t,   n, i, c, nx, j, k, e, w, x) {
-  n = length(t); i = 1; nw = 0; inw = 0; cw = ""; cwd = 0; cwb = 0; cwq = 0; cwu = 0; nh = 0; LD = 0; UNB = 0
+  n = length(t); i = 1; nw = 0; inw = 0; cw = ""; cwd = 0; cwb = 0; cwq = 0; cwu = 0; cwg = 0; nh = 0; LD = 0; UNB = 0
   while (i <= n) {
     c = substr(t, i, 1); nx = substr(t, i + 1, 1)
     if (c == "\\") { if (nx == "\n") { i += 2; continue }; cw = cw nx; inw = 1; cwq = 1; i += 2; continue }
     if (c == sq) { j = i + 1; while (j <= n && substr(t, j, 1) != sq) j++; if (j > n) { UNB = 1; break }; cw = cw substr(t, i + 1, j - i - 1); inw = 1; cwq = 1; i = j + 1; continue }
-    if (c == "$" && nx == sq) { j = ansic(t, i + 2); if (!j) { UNB = 1; break }; cw = cw AV; if (AD) cwd = 1; inw = 1; cwq = 1; i = j + 1; continue }
+    if (c == "$" && nx == sq) { j = ansic(t, i + 2); if (!j) { UNB = 1; break }; gsub(CTLRE, CTLP, AV); cw = cw AV; if (AD) cwd = 1; inw = 1; cwq = 1; i = j + 1; continue }
     if (c == "$" && nx == "\"") { i++; continue }
     if (c == "\"") {
       j = i + 1; inw = 1; cwq = 1
@@ -695,8 +715,8 @@ function walk(t,   n, i, c, nx, j, k, e, w, x) {
     if (c == "\n") { endst(0); i = bodies(t, i + 1); continue }
     if (c == ";") { endst(0); i++; continue }
     if (c == "|") { if (nx == "|") { endst(0); i += 2; continue }; endst((nx == "&") ? 2 : 1); i += (nx == "&") ? 2 : 1; continue }
-    if (c == "&" && nx != ">") { endst(0); i += (nx == "&") ? 2 : 1; continue }
-    if (c == "(" || c == ")") { endst(0); i++; continue }
+    if (c == "&" && nx != ">") { endst(0); if (nx != "&") BG = 1; i += (nx == "&") ? 2 : 1; continue }
+    if (c == "(" || c == ")") { endst(0); SUBSH = 1; i++; continue }
     if (c == "<" && nx == "<") {
       if (substr(t, i + 2, 1) == "<") { addw(); nw++; W[nw] = RM "<<<"; WD[nw] = 0; WQ[nw] = 0; WU[nw] = 0; i += 3; continue }
       j = hdword(t, i + 2)
@@ -714,6 +734,7 @@ function walk(t,   n, i, c, nx, j, k, e, w, x) {
     if (c == "{") { cw = cw BO; cwb = 1; inw = 1; i++; continue }
     if (c == "," && cwb) { cw = cw BM; inw = 1; i++; continue }
     if (c == "}" && cwb) { cw = cw BC; inw = 1; i++; continue }
+    if (c == "*" || c == "?" || c == "[") cwg = 1                    # an unquoted glob character
     cw = cw c; inw = 1; i++
   }
   endst(0)
@@ -730,8 +751,27 @@ function pdesc(g,   k, w, o, f) {
   }
   return o
 }
+# stagerec(G): one stage record per stage for the read fast path (see the header)
+function stagerec(g,   k, j, w, pre, dy, a, cw, pin, po) {
+  k = SK[g]; pre = 1; dy = 0; a = ""
+  for (j = 1; j < k; j++) {
+    w = SW[g, j]
+    if (SD[g, j] || w !~ /^(AWS_(PROFILE|REGION)=[A-Za-z0-9_.-]+|AWS_PAGER=(cat)?)$/) pre = 0
+  }
+  if (k < 1) cw = "-"
+  else { cw = SW[g, k]; if (cw == AWSXH || cw ~ /^(~|\$HOME|\$\{HOME\})\/\.local\/bin\/awsx$/) cw = "awsx"; else if (SD[g, k]) cw = "$" }
+  for (j = 1; j <= SN[g]; j++) if (SD[g, j] && !(j == k && cw == "awsx")) dy = 1
+  for (j = k + 1; j <= SN[g]; j++) a = a US SW[g, j]
+  pin = (g > 1 && SP[g - 1] && SI[g - 1] == SI[g]) ? 1 : 0
+  po = SP[g] ? ((g < ns && SI[g + 1] == SI[g]) ? SP[g] : "?") : 0
+  printf "stage\t%s\t%d\t%d\t%d\t%s\t%s\t%d\t%s\n", fld(cw), pre, SI[g], pin, dy ? "dyn" : "-", po, SL[g] + 0, fld(substr(a, 2))
+}
 BEGIN { RS = "\001"; RM = sprintf("%c", 2); TB = "\t"; US = sprintf("%c", 31)
   BO = sprintf("%c", 3); BM = sprintf("%c", 4); BC = sprintf("%c", 5)
+  CTLP = sprintf("%c", 6); CTLRE = ""
+  for (i = 1; i < 32; i++) if (i != 9 && i != 10) CTLRE = CTLRE sprintf("%c", i)
+  CTLRE = "[" CTLRE sprintf("%c", 127) "]"
+  SEQRE = BO "[^" BO BC BM "]*[.][.][^" BO BC BM "]*" BC
   AWSXH = ENVIRON["HOME"] "/.local/bin/awsx"
   WRAPRE = "^(sudo|doas|env|command|builtin|exec|nohup|nice|stdbuf|setsid|ionice|unbuffer|timeout|busybox|time|xargs|chronic|noglob|nocorrect|-)$"
   TOOLRE = "^(cdk|aws-cdk|sam|copilot|eb|serverless|sls|cdktf|chalice|amplify|awscurl|curl)$"
@@ -754,6 +794,7 @@ BEGIN { RS = "\001"; RM = sprintf("%c", 2); TB = "\t"; US = sprintf("%c", 31)
   SHRX = "awsx[ \t]*[(]|function[ \t]+awsx|alias[^\n;&|]*awsx=|(^|[^A-Za-z0-9_])(PATH|BASH_ENV|ENV)[+]?=|hash[ \t]+-p" }
 { s = s (NR > 1 ? "\001" : "") $0 }
 END {
+  gsub(CTLRE, CTLP, s)                                              # control characters: never a marker
   nq = 1; Q[1] = s; QL[1] = 0; QX[1] = 0; ns = 0; nr = 0; OVER = 0
   for (item = 1; item <= nq; item++) { IL = QL[item]; IX = QX[item]; IP = QP[item]; IR = QR[item]; EPROF = IP; EREG = IR; walk(Q[item]) }
   if (OVER) unkrec()
@@ -764,18 +805,21 @@ END {
     f = RF[r]; if (SHADOW && RK[r] == "aws") f = f ",shadow"
     printf "%s\t%s\t%s\t%s\t%s\t%s\n", RK[r], RV[r], fld(substr(f, 2)), fld(p), RL[r], fld(substr(RA[r], 2))
   }
+  for (g = 1; g <= ns; g++) stagerec(g)
+  printf "shape\t%d\t%d\t%d\t%d\t%d\t-\t-\t-\n", nq, SUBSH + 0, BG + 0, SHADOW + 0, OVER + UNB
   print "end"
 }'
 # Operation names for the backstop, case-insensitive POSIX ERE over words: (a)+(d) and (b).
 # A pair `svc@…op` needs the service word somewhere before the operation word.
 AWS_CRED_RE='get-session-token|assume-role(-with-saml|-with-web-identity|-for-pod-identity)?|assume-root|get-federation-token|get-web-identity-token|export-credentials|get-role-credentials|get-login-password|get-authorization-token|generate-db-auth-token|get-cluster-credentials(-with-iam)?|generate-db-connect(-admin)?-auth-token|get-credentials-for-identity|get-open-id-token(-for-developer-identity)?|get-instance-access(-details)?|download-default-key-pair|get-relational-database-master-user-password|get-compute-access|get-compute-auth-token|get-cluster-session-credentials|get-programmatic-access-credentials|get-external-data-view-access-details|get-environment-credentials|get-managed-endpoint-session-credentials|assume-(fleet|queue)-role-for-(read|worker|user)|credential-helper|(admin-)?initiate-auth|(admin-)?respond-to-auth-challenge|create-cli-token|create-web-login-token|get-bucket-access-keys|create-gui-session-access-details|export-certificate|get-challenge-password|create-access-key|(create|reset)-service-specific-credential|create-key-pair|generate-data-key(-pair)?(-without-plaintext)?|create-token-with-iam|create-virtual-mfa-device|create-keys-and-certificate|create-provisioning-claim|create-bucket-access-key|derive-shared-secret|create-workspace-api-key|create-workspace-service-account-token|rotate-tunnel-access-token|create-chat-token|create-participant-token'
-AWS_CRED_RE=$AWS_CRED_RE'|eks@(.*@)?get-token|redshift-serverless@(.*@)?get-credentials|sso-oidc@(.*@)?(create-token|register-client)|history@(.*@)?show|configure@(.*@)?get@(.*@)?aws_(access_key_id|secret_access_key|session_token|security_token)|codeartifact@(.*@)?login|s3@(.*@)?presign|s3api@(.*@)?create-session|s3control@(.*@)?get-data-access|apigateway@(.*@)?(create-api-key|get-api-keys?@(.*@)?--include-values?)|appsync@(.*@)?(create-api-key|list-api-keys)|codecatalyst@(.*@)?create-access-token|finspace-data@(.*@)?reset-user-password|iotsecuretunneling@(.*@)?open-tunnel|amplifyuibuilder@(.*@)?(exchange-code-for-token|refresh-token)|cognito-idp@(.*@)?create-user-pool-client@(.*@)?--generate-secret|quicksight@(.*@)?(get-dashboard-embed-url|get-session-embed-url|generate-embed-url-for-(registered|anonymous)-user)|emr-serverless@(.*@)?get-dashboard-for-job-run'
+AWS_CRED_RE=$AWS_CRED_RE'|eks@(.*@)?get-token|redshift-serverless@(.*@)?get-credentials|sso-oidc@(.*@)?(create-token|register-client)|history@(.*@)?show|configure@(.*@)?get@(.*@)?aws_(access_key_id|secret_access_key|session_token|security_token)|codeartifact@(.*@)?login|s3@(.*@)?presign|s3api@(.*@)?create-session|s3control@(.*@)?get-data-access|apigateway@(.*@)?(create-api-key|get-api-keys?@(.*@)?--include-values?)|appsync@(.*@)?(create-api-key|list-api-keys)|codecatalyst@(.*@)?create-access-token|finspace-data@(.*@)?reset-user-password|iotsecuretunneling@(.*@)?open-tunnel|amplifyuibuilder@(.*@)?(exchange-code-for-token|refresh-token)|cognito-idp@(.*@)?create-user-pool-client@(.*@)?--generate-secret|quicksight@(.*@)?(get-dashboard-embed-url|get-session-embed-url|generate-embed-url-for-(registered|anonymous)-user)|emr-serverless@(.*@)?get-dashboard-for-job-run|ecr@(.*@)?get-login|location@(.*@)?describe-key|ivs@(.*@)?(batch-)?get-stream-key|ivs-realtime@(.*@)?get-ingest-configuration'
 AWS_CRED_RE="(^|@)(${AWS_CRED_RE})(@|\$)"; AWS_CRED_RE=${AWS_CRED_RE//@/[^-A-Za-z0-9_]}
-AWS_SECRET_RE='(^|@)(secretsmanager@(.*@)?(get-secret-value|batch-get-secret-value|get-random-password)|ssm@(.*@)?get-parameter(s|s-by-path|-history)?|kms@(.*@)?(decrypt|generate-random)|ec2@(.*@)?get-password-data|glue@(.*@)?get-connections?|cognito-idp@(.*@)?describe-user-pool-client)(@|$)'
+AWS_SECRET_RE='(^|@)(secretsmanager@(.*@)?(get-secret-value|batch-get-secret-value|get-random-password)|ssm@(.*@)?get-parameter(s|s-by-path|-history)?|kms@(.*@)?(decrypt|generate-random)|ec2@(.*@)?get-password-data|glue@(.*@)?get-connections?|cognito-idp@(.*@)?(describe-user-pool-client|describe-identity-provider)|codepipeline@(.*@)?get-(third-party-)?job-details|datazone@(.*@)?get-connection@(.*@)?--w[-a-z]*|storagegateway@(.*@)?describe-chap-credentials|mediapackage@(.*@)?(describe|list)-channels?|amplify@(.*@)?(get|list)-(app|branch)(e?s)?)(@|$)'
 AWS_SECRET_RE=${AWS_SECRET_RE//@/[^-A-Za-z0-9_]}
 local LC_ALL=C aws_recs="" aws_rc aws_n aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args aws_cp aws_out aws_scan="" aws_back=0 aws_lc aws_us=$'\037' aws_nl=$'\n'
 case "$cmd" in                                                     # builtins only: most commands stop here
   *[Aa][Ww][Ss]*|*cdk*|*boto*|*"sam "*|*copilot*|*"eb "*|*serverless*|*"sls "*|*chalice*|*amplify*|*"|"*sh*|*"\$'"*|*'$"'*) ;;
+  *[*?[]*|*'{'*..*'}'*) ;;                                         # a glob or {X..Y} word may spell aws (/usr/bin/a?s)
   *) aws_n=${cmd//\\${aws_nl}/}; aws_n=${aws_n//\\/}; aws_n=${aws_n//\"/}; aws_n=${aws_n//\'/}   # a\ws, "a"ws, a''ws, aw\<newline>s
     case "$aws_n" in
       *aws*|*token*|*credential*|*password*|*secret*|*parameter*|*access*|*key*|*decrypt*|*random*|*assume*|*auth*|*session*|*presign*|*login*|*certificate*|*connection*|*client*|*tunnel*|*embed*|*dashboard*) ;;
@@ -809,7 +853,8 @@ while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_p
     |"finspace-data get-programmatic-access-credentials"|"finspace-data get-external-data-view-access-details"|"datazone get-environment-credentials"\
     |"deadline assume-fleet-role-for-"*|"deadline assume-queue-role-for-"*|"mwaa create-cli-token"|"mwaa create-web-login-token"\
     |"quicksight get-dashboard-embed-url"|"quicksight get-session-embed-url"|"quicksight generate-embed-url-for-"*"-user"|"emr-serverless get-dashboard-for-job-run"\
-    |"acm export-certificate"|"appsync list-api-keys"|"pca-connector-scep get-challenge-password"|"codecommit credential-helper")
+    |"acm export-certificate"|"appsync list-api-keys"|"pca-connector-scep get-challenge-password"|"codecommit credential-helper"\
+    |"ecr get-login"|"location describe-key"|"ivs get-stream-key"|"ivs batch-get-stream-key"|"ivs-realtime get-ingest-configuration")
       deny "aws $aws_svc $aws_op prints a token, key or password — hand the command to the user to run in their own terminal (piped straight into the client that needs it), never here" ;;
     "apigateway get-api-key"|"apigateway get-api-keys")
       case "$aws_us$aws_args$aws_us" in *"$aws_us--include-value"*)
@@ -864,7 +909,9 @@ repo_owns aws/guard.d/27-aws infrastructure && return 0   # principle 8: the rep
 #   (boto3, botocore, @aws-sdk/, aws-sdk, Aws::) outside a package-manager install;
 # - a deployment tool's changing verb (tool record) and curl --aws-sigv4 (sigv4 record);
 # - a $-command word, odd quoting or too much nesting (dyn, field-less unk, walker failure), each,
-#   when the command names aws (whole words) more often than the readable calls explain.
+#   when the command names aws (whole words) more often than the readable calls explain; a glob
+#   or {X..Y} command word whose basename could match aws, aws2 or awscli (/usr/bin/a?s,
+#   aw{s..s}, any case) names aws.
 # Not seen: script files, make/npm/just targets and other code an interpreter loads from disk,
 # and curl -K config files; review those by hand.
 # The reason carries profile= (--profile, else AWS_PROFILE= on the clause or an enclosing one,
@@ -877,12 +924,12 @@ repo_owns aws/guard.d/27-aws infrastructure && return 0   # principle 8: the rep
 # (aws.prod_re) or is unknown, and [bulk: …] for --recursive, s3 sync (and its --delete), s3 rb
 # --force, batch-* writes, --cli-input-json|yaml, --include/--exclude and a tool's --all.
 # rule: aws <operation> that is not a read (awsx references/read-verbs.md), exactly one in the command, also with reads beside it -> ask : a human approves every AWS change (the reason names profile, region, [PROD] and bulk flags); pass --profile and --region, check the target with 'awsx whoami', and ask the user to approve this one command, or run a read instead (a subagent is denied: hand the exact command back to the main thread)
-# rule: an aws command the guard cannot read ($VAR, $( ) or brace service or operation, xargs or parallel input, a bare aws word among its arguments, a $-command word or odd quoting in a command that names aws), a shell reading code that a pipe rewrites, decodes or produces with aws, or an aws call, AWS SDK or aws-cli image inside an interpreter, ssh, docker or runner string -> ask : counted as an AWS change; write the aws service and operation literally instead, so the guard can tell a read from a change
+# rule: an aws command the guard cannot read ($VAR, $( ) or brace service or operation, xargs or parallel input, a bare aws word among its arguments, a $-command word or odd quoting in a command that names aws, a glob or {X..Y} command word that could match aws), a shell reading code that a pipe rewrites, decodes or produces with aws, or an aws call, AWS SDK or aws-cli image inside an interpreter, ssh, docker or runner string -> ask : counted as an AWS change; write the aws service and operation literally instead, so the guard can tell a read from a change
 # rule: two or more AWS changes in one command (deployment tools and curl --aws-sigv4 included), one inside a loop (for, while, until, repeat, xargs, parallel, rush, xe, sem, fd -x, watch, find -exec, a DEBUG/ERR/RETURN trap, yes into a shell, a loop around an interpreter's aws call), or one in a command that defines a function or alias -> deny : one AWS change per command; run them one at a time, each as its own command the user approves
 # rule: cdk|aws-cdk deploy|destroy|bootstrap|watch|import|rollback|gc, sam deploy|delete|sync, copilot deploy|delete, eb deploy|terminate|create, serverless|sls deploy|remove, cdktf deploy|destroy, chalice deploy|delete, amplify push|publish|delete, awscurl with a method other than GET/HEAD/OPTIONS or with data (also through npx, pnpm, yarn, bunx, uvx, pipx) -> ask : changes AWS through a deployment tool; preview it instead (cdk diff or cdk synth, sam deploy --no-execute-changeset, a change set or plan), and ask the user to approve the deploy
 # rule: curl --aws-sigv4 -> ask : a signed raw AWS API request the guard cannot classify; use the aws CLI (reads pass) or awsx instead
-local aws_sub aws_unset aws_cprof="" aws_creg="" aws_prodre aws_risky=0 aws_pment=0 aws_nmut aws_mlist aws_mfirst aws_mloop aws_explained \
-  aws_extra aws_extraloop aws_extrafirst aws_x aws_k aws_i aws_t aws_s aws_o aws_lp aws_sdk aws_pairs aws_tag aws_b aws_nc AWS_RUN_AWK
+local aws_rkind aws_rx aws_sub aws_unset aws_cprof="" aws_creg="" aws_prodre aws_risky=0 aws_pment=0 aws_nmut aws_mlist aws_mfirst aws_mloop aws_explained \
+  aws_extra aws_extraloop aws_extrafirst aws_globaws aws_x aws_k aws_i aws_t aws_s aws_o aws_lp aws_sdk aws_pairs aws_tag aws_b aws_nc AWS_RUN_AWK
 aws_sub="a subagent never changes AWS state — hand the exact command back to the main thread, which runs it only with the user's approval"
 aws_envval() {  # NAME -> the value an `export NAME=` (or, when the environment exports NAME, a plain `NAME=`) in $cmd gives; ? when they differ; - when none
   local l v vals="" ex=${!1:-}
@@ -897,27 +944,37 @@ EOF
   vals=${vals# }
   case "$vals" in '') echo - ;; *' '*) echo '?' ;; *) echo "$vals" ;; esac
 }
-aws_isread() {  # SVC OP ARGS FLAGS -> 0 when the aws call only reads (awsx references/read-verbs.md)
+aws_isread() {  # SVC OP ARGS FLAGS -> 0 when the aws call only reads (awsx references/read-verbs.md);
+  # aws_rkind says why: name (prefix), special (explicit list), help, extra (aws.read_extra_re),
+  # skel (--generate-cli-skeleton), dry (--dry-run/--dryrun) or s3dl (an S3 download)
   local x dry=0 nodry=0 st=0 skip=0 np=0 src="" s3n=0
   local -a w
+  aws_rkind=change
   case "$1 $2" in
     "cognito-idp get-user-attribute-verification-code"|"cognito-identity get-id"|"iot describe-endpoint"\
     |"sagemaker get-scaling-configuration-recommendation"|"configure -") return 1 ;;   # read-named, but they send, create or start something
-    "s3 ls"|"logs tail"|"logs start-query"|"kms decrypt"|"kms generate-random"|"- -"|"help "*|*" -") return 0 ;;
+    "s3 ls"|"logs tail"|"logs start-query"|"kms decrypt"|"kms generate-random"|"- -"|"help "*|*" -") aws_rkind=special; return 0 ;;
   esac
+  aws_rkind=name
   case "$2" in
     "describe"|"describe-"*|"list"|"list-"*|"get"|"get-"*|"head"|"head-"*|"lookup"|"lookup-"*|"search"|"search-"*\
     |"batch-get"|"batch-get-"*|"scan"|"scan-"*|"query"|"query-"*|"filter"|"filter-"*|"select"|"select-"*|"validate"|"validate-"*\
     |"estimate"|"estimate-"*|"simulate"|"simulate-"*|"preview"|"preview-"*|"wait"|"wait-"*|"help") return 0 ;;
   esac
+  aws_rkind=help
   case "$aws_us$3" in *"$aws_us$2${aws_us}help") return 0 ;; esac
+  aws_rkind=extra                                                  # the user's aws.read_extra_re, whole `SVC OP`,
+  case "$AWS_RX_VERBS" in *" ${2%%-*} "*) ;;                      # never for an operation named by a changing verb
+    *) if [ -n "$aws_rx" ] && printf '%s %s\n' "$1" "$2" | grep -Exq -e "$aws_rx"; then return 0; fi ;;
+  esac
+  aws_rkind=change
   case ",$4," in *,cliinput,*) return 1 ;; esac
   IFS=$aws_us read -r -a w <<EOF
 $3
 EOF
   case ",$4," in *,dyn,*) ;; *)
     for x in "${w[@]}"; do
-      case "$x" in --generate-cli-skeleton|--generate-cli-skeleton=*) return 0 ;; --no-d*) nodry=1 ;; esac
+      case "$x" in --generate-cli-skeleton|--generate-cli-skeleton=*) aws_rkind=skel; return 0 ;; --no-d*) nodry=1 ;; esac
       [ "${#x}" -ge 5 ] || continue
       # shellcheck disable=SC2194  # constant word on purpose: is $x a prefix (an argparse abbreviation) of the option?
       case "$1 $2" in
@@ -925,7 +982,7 @@ EOF
         "s3 cp"|"s3 mv"|"s3 rm"|"s3 sync") case "--dryrun" in "$x"*) dry=1 ;; esac ;;
       esac
     done
-    [ "$dry" = 1 ] && [ "$nodry" = 0 ] && return 0 ;;
+    [ "$dry" = 1 ] && [ "$nodry" = 0 ] && { aws_rkind=dry; return 0; } ;;
   esac
   case ",$4," in *,dyn,*) case ",$4," in *,dynsafe,*) ;; *) return 1 ;; esac ;; esac
   case "$1 $2" in "s3 cp"|"s3 sync") ;; *) return 1 ;; esac     # a download: s3:// source, the only s3:// word
@@ -948,8 +1005,8 @@ EOF
       *) np=$((np+1)); [ "$np" = 1 ] && src=$x ;;
     esac
   done
-  case "$src" in [Ss]3://*) [ "$s3n" = 1 ] && return 0 ;; esac
-  return 1
+  case "$src" in [Ss]3://*) [ "$s3n" = 1 ] && { aws_rkind=s3dl; return 0; } ;; esac
+  aws_rkind=change; return 1
 }
 aws_bare() {  # ARGS (US-joined words) -> aws_k: how many are a bare aws, aws2 or awscli (any path, any case), option values aside
   local x v=0
@@ -1040,7 +1097,16 @@ $cmd
 EOF
 case "$cmd" in *AWS_PROFILE*|*AWS_DEFAULT_PROFILE*) aws_pment=1 ;; esac
 aws_prodre="${HARNESS_AWS_PROD_RE:-(^|[-_.])(prod|production)(\$|[-_.])}"
-aws_nmut=0; aws_mlist=""; aws_mfirst=""; aws_mloop=""; aws_explained=0; aws_extra=0; aws_extraloop=0; aws_extrafirst=""
+# aws.read_extra_re: from the default guard.env ONLY (engine; a relocated HARNESS_GUARD_ENV, the
+# environment and a repository never set it). Ignored whole when invalid, or when it matches one
+# of the canary changes below (too broad: `.*`, `ec2 .*`); doctor aws-read-extra-re says which.
+# It never widens an operation whose first word is a changing verb (AWS_RX_VERBS).
+AWS_RX_CANARY='ec2 terminate-instances|ec2 run-instances|iam delete-user|iam create-access-key|iam attach-role-policy|s3 rb|s3 rm|s3 cp|s3api put-object|s3api delete-bucket|lambda invoke|lambda update-function-code|cloudformation delete-stack|rds delete-db-instance|dynamodb delete-table|kms schedule-key-deletion|secretsmanager put-secret-value|ssm send-command|ecs update-service|eks delete-cluster|route53 change-resource-record-sets|sts assume-role|organizations leave-organization'
+AWS_RX_VERBS=' create delete put update modify terminate stop start reboot run invoke attach detach tag untag remove add set reset restore revoke authorize associate disassociate enable disable cancel register deregister import export copy send publish rotate replace apply rb rm mv cp sync mb '
+aws_rx=${HN_GENV_AWS_READ_EXTRA_RE:-}
+if [ -n "$aws_rx" ]; then printf '' | grep -Eq -e "$aws_rx" 2>/dev/null; [ $? -le 1 ] || aws_rx=""; fi   # invalid
+if [ -n "$aws_rx" ] && printf '%s\n' "${AWS_RX_CANARY//|/$'\n'}" | grep -Exq -e "$aws_rx"; then aws_rx=""; fi   # too broad: fail closed
+aws_nmut=0; aws_mlist=""; aws_mfirst=""; aws_mloop=""; aws_explained=0; aws_extra=0; aws_extraloop=0; aws_extrafirst=""; aws_globaws=0
 while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args; do
   case "$aws_kind" in
     aws)
@@ -1095,7 +1161,13 @@ EOF
       esac ;;
     dyn)
       aws_extra=$((aws_extra+1)); [ "$aws_loop" = 1 ] && aws_extraloop=1
-      [ -n "$aws_extrafirst" ] || aws_extrafirst="a \$-command word (${aws_args%%"$aws_us"*} …) in a command that names aws" ;;
+      [ -n "$aws_extrafirst" ] || aws_extrafirst="a \$-command, glob or {X..Y} command word (${aws_args%%"$aws_us"*} …) in a command that names aws"
+      aws_x=${aws_args%%"$aws_us"*}; aws_x=${aws_x##*/}             # a glob or {X..Y} command word that may run aws: /usr/bin/a?s, aw{s..s}
+      case "$aws_x" in *'$'*|*'`'*) ;; *[*?[]*|*'{'*'}'*)
+        aws_x=$(printf '%s' "${aws_x//\{*\}/*}" | command tr 'A-Z' 'a-z')
+        # shellcheck disable=SC2053  # unquoted on purpose: $aws_x is the glob the shell would expand
+        if [[ aws == $aws_x || aws2 == $aws_x || awscli == $aws_x ]]; then aws_globaws=$((aws_globaws+1)); fi ;;
+      esac ;;
     run)                                                           # an interpreter, ssh, docker or runner: its aws words and SDK names
       aws_scan "$aws_args"; aws_nc=0
       [ "$aws_loop" = 1 ] && aws_lp=1
@@ -1140,7 +1212,7 @@ case "$aws_rc:$aws_recs" in 0:end|0:*"${aws_nl}end") ;; *) aws_extra=$((aws_extr
 if [ "$aws_extra" -gt 0 ]; then
   aws_x=${cmd//\\${aws_nl}/}; aws_x=${aws_x//\\/}; aws_x=${aws_x//\"/}; aws_x=${aws_x//\'/}   # a\ws, "a"ws, a''ws
   aws_k=$(printf '%s\n' "$aws_x" | command tr '[:space:];|&()=/$`{}<>,:' '[\n*]' | grep -ciE '^(.*[-+?])?(aws[0-9]*|awscli)$')
-  if [ $(( ${aws_k:-0} - aws_explained )) -gt 0 ]; then
+  if [ $(( ${aws_k:-0} + aws_globaws - aws_explained )) -gt 0 ]; then
     aws_x=$aws_extrafirst; [ "$aws_extra" = 1 ] || aws_x="$aws_extra unreadable stages, the first $aws_extrafirst"
     aws_nmut=$((aws_nmut+aws_extra)); aws_mlist="$aws_mlist, $aws_x"
     [ "$aws_extraloop" = 1 ] && [ -z "$aws_mloop" ] && aws_mloop=$aws_extrafirst
@@ -1168,10 +1240,11 @@ EOF
   [ "$aws_x" = 0 ] || deny "this command defines a function or alias around an AWS change, which may then run many times — one AWS change per command; run the aws command itself, once, as its own command"
   human_decision_defer "$aws_mfirst" "$aws_sub"
 fi
-# rule: aws secretsmanager get-secret-value|batch-get-secret-value|get-random-password | ssm get-parameter(s)|get-parameters-by-path|get-parameter-history | kms decrypt|generate-random | ec2 get-password-data | glue get-connection(s) (without --hide-password) | cognito-idp describe-user-pool-client (not piped directly into bare awsx redact) -> deny : prints a secret value; pipe the JSON output directly through bare 'awsx redact' instead
+# rule: aws secretsmanager get-secret-value|batch-get-secret-value|get-random-password | ssm get-parameter(s)|get-parameters-by-path|get-parameter-history | kms decrypt|generate-random | ec2 get-password-data | glue get-connection(s) (without --hide-password) | cognito-idp describe-user-pool-client|describe-identity-provider | codepipeline get-job-details|get-third-party-job-details | datazone get-connection --with-secret | storagegateway describe-chap-credentials | mediapackage describe-channel|list-channels | amplify get-app|list-apps|get-branch|list-branches (not piped directly into bare awsx redact) -> deny : prints a secret value; pipe the JSON output directly through bare 'awsx redact' instead
 # rule: those secret reads with --query, an --output other than json, a stdout redirection, --debug (stderr neither discarded nor piped into the redactor), or an awsx function, alias, PATH, BASH_ENV or ENV change or a sourced file in the same command -> deny : each lets the secret past the redactor; drop it and pipe the JSON through bare 'awsx redact' instead
 # rule: a secret-read operation name inside an interpreter, script, runner, wrapper or $-command stage -> deny : the guard cannot see where the secret goes; run the aws read plainly and pipe it through bare 'awsx redact' instead
-# rule: aws lambda get-function(-configuration)|list-functions | ecs describe-task-definition|describe-tasks | batch describe-job-definitions|describe-jobs | apprunner describe-service | codebuild batch-get-projects|batch-get-builds | cloudformation describe-stacks|describe-change-set|describe-stack-instance | ec2 describe-instance-attribute --attribute userData | ec2 describe-launch-template-versions | autoscaling describe-launch-configurations (not piped into bare awsx redact as JSON, or with --debug, a stdout redirection or an awsx shadow) -> ask : may print environment variables or parameters holding secrets; pipe the JSON output through bare 'awsx redact' instead
+# rule: aws lambda get-function(-configuration)|list-functions | ecs describe-task-definition|describe-tasks | batch describe-job-definitions|describe-jobs | apprunner describe-service | codebuild batch-get-projects|batch-get-builds | cloudformation describe-stacks|describe-change-set|describe-stack-instance | ec2 describe-instance-attribute --attribute userData | ec2 describe-launch-template-versions | autoscaling describe-launch-configurations | lambda list-versions-by-function | ec2 get-launch-template-data|describe-spot-instance-requests|describe-spot-fleet-requests (not piped into bare awsx redact as JSON, or with --debug, a stdout redirection or an awsx shadow) -> ask : may print environment variables or parameters holding secrets; pipe the JSON output through bare 'awsx redact' instead
+# rule: aws sagemaker describe-model|describe-training-job|describe-processing-job|describe-transform-job | glue get-job(s) | emr describe-cluster | elasticbeanstalk describe-configuration-settings | mwaa get-environment | cloudfront-keyvaluestore get-key|list-keys -> ask : may print secrets in fields awsx redact does not mask (Environment, DefaultArguments, Configurations, OptionSettings, AirflowConfigurationOptions, store values); ask the user to approve this read (a --query selecting only fields without secrets keeps them out of the transcript)
 # rule: aws configure set|import|add-model -> deny : edits the shared AWS config; pass --profile/--region per command instead, and ask the user to edit the AWS config
 # rule: aws eks update-kubeconfig -> deny : kubeconfig is human-managed; pass --context on every command instead (see the k8s rule)
 # rule: aws sso login|logout | login | logout | configure sso|sso-session -> ask : a human browser step (login or setup wizard); ask the user to run it in their own terminal instead
@@ -1181,7 +1254,7 @@ while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_p
   case "$aws_kind" in
     aws) ;;
     run|dyn)                                                       # a secret read hidden in code the walker cannot read
-      case "$aws_args" in *secret*|*parameter*|*decrypt*|*random*|*password*|*connection*|*client*)
+      case "$aws_args" in *secret*|*parameter*|*decrypt*|*random*|*password*|*connection*|*client*|*identity-provider*|*job-details*|*chap*|*channel*|*-app*|*-branch*)
         if printf '%s\n' "$aws_args" | command tr "$aws_us" ' ' | grep -iqE "$AWS_SECRET_RE"; then
           deny "a secret read (awsx references/secrets.md list b) runs inside '$aws_svc', where the guard cannot see where the secret goes — run the aws read plainly and pipe its JSON output directly through bare 'awsx redact' instead"
         fi ;;
@@ -1194,8 +1267,12 @@ while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_p
   case "$aws_svc $aws_op" in
     "secretsmanager get-secret-value"|"secretsmanager batch-get-secret-value"|"secretsmanager get-random-password"\
     |"ssm get-parameter"|"ssm get-parameters"|"ssm get-parameters-by-path"|"ssm get-parameter-history"\
-    |"kms decrypt"|"kms generate-random"|"ec2 get-password-data"|"glue get-connection"|"glue get-connections"|"cognito-idp describe-user-pool-client")
+    |"kms decrypt"|"kms generate-random"|"ec2 get-password-data"|"glue get-connection"|"glue get-connections"|"cognito-idp describe-user-pool-client"\
+    |"cognito-idp describe-identity-provider"|"codepipeline get-job-details"|"codepipeline get-third-party-job-details"|"datazone get-connection"\
+    |"storagegateway describe-chap-credentials"|"mediapackage describe-channel"|"mediapackage list-channels"\
+    |"amplify get-app"|"amplify list-apps"|"amplify get-branch"|"amplify list-branches")
       case "$aws_svc:$aws_us$aws_args$aws_us" in glue:*"$aws_us--hide-password$aws_us"*) continue ;; esac
+      case "$aws_svc:$aws_us$aws_args$aws_us" in datazone:*"$aws_us--w"*) ;; datazone:*) continue ;; esac   # only --with-secret (any prefix) prints it
       case ",$aws_flags," in *,query,*)
         deny "aws $aws_svc $aws_op with --query can unwrap or rename the secret field past the redactor — drop --query, keep JSON output and pipe it through bare 'awsx redact' instead (narrow with jq after the pipe)" ;;
       esac
@@ -1216,7 +1293,8 @@ while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_p
     "lambda get-function"|"lambda get-function-configuration"|"lambda list-functions"|"ecs describe-task-definition"|"ecs describe-tasks"\
     |"batch describe-job-definitions"|"batch describe-jobs"|"apprunner describe-service"|"codebuild batch-get-projects"|"codebuild batch-get-builds"\
     |"cloudformation describe-stacks"|"cloudformation describe-change-set"|"cloudformation describe-stack-instance"\
-    |"ec2 describe-launch-template-versions"|"autoscaling describe-launch-configurations"|"ec2 describe-instance-attribute")
+    |"ec2 describe-launch-template-versions"|"autoscaling describe-launch-configurations"|"ec2 describe-instance-attribute"\
+    |"lambda list-versions-by-function"|"ec2 get-launch-template-data"|"ec2 describe-spot-instance-requests"|"ec2 describe-spot-fleet-requests")
       if [ "$aws_svc $aws_op" = "ec2 describe-instance-attribute" ]; then
         case ",$aws_flags," in *,userdata,*|*,cliinput,*) ;; *) continue ;; esac
       fi
@@ -1225,6 +1303,10 @@ while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_p
       if [ "$aws_pipe" != "awsx redact" ] || [ "$aws_out" != json ]; then
         defer "aws $aws_svc $aws_op may print environment variables or parameters holding secrets — pipe its JSON output (no --query, no text output, no redirection or --debug) directly through bare 'awsx redact' instead"
       fi ;;
+    "sagemaker describe-model"|"sagemaker describe-training-job"|"sagemaker describe-processing-job"|"sagemaker describe-transform-job"\
+    |"glue get-job"|"glue get-jobs"|"emr describe-cluster"|"elasticbeanstalk describe-configuration-settings"|"mwaa get-environment"\
+    |"cloudfront-keyvaluestore get-key"|"cloudfront-keyvaluestore list-keys")
+      defer "aws $aws_svc $aws_op may print environment variables, job arguments or configuration values holding secrets, and awsx redact does not mask them (Environment, DefaultArguments, Configurations, OptionSettings, AirflowConfigurationOptions, key-value store values) — ask the user to approve this read (a --query selecting only fields without secrets keeps them out of the transcript)" ;;
     "configure set"|"configure import"|"configure add-model")
       deny "aws configure $aws_op edits the shared AWS config — pass --profile and --region on each command instead, and ask the user to edit the AWS config themselves" ;;
     "eks update-kubeconfig")
@@ -1240,4 +1322,439 @@ while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_p
 done <<EOF
 $aws_recs
 EOF
+# ---- the read fast path: a command made only of plain reads is allowed (promptless) ----
+# The allow is pending_allow, emitted at the flush after every later section has run, so the
+# shell-hygiene and supply-chain sections still deny or ask, and a deferred ask (an env-carrying
+# read without the redactor, sso login, logs tail --follow) or any deny wins over it. It needs
+# every stage of the whole command (stage and shape records, see the header) to be one of:
+# - `aws` (exactly that word: no path, no wrapper) with nothing before it but AWS_PROFILE=P and
+#   AWS_REGION=R (letters, digits, _ . -) and an empty AWS_PAGER= (or AWS_PAGER=cat), whose
+#   record is a read by its name (the prefixes above), help, --generate-cli-skeleton,
+#   aws.read_extra_re (guard.env only) or one of `aws`, `aws SVC`, `aws help`,
+#   `s3 ls`, `logs tail` without --follow, `kms decrypt|generate-random` (the secret gate above
+#   already demands bare `| awsx redact`), with none of: --debug, a stdout redirection, an
+#   awsx shadow, --attribute userData, a $-word (also a glob, a {X..Y} sequence or a control
+#   character: dynamic), --cli-input-json|yaml, a file:// or fileb:// argument, --follow,
+#   --endpoint-url, --ca-bundle, --no-verify-ssl, --cli-auto-prompt, a bare aws word among its
+#   arguments, or a positional argument that looks like a local path (contains / or starts with
+#   . or ~; not arn: or scheme://; a possible outfile). Never fast: an --dry-run/--dryrun
+#   reading, every `s3` command but `ls` (cp|sync downloads write local files), `logs
+#   start-query` (starts a billed query), `history` (replays past command lines), `configure`
+#   but list|list-profiles, the operations whose CLI form writes an outfile (an output payload
+#   of type blob in the AWS CLI 2.24 service models; references/read-verbs.md lists them), the
+#   CLI customisations emr get|put|ssh|socks and gamelift get-game-session-log (scp, ssh, a
+#   local file), and a secret-bearing read (aws_sensre below) unless its JSON (no --query)
+#   is piped straight into bare `awsx redact`;
+# - `awsx` (bare, or ~/.local/bin/awsx; any subcommand: every AWS CLI call it makes is read-only);
+# - a filter fed by a pipe: jq, head, tail, grep, sort, uniq, wc, cut, tr, column, with only
+#   the options aws_filt knows and no file operand (jq: no -f, --rawfile, --slurpfile, -L,
+#   --args, and no env, ENV, import or include, nor a $ before a blank, # or line end in the
+#   filter; tail: no -f/-F; sort: no -o, -T,
+#   --compress-program; uniq: no output operand);
+# and the command to hold no redirection but 2>/dev/null and 2>&1, no ( ), no lone &, no $( ),
+# backticks, <( ), heredoc, herestring, sh -c, eval or other nested code, no loop, no { } group
+# or if, no function, alias, PATH, BASH_ENV or ENV change and nothing the walker could not read.
+# Chaining such stages with ; && || or a newline is fine. Anything else is decided as before
+# (reads pass to the provider's own prompt). The fast path yields with the rest of the section.
+# rule: a command whose every stage is a plain aws read (references/read-verbs.md, no --debug, $-word, glob or {X..Y} word, file://, --cli-input-*, --endpoint-url, --ca-bundle, s3 cp|sync, outfile operation, emr get|put|ssh|socks, logs start-query, a secret-bearing read not piped into bare awsx redact), awsx, or a stdin filter (jq, head, tail, grep, sort, uniq, wc, cut, tr, column) -> allow : promptless read; anything else (a change, a wrapper, a redirection, a subshell, another command) is decided by the other rules and the provider's prompt — run plain reads as their own command to keep them promptless
+[ "$aws_nmut" = 0 ] && [ "$aws_back" = 0 ] && [ "$aws_extra" = 0 ] || return 0
+local aws_ok=1 aws_na=0 aws_ia=0 aws_nx=0 aws_rd aws_rm=$'\002' aws_fs="" aws_fo=""
+local -a aws_ws aws_w
+# Secret-bearing reads (SVC:OP): read-named operations whose output has a member marked
+# "sensitive" in the AWS CLI 2.24 service models (descriptive ones aside) or a member named like a
+# secret; generated as awsx references/read-verbs.md describes, with tags, KMS key ids and the
+# pending master password of rds, docdb, neptune and redshift (the API shows ****) kept off by
+# hand. They take the fast path only as JSON piped straight into bare `awsx redact` (no --query).
+local aws_sensre='
+ account:get-contact-information amplify:get-app amplify:get-branch amplify:list-apps
+ amplify:list-branches amplifybackend:get-backend-auth apigateway:get-authorizer
+ apigateway:get-authorizers apigateway:get-integration apigateway:get-method
+ apigateway:get-resource apigateway:get-resources apigatewayv2:get-api apigatewayv2:get-apis
+ appconfig:get-configuration appconfig:get-configuration-profile
+ appconfig:get-hosted-configuration-version appconfigdata:get-latest-configuration
+ appfabric:batch-get-user-access-tasks appmesh:describe-virtual-gateway
+ appmesh:describe-virtual-node apprunner:describe-service appstream:describe-directory-configs
+ auditmanager:get-assessment auditmanager:get-assessment-framework auditmanager:get-control
+ auditmanager:get-evidence-file-upload-url auditmanager:get-settings
+ auditmanager:list-assessment-framework-share-requests auditmanager:list-assessment-frameworks
+ auditmanager:list-assessments autoscaling:describe-launch-configurations
+ backup:get-recovery-point-restore-metadata backup:get-restore-job-metadata
+ backup:get-restore-testing-selection backupsearch:list-search-job-results
+ bedrock-agent-runtime:get-invocation-step bedrock-agent:get-agent
+ bedrock-agent:get-agent-action-group bedrock-agent:get-agent-collaborator
+ bedrock-agent:get-agent-version bedrock-agent:get-data-source bedrock-agent:get-flow
+ bedrock-agent:get-flow-version bedrock-agent:get-knowledge-base bedrock-agent:get-prompt
+ bedrock-agent:list-agent-collaborators bedrock-agent:validate-flow-definition
+ bedrock-data-automation:get-blueprint bedrock:get-custom-model bedrock:get-evaluation-job
+ bedrock:get-guardrail bedrock:get-model-customization-job
+ chime-sdk-identity:describe-app-instance chime-sdk-identity:describe-app-instance-bot
+ chime-sdk-identity:describe-app-instance-user
+ chime-sdk-identity:describe-app-instance-user-endpoint chime-sdk-identity:list-app-instance-bots
+ chime-sdk-identity:list-app-instance-users chime-sdk-identity:list-app-instances
+ chime-sdk-media-pipelines:get-media-capture-pipeline
+ chime-sdk-media-pipelines:get-media-insights-pipeline-configuration
+ chime-sdk-media-pipelines:get-media-pipeline chime-sdk-meetings:get-attendee
+ chime-sdk-meetings:get-meeting chime-sdk-meetings:list-attendees
+ chime-sdk-messaging:describe-channel
+ chime-sdk-messaging:describe-channel-membership-for-app-instance-user
+ chime-sdk-messaging:describe-channel-moderated-by-app-instance-user
+ chime-sdk-messaging:get-channel-membership-preferences chime-sdk-messaging:get-channel-message
+ chime-sdk-messaging:list-channel-memberships-for-app-instance-user
+ chime-sdk-messaging:list-channel-messages chime-sdk-messaging:list-channels
+ chime-sdk-messaging:list-channels-associated-with-channel-flow
+ chime-sdk-messaging:list-channels-moderated-by-app-instance-user
+ chime-sdk-messaging:search-channels
+ chime-sdk-voice:get-sip-media-application-alexa-skill-configuration chime:get-bot
+ chime:get-events-configuration chime:get-user chime:list-bots chime:list-users
+ cleanrooms:batch-get-collaboration-analysis-template cleanrooms:get-analysis-template
+ cleanrooms:get-collaboration-analysis-template cleanrooms:get-protected-query
+ cleanroomsml:get-audience-generation-job cleanroomsml:get-ml-input-channel
+ cloudcontrol:get-resource cloudcontrol:get-resource-request-status
+ cloudcontrol:list-resource-requests cloudcontrol:list-resources cloudfront-keyvaluestore:get-key
+ cloudfront-keyvaluestore:list-keys cloudfront:get-distribution cloudfront:get-distribution-config
+ cloudfront:get-function cloudfront:list-distributions
+ cloudfront:list-distributions-by-anycast-ip-list-id
+ cloudfront:list-distributions-by-realtime-log-config cloudfront:list-distributions-by-web-acl-id
+ cloudhsmv2:describe-clusters codeartifact:get-authorization-token
+ codebuild:batch-get-build-batches codebuild:batch-get-builds codebuild:batch-get-projects
+ codepipeline:get-job-details codepipeline:get-pipeline-state
+ codepipeline:get-third-party-job-details codepipeline:list-webhooks
+ cognito-identity:get-credentials-for-identity cognito-identity:get-open-id-token
+ cognito-identity:get-open-id-token-for-developer-identity cognito-idp:describe-risk-configuration
+ cognito-idp:describe-user-pool-client cognito-idp:get-device cognito-idp:get-ui-customization
+ cognito-idp:get-user cognito-idp:list-devices cognito-idp:list-user-pool-clients
+ cognito-idp:list-users cognito-idp:list-users-in-group cognito-sync:list-records
+ comprehend:describe-document-classifier comprehend:describe-entity-recognizer
+ comprehend:list-document-classifiers comprehend:list-entity-recognizers connect:describe-view
+ connect:get-federation-token connectparticipant:describe-view
+ customer-profiles:batch-get-calculated-attribute-for-profile customer-profiles:batch-get-profile
+ customer-profiles:get-calculated-attribute-definition customer-profiles:get-event-trigger
+ customer-profiles:get-profile-object-type customer-profiles:get-profile-object-type-template
+ customer-profiles:get-segment-definition customer-profiles:get-segment-membership
+ customer-profiles:list-calculated-attribute-definitions customer-profiles:list-event-triggers
+ customer-profiles:list-profile-object-types customer-profiles:list-profile-objects
+ customer-profiles:search-profiles dataexchange:get-asset dataexchange:get-job
+ dataexchange:list-jobs dataexchange:list-revision-assets datasync:describe-location-fsx-ontap
+ datasync:describe-location-fsx-open-zfs datazone:get-connection datazone:get-data-source
+ datazone:get-environment-credentials datazone:get-form-type datazone:get-lineage-event
+ datazone:list-connections datazone:list-data-source-run-activities datazone:list-data-sources
+ datazone:list-notifications datazone:search-types deadline:batch-get-job-entity deadline:get-job
+ deadline:get-queue-environment deadline:get-session-action deadline:get-storage-profile
+ deadline:get-storage-profile-for-queue deadline:get-task deadline:list-tasks deadline:search-jobs
+ deadline:search-tasks devicefarm:get-upload devicefarm:list-test-grid-session-artifacts
+ devicefarm:list-uploads discovery:describe-agents dms:describe-data-migrations
+ dms:describe-endpoints dms:describe-replication-task-assessment-results
+ drs:describe-source-networks ds-data:describe-group ds-data:describe-user ds-data:search-groups
+ ds-data:search-users ds:describe-directories ebs:get-snapshot-block ebs:list-changed-blocks
+ ebs:list-snapshot-blocks ec2:describe-bundle-tasks ec2:describe-conversion-tasks
+ ec2:describe-import-image-tasks ec2:describe-import-snapshot-tasks
+ ec2:describe-launch-template-versions ec2:describe-spot-fleet-requests
+ ec2:describe-spot-instance-requests ec2:describe-verified-access-trust-providers
+ ec2:describe-vpn-connections ec2:get-instance-tpm-ek-pub ec2:get-launch-template-data
+ ec2:get-password-data ec2:get-vpn-connection-device-sample-configuration
+ eks:describe-eks-anywhere-subscription eks:list-eks-anywhere-subscriptions
+ elbv2:describe-listeners elbv2:describe-rules emr-containers:describe-job-run
+ emr-containers:describe-job-template emr-containers:describe-managed-endpoint
+ emr-containers:get-managed-endpoint-session-credentials emr-containers:list-job-runs
+ emr-containers:list-job-templates emr-containers:list-managed-endpoints
+ emr-serverless:get-application emr-serverless:get-job-run emr:describe-cluster
+ emr:get-cluster-session-credentials entityresolution:get-policy events:describe-connection
+ events:list-targets-by-rule finspace-data:get-external-data-view-access-details
+ finspace-data:get-programmatic-access-credentials finspace:get-kx-connection-string
+ firehose:describe-delivery-stream frauddetector:get-event
+ frauddetector:get-event-prediction-metadata frauddetector:get-event-types
+ frauddetector:get-list-elements frauddetector:get-rules fsx:describe-backups
+ fsx:describe-file-systems fsx:describe-snapshots fsx:describe-volumes
+ gamelift:describe-container-fleet gamelift:describe-fleet-port-settings
+ gamelift:describe-game-session-placement gamelift:describe-matchmaking
+ gamelift:describe-player-sessions gamelift:get-compute-access gamelift:get-compute-auth-token
+ gamelift:get-instance-access gamelift:list-container-fleets geo-places:get-place
+ geo-places:search-nearby geo-places:search-text glue:batch-get-data-quality-result
+ glue:batch-get-jobs glue:get-data-quality-result glue:get-entity-records glue:get-job
+ glue:get-jobs glue:list-data-quality-statistics grafana:describe-workspace-authentication
+ iam:list-virtual-mfa-devices identitystore:describe-group identitystore:describe-user
+ identitystore:list-groups identitystore:list-users invoicing:batch-get-invoice-profile
+ iot:get-package-version iot:get-topic-rule iotfleetwise:get-campaign
+ iotwireless:get-device-profile iotwireless:get-partner-account iotwireless:list-partner-accounts
+ ivs-realtime:get-ingest-configuration ivs-realtime:get-public-key ivs:batch-get-channel
+ ivs:batch-get-stream-key ivs:get-channel ivs:get-stream-key ivs:get-stream-session
+ kafkaconnect:describe-connector kafkaconnect:describe-connector-operation
+ kafkaconnect:describe-worker-configuration kendra:describe-data-source
+ kinesis-video-signaling:get-ice-server-config kms:get-parameters-for-import
+ lakeformation:get-temporary-glue-partition-credentials
+ lakeformation:get-temporary-glue-table-credentials lambda:get-function
+ lambda:get-function-configuration lambda:list-functions lambda:list-versions-by-function
+ launch-wizard:get-deployment lex-models:get-bot-channel-association
+ lex-models:get-bot-channel-associations lex-runtime:get-session
+ lexv2-models:describe-bot-recommendation lexv2-runtime:get-session
+ license-manager:get-access-token lightsail:get-bucket-access-keys
+ lightsail:get-instance-access-details lightsail:get-relational-database
+ lightsail:get-relational-database-master-user-password lightsail:get-relational-databases
+ location:describe-key location:get-geofence location:list-geofences
+ location:search-place-index-for-suggestions location:search-place-index-for-text
+ mailmanager:get-address-list-import-job mailmanager:get-rule-set
+ mailmanager:list-address-list-import-jobs medialive:describe-channel
+ mediapackage-vod:describe-packaging-group mediapackage-vod:list-packaging-groups
+ mediapackage:describe-channel mediapackage:describe-origin-endpoint mediapackage:list-channels
+ mediapackage:list-origin-endpoints mediatailor:describe-source-location
+ mediatailor:list-source-locations medical-imaging:search-image-sets
+ migrationhuborchestrator:get-workflow mwaa:get-environment networkmanager:get-devices
+ networkmanager:get-sites opsworks:describe-apps opsworks:describe-rds-db-instances
+ opsworks:describe-stacks opsworkscm:describe-node-association-status opsworkscm:describe-servers
+ organizations:describe-handshake organizations:list-handshakes-for-account
+ organizations:list-handshakes-for-organization panorama:describe-node-from-template-job
+ partnercentral-selling:get-aws-opportunity-summary partnercentral-selling:get-engagement
+ partnercentral-selling:get-engagement-invitation partnercentral-selling:get-opportunity
+ partnercentral-selling:get-resource-snapshot partnercentral-selling:list-engagement-invitations
+ partnercentral-selling:list-engagement-members partnercentral-selling:list-opportunities
+ payment-cryptography:get-parameters-for-export payment-cryptography:get-parameters-for-import
+ payment-cryptography:get-public-key-certificate pca-connector-scep:get-challenge-password
+ personalize-runtime:get-personalized-ranking personalize-runtime:get-recommendations
+ personalize:describe-filter pinpoint:get-baidu-channel pinpoint:get-gcm-channel
+ pipes:describe-pipe polly:get-lexicon privatenetworks:get-device-identifier
+ privatenetworks:list-device-identifiers proton:get-component proton:get-deployment
+ proton:get-environment proton:get-environment-template-version proton:get-service
+ proton:get-service-instance proton:get-service-template-version proton:list-component-outputs
+ proton:list-environment-outputs proton:list-service-instance-outputs
+ proton:list-service-pipeline-outputs qbusiness:get-plugin qbusiness:get-web-experience
+ qconnect:get-ai-guardrail qconnect:get-ai-prompt qconnect:get-content qconnect:get-import-job
+ qconnect:get-knowledge-base qconnect:get-message-template qconnect:get-next-message
+ qconnect:get-quick-response qconnect:get-recommendations qconnect:list-knowledge-bases
+ qconnect:list-messages qconnect:list-quick-responses qconnect:query-assistant
+ qconnect:search-message-templates qconnect:search-quick-responses qldb:get-block qldb:get-digest
+ qldb:get-revision quicksight:describe-analysis quicksight:describe-analysis-definition
+ quicksight:describe-asset-bundle-export-job quicksight:describe-asset-bundle-import-job
+ quicksight:describe-dashboard quicksight:describe-dashboard-definition
+ quicksight:describe-dashboard-snapshot-job quicksight:describe-dashboard-snapshot-job-result
+ quicksight:describe-data-set quicksight:describe-template quicksight:describe-template-definition
+ quicksight:describe-topic quicksight:get-dashboard-embed-url quicksight:get-session-embed-url
+ quicksight:list-topic-reviewed-answers redshift-serverless:get-credentials
+ redshift:get-cluster-credentials redshift:get-cluster-credentials-with-iam
+ rekognition:get-face-liveness-session-results resource-explorer-2:batch-get-view
+ resource-explorer-2:get-managed-view resource-explorer-2:get-view
+ route53domains:get-domain-detail s3control:get-data-access
+ sagemaker-geospatial:get-earth-observation-job sagemaker:describe-model-card
+ sagemaker:describe-model-package sagemaker:search secretsmanager:batch-get-secret-value
+ secretsmanager:get-random-password secretsmanager:get-secret-value
+ security-ir:get-case-attachment-download-url security-ir:get-case-attachment-upload-url
+ security-ir:list-comments securityhub:get-findings sesv2:get-account sesv2:get-export-job
+ sesv2:get-message-insights ssm-sap:get-database ssm:describe-association
+ ssm:describe-maintenance-window-execution-task-invocations ssm:describe-maintenance-window-tasks
+ ssm:get-maintenance-window-execution-task ssm:get-maintenance-window-execution-task-invocation
+ ssm:get-maintenance-window-task ssm:get-parameter ssm:get-parameter-history ssm:get-parameters
+ ssm:get-parameters-by-path ssm:get-patch-baseline ssm:list-association-versions ssm:list-commands
+ sso:get-role-credentials stepfunctions:describe-execution stepfunctions:describe-state-machine
+ stepfunctions:describe-state-machine-for-execution stepfunctions:get-activity-task
+ stepfunctions:get-execution-history stepfunctions:validate-state-machine-definition
+ storagegateway:describe-chap-credentials storagegateway:describe-gateway-information
+ sts:get-federation-token sts:get-session-token taxsettings:get-tax-registration
+ taxsettings:list-supplemental-tax-registrations taxsettings:list-tax-registrations
+ timestream-query:describe-scheduled-query transfer:describe-certificate
+ transfer:describe-web-app-customization verifiedpermissions:batch-get-policy
+ verifiedpermissions:get-identity-source verifiedpermissions:get-policy
+ verifiedpermissions:get-policy-template verifiedpermissions:get-schema
+ verifiedpermissions:list-identity-sources verifiedpermissions:list-policies
+ voice-id:describe-speaker voice-id:list-speakers wafv2:list-api-keys wisdom:get-content
+ wisdom:get-import-job wisdom:get-quick-response wisdom:get-recommendations
+ wisdom:list-quick-responses wisdom:query-assistant wisdom:search-quick-responses
+ workdocs:describe-comments workdocs:describe-document-versions workdocs:describe-folder-contents
+ workdocs:get-document workdocs:get-document-version workdocs:get-resources
+ workdocs:search-resources workmail:describe-user workspaces-thin-client:get-environment
+ workspaces-thin-client:list-environments workspaces-web:get-browser-settings
+ workspaces-web:get-data-protection-settings workspaces-web:get-identity-provider
+ workspaces-web:get-ip-access-settings workspaces-web:get-user-settings
+ workspaces-web:list-user-settings workspaces:describe-client-branding
+ workspaces:describe-connection-aliases
+'
+aws_num() { local y=${1#+}; case "$y" in ''|*[!0-9]*) return 1 ;; esac; return 0; }
+aws_cl() {  # SET WORD -> 0 when WORD is a short-option cluster of letters from SET
+  case "$2" in -[!-]*) ;; *) return 1 ;; esac
+  case "${2#-}" in *[!$1]*) return 1 ;; esac
+  return 0
+}
+aws_filt() {  # CMD [WORD…] -> 0 when the filter only reads stdin and writes stdout (no file operand, no file or program option)
+  local c=$1 x want="" n=0 e=0
+  shift
+  for x in ${@+"$@"}; do
+    case "$want" in
+      num) aws_num "$x" || return 1; want=""; continue ;;
+      any) want=""; continue ;;
+      any2) want=any; continue ;;
+    esac
+    [ "$x" != -- ] || return 1
+    case "$c" in
+      head|tail)
+        case "$x" in
+          -n|-c|--lines|--bytes) want=num ;;
+          -[nc]?*) aws_num "${x#-?}" || return 1 ;;
+          --lines=*|--bytes=*) aws_num "${x#*=}" || return 1 ;;
+          -q|-v|-z|--quiet|--silent|--verbose|--zero-terminated) ;;
+          -?*) aws_num "${x#-}" || return 1 ;;                       # -5, never -5f, -f, -F or --follow
+          *) return 1 ;;                                             # a file operand
+        esac ;;
+      wc)
+        case "$x" in --lines|--words|--bytes|--chars|--max-line-length) ;; *) aws_cl lwcmL "$x" || return 1 ;; esac ;;
+      sort)
+        case "$x" in
+          -k|-t|--key|--field-separator) want=any ;;
+          -k?*|-t?*|--key=*|--field-separator=*) ;;
+          --numeric-sort|--reverse|--unique|--human-numeric-sort|--version-sort|--ignore-case|--stable|--general-numeric-sort\
+          |--month-sort|--dictionary-order|--ignore-leading-blanks|--zero-terminated) ;;
+          *) aws_cl bdfghinMrsuVz "$x" || return 1 ;;                # never -o, -T, -S, --compress-program, --files0-from
+        esac ;;
+      uniq)
+        case "$x" in
+          -f|-s|-w|--skip-fields|--skip-chars|--check-chars) want=num ;;
+          -[fsw][0-9]*) aws_num "${x#-?}" || return 1 ;;
+          --skip-fields=*|--skip-chars=*|--check-chars=*) aws_num "${x#*=}" || return 1 ;;
+          --count|--repeated|--unique|--ignore-case|--zero-terminated) ;;
+          *) aws_cl cdDiuz "$x" || return 1 ;;                       # no operand: the second one is an output file
+        esac ;;
+      cut)
+        case "$x" in
+          -f|-d|-c|-b) want=any ;;
+          -[fdcb]?*|--fields=*|--delimiter=*|--characters=*|--bytes=*|--output-delimiter=*) ;;
+          -s|-z|-n|--complement|--only-delimited|--zero-terminated) ;;
+          *) return 1 ;;
+        esac ;;
+      tr)
+        case "$x" in
+          --complement|--delete|--squeeze-repeats|--truncate-set1) ;;
+          -?*) aws_cl cCdst "$x" || return 1 ;;
+          *) n=$((n+1)); [ "$n" -le 2 ] || return 1 ;;               # SET1 [SET2], never a file
+        esac ;;
+      column)
+        case "$x" in
+          -s|-o|-c|-N|-R|-H|-O|-E|-W|-T|-n|--separator|--output-separator|--output-width|--table-columns|--table-right\
+          |--table-hide|--table-order|--table-noextreme|--table-wrap|--table-truncate|--table-name) want=any ;;
+          --table|--json|--fillrows|--table-noheadings|--separator=*|--output-separator=*|--output-width=*|--table-*=*) ;;
+          *) aws_cl txJeLd "$x" || return 1 ;;
+        esac ;;
+      grep)
+        case "$x" in
+          -e|--regexp) want=any; e=1 ;;
+          --regexp=*) e=1 ;;
+          -m|-A|-B|-C|--max-count|--after-context|--before-context|--context) want=num ;;
+          -[mABC][0-9]*) aws_num "${x#-?}" || return 1 ;;
+          --max-count=*|--after-context=*|--before-context=*|--context=*) aws_num "${x#*=}" || return 1 ;;
+          --color|--colour|--color=*|--colour=*|--ignore-case|--invert-match|--word-regexp|--line-regexp|--count|--only-matching\
+          |--quiet|--silent|--no-filename|--with-filename|--line-number|--extended-regexp|--fixed-strings|--basic-regexp\
+          |--perl-regexp|--null-data|--text|--byte-offset|--no-messages) ;;
+          -[0-9]*) aws_num "${x#-}" || return 1 ;;
+          -?*) aws_cl EFGPivwxyclLnoqsbhHaUzZT "$x" || return 1 ;;  # never -f, -r, -R, -d, -D, --include, --exclude
+          *) n=$((n+1)) ;;
+        esac ;;
+      jq)
+        case "$x" in
+          --arg|--argjson) want=any2 ;;
+          --indent) want=num ;;
+          --raw-output|--compact-output|--join-output|--exit-status|--slurp|--null-input|--sort-keys|--color-output\
+          |--monochrome-output|--ascii-output|--tab|--seq|--stream|--stream-errors|--raw-output0|--raw-input|--unbuffered) ;;
+          -?*) aws_cl rcjesnSCMaR "$x" || return 1 ;;               # never -f, --from-file, --rawfile, --slurpfile, -L, --args
+          *) n=$((n+1)); [ "$n" = 1 ] || return 1                    # one filter, never a file operand
+             # no environment (ENV anywhere, env, `$ ENV`: credentials may be exported), no `$` before a
+             # blank, # or line end, and no module files
+             if printf '%s\n' "$x" | grep -Eq 'ENV|[$]([[:space:]#]|$)|(^|[^A-Za-z0-9_.$])(env|import|include)([^A-Za-z0-9_]|$)'; then return 1; fi ;;
+        esac ;;
+      *) return 1 ;;
+    esac
+  done
+  [ -z "$want" ] || return 1
+  [ "$c" != grep ] && return 0
+  [ "$e" = 1 ] && [ "$n" = 0 ] && return 0
+  [ "$e" = 0 ] && [ "$n" = 1 ]
+}
+aws_fastpos() {  # SVC OP [WORD…] -> 1 when a positional argument after the operation looks like a local path (a possible outfile)
+  local s=$1 o=$2 x st=0 prev=pos
+  shift 2
+  for x in ${@+"$@"}; do
+    case "$st" in
+      0) [ "$x" = "$s" ] && st=1; continue ;;
+      1) [ "$x" = "$o" ] && st=2; continue ;;
+    esac
+    case "$x" in --*=*) prev='val'; continue ;; -?*) prev='opt'; continue ;; esac
+    if [ "$prev" = opt ]; then prev='val'; continue; fi              # the value of the option before
+    prev=pos
+    case "$s $o" in "logs tail"|"s3 ls") continue ;; esac            # a log group name, an s3:// path
+    case "$x" in arn:*|[A-Za-z0-9]*://*) ;; */*|.*|~*) return 1 ;; esac
+  done
+  return 0
+}
+aws_fastread() {  # SVC OP FLAGS LOOP ARGS PIPE -> 0 when the aws record may take the fast path
+  [ "$4" = 0 ] || return 1
+  case ",$3," in *,debug,*|*,stdout,*|*,shadow,*|*,userdata,*|*,dyn,*|*,dynsafe,*|*,cliinput,*|*,file,*|*,follow,*|*,endpoint,*|*,cabundle,*|*,noverify,*|*,prompt,*) return 1 ;; esac
+  aws_bare "$5"; [ "$aws_k" = 0 ] || return 1
+  aws_isread "$1" "$2" "$5" "$3" || return 1
+  case "$aws_rkind" in
+    name|help|extra|skel) ;;
+    special) case "$1 $2" in "logs start-query") return 1 ;; esac ;;   # starts a query billed by the data it scans
+    *) return 1 ;;                                                   # dry (--dry-run, --dryrun), s3dl (writes local files)
+  esac
+  case "$1" in
+    s3) [ "$2" = ls ] || [ "$2" = help ] || return 1 ;;
+    history) return 1 ;;
+    configure) case "$2" in list|list-profiles|help) ;; *) return 1 ;; esac ;;
+  esac
+  case "$1 $2" in                                                    # the CLI writes the output payload to an outfile argument
+    "s3api get-object"|"s3api get-object-torrent"|"s3api select-object-content"|"apigateway get-export"|"apigateway get-sdk"\
+    |"appconfig get-configuration"|"appconfig get-hosted-configuration-version"|"appconfigdata get-latest-configuration"\
+    |"appsync get-introspection-schema"|"cloudfront get-function"|"codeartifact get-package-version-asset"|"codeguruprofiler get-profile"\
+    |"datazone get-lineage-event"|"ebs get-snapshot-block"|"geo-maps get-"*|"glacier get-job-output"|"iot-data get-thing-shadow"\
+    |"iotwireless get-position-estimate"|"iotwireless get-resource-position"|"kinesis-video-archived-media get-clip"\
+    |"kinesis-video-archived-media get-media-for-fragment-list"|"kinesis-video-media get-media"|"lakeformation get-work-unit-results"\
+    |"location get-map-"*|"medialive describe-input-device-thumbnail"|"mediastore-data get-object"|"medical-imaging get-image-frame"\
+    |"medical-imaging get-image-set-metadata"|"omics get-read-set"|"omics get-reference"|"sagemaker-geospatial get-tile"\
+    |"schemas get-code-binding-source"|"tnb get-sol-"*|"workmailmessageflow get-raw-message-content") return 1 ;;
+    "emr get"|"emr put"|"emr ssh"|"emr socks"|"gamelift get-game-session-log") return 1 ;;   # CLI customisations: scp, ssh, a local file
+  esac
+  case "$aws_sensre" in *[[:space:]]"$1:$2"[[:space:]]*)          # a secret-bearing read: only as JSON straight into bare awsx redact
+    case ",$3," in *,query,*) return 1 ;; esac
+    case ",$3," in *,output=json,*) ;; *,output=*) return 1 ;; esac
+    [ "$6" = "awsx redact" ] || return 1 ;;
+  esac
+  return 0
+}
+while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args; do
+  case "$aws_kind" in
+    end) ;;
+    shape) [ "$aws_svc:$aws_op:$aws_prof:$aws_reg:$aws_flags" = "1:0:0:0:0" ] || aws_ok=0 ;;   # nesting, ( ), &, a shadow, odd quoting
+    aws)
+      aws_na=$((aws_na+1))
+      if aws_fastread "$aws_svc" "$aws_op" "$aws_flags" "$aws_loop" "$aws_args" "$aws_pipe"; then aws_fs="$aws_fs$aws_svc$aws_us"; aws_fo="$aws_fo$aws_op$aws_us"
+      else aws_ok=0; fi ;;
+    stage)                                                           # svc = command word, op = prefix ok, prof = item, reg = piped in, flags = dyn, pipe = pipes out, loop
+      [ "$aws_op:$aws_prof:$aws_flags:$aws_loop" = "1:1:-:0" ] || { aws_ok=0; break; }
+      case "$aws_pipe" in 0|1|2) ;; *) aws_ok=0; break ;; esac
+      aws_w=(); aws_ws=(); aws_rd=""
+      [ "$aws_args" = - ] || IFS=$aws_us read -r -a aws_ws <<EOF
+$aws_args
+EOF
+      for aws_x in ${aws_ws[@]+"${aws_ws[@]}"}; do                  # only 2>/dev/null and 2>&1
+        if [ -n "$aws_rd" ]; then
+          case "$aws_rd:$aws_x" in "2>:/dev/null"|"2>&:1") aws_rd="" ;; *) aws_ok=0; break ;; esac
+          continue
+        fi
+        case "$aws_x" in "$aws_rm"*) aws_rd=${aws_x#"$aws_rm"}; [ -n "$aws_rd" ] || aws_rd=x; continue ;; esac
+        aws_w[${#aws_w[@]}]=$aws_x
+      done
+      [ "$aws_ok" = 1 ] && [ -z "$aws_rd" ] || { aws_ok=0; break; }
+      case "$aws_svc" in
+        aws)
+          aws_ia=$((aws_ia+1)); aws_s=$aws_fs; aws_o=$aws_fo; aws_i=1
+          while [ "$aws_i" -lt "$aws_ia" ]; do aws_s=${aws_s#*"$aws_us"}; aws_o=${aws_o#*"$aws_us"}; aws_i=$((aws_i+1)); done
+          aws_fastpos "${aws_s%%"$aws_us"*}" "${aws_o%%"$aws_us"*}" ${aws_w[@]+"${aws_w[@]}"} || aws_ok=0 ;;
+        awsx) aws_nx=$((aws_nx+1)) ;;
+        jq|head|tail|grep|sort|uniq|wc|cut|tr|column)
+          [ "$aws_reg" = 1 ] && aws_filt "$aws_svc" ${aws_w[@]+"${aws_w[@]}"} || aws_ok=0 ;;
+        *) aws_ok=0 ;;
+      esac ;;
+    *) aws_ok=0 ;;                                                   # unk, run, dyn, tool, sigv4
+  esac
+  [ "$aws_ok" = 1 ] || break
+done <<EOF
+$aws_recs
+EOF
+# every aws record is one plain aws stage (a /path/aws, AWS or aws2 stage fails here), and at
+# least one aws or awsx stage (a comment alone is no read)
+[ "$aws_ok" = 1 ] && [ "$aws_na" = "$aws_ia" ] && [ $((aws_na+aws_nx)) -gt 0 ] && pending_allow="AWS read only: every stage is an aws read, awsx or a stdin filter (awsx references/read-verbs.md)"
 return 0

@@ -31,6 +31,17 @@
   command instead); `aws sso login|logout`, `aws login` and `aws configure sso` **ask** (a
   browser or wizard step: ask the user to run it).
   `aws logs tail --follow` **asks**: pass `--since` instead.
+- **Plain reads run without a prompt.** A command made only of `aws` reads (`describe-*`,
+  `list-*`, `get-*`, … ; the skill's `references/read-verbs.md`), `awsx` and stdin filters
+  (`jq`, `head`, `tail`, `grep`, `sort`, `uniq`, `wc`, `cut`, `tr`, `column`) is **allowed**:
+  `aws ec2 describe-instances --profile P --region R | jq -r '.Reservations[].Instances[].InstanceId'`.
+  Keep it that shape to stay promptless: the plain word `aws`, only `AWS_PROFILE=` /
+  `AWS_REGION=` in front, no `sudo`/`env`/path, no redirection but `2>/dev/null`, no `$VAR`,
+  unquoted glob or `{X..Y}` word (quote patterns: `grep -v '/x*'`, `--query 'R[*]'`), `$( )`,
+  `sh -c`, loop or other command in the same line. Downloads (`s3 cp|sync`, outfile
+  operations such as `s3api get-object`), `--dry-run` checks, `logs start-query`, `file://`
+  arguments, `--endpoint-url`, `--ca-bundle` and secret-bearing reads not piped as JSON into
+  bare `awsx redact` still pass to the normal prompt.
 - **Every AWS change is one command a human approves.** Reads pass (`describe-*`, `list-*`,
   `get-*`, … , `s3 ls`, an `s3 cp` from S3 to local, `ec2 … --dry-run`; the skill's
   `references/read-verbs.md`); `test-*`, `check-*` and `detect-*` are not reads. Any other

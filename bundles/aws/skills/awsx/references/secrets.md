@@ -65,6 +65,10 @@ Four classes, by what the guard does with them:
 | `appsync list-api-keys` | API keys (the key id is the key) |
 | `pca-connector-scep get-challenge-password` | a SCEP challenge password |
 | `codecommit credential-helper` | git credentials |
+| `ecr get-login` (AWS CLI v1) | a `docker login -p <password>` command line |
+| `location describe-key` | an Amazon Location API key (`Key`: a generic name `awsx redact` cannot mask) |
+| `ivs get-stream-key`, `ivs batch-get-stream-key` | stream keys (`streamKey.value`) |
+| `ivs-realtime get-ingest-configuration` | an ingest stream key (`streamKey`) |
 | `history show` | past commands with their full output, credentials included |
 
 ## (b) Secret-value reads — denied unless piped into bare `awsx redact`
@@ -83,6 +87,12 @@ Four classes, by what the guard does with them:
 | `secretsmanager get-random-password` | `RandomPassword` (no AWS change, but a fresh secret; masked by the core key-name rule) |
 | `glue get-connection`, `glue get-connections` (without `--hide-password`) | `ConnectionProperties.PASSWORD` (masked by the core key-name rule) |
 | `cognito-idp describe-user-pool-client` | `UserPoolClient.ClientSecret` (masked by the core key-name rule) |
+| `cognito-idp describe-identity-provider` | `IdentityProvider.ProviderDetails.client_secret` (core key-name rule) |
+| `codepipeline get-job-details`, `codepipeline get-third-party-job-details` | `jobDetails.data.artifactCredentials` (temporary keys; core key-name rule) |
+| `datazone get-connection --with-secret` (any prefix of the option; without it no secret is returned) | `connectionCredentials`, connection passwords (core key-name rule) |
+| `storagegateway describe-chap-credentials` | `ChapCredentials[].SecretToAuthenticate*` (core key-name rule) |
+| `mediapackage describe-channel`, `mediapackage list-channels` | `HlsIngest.IngestEndpoints[].Password` (core key-name rule) |
+| `amplify get-app`, `list-apps`, `get-branch`, `list-branches` | `basicAuthCredentials` (base64 user:password; core key-name rule) |
 
 The guard's gate for these, and for class (c), is the pipe `| awsx redact` with no
 argument; it also requires `--output json` (or no `--output`) and no `--query`:
@@ -119,6 +129,27 @@ argument; it also requires `--output json` (or no `--output`) and no `--query`:
 | `ec2 describe-instance-attribute --attribute userData` | `UserData.Value` (base64; shown as `<N bytes>`) |
 | `ec2 describe-launch-template-versions` | `LaunchTemplateData.UserData` (base64; `<N bytes>`) |
 | `autoscaling describe-launch-configurations` | `UserData` (base64; `<N bytes>`) |
+| `lambda list-versions-by-function` | `Versions[].Environment.Variables.*` |
+| `ec2 get-launch-template-data` | `LaunchTemplateData.UserData` (base64; `<N bytes>`) |
+| `ec2 describe-spot-instance-requests`, `ec2 describe-spot-fleet-requests` | `LaunchSpecification(s).UserData` (base64; `<N bytes>`) |
+
+These carry secrets in fields `awsx redact` does not mask yet, so the guard **always asks**
+for them, piped into the redactor or not: the user approves each such read (a `--query` that
+selects only fields without secrets keeps them out of the transcript):
+
+| command | field (not masked) |
+|---|---|
+| `sagemaker describe-model`, `describe-training-job`, `describe-processing-job`, `describe-transform-job` | `Environment` maps |
+| `glue get-job`, `glue get-jobs` | `DefaultArguments` |
+| `emr describe-cluster` | `Configurations[].Properties` |
+| `elasticbeanstalk describe-configuration-settings` | `OptionSettings[].Value` |
+| `mwaa get-environment` | `AirflowConfigurationOptions` |
+| `cloudfront-keyvaluestore get-key`, `list-keys` | the store's values (`Value`) |
+
+Beyond these lists, the read fast path keeps a generated list of secret-bearing reads (every
+read-named operation whose output has a member marked sensitive in the AWS CLI's service models
+or named like a secret; `references/read-verbs.md` "Secret-bearing reads"): they run without a
+prompt only as JSON piped straight into bare `awsx redact`.
 
 Other values under secret-looking key names (`password`, `token`, `secret`, `api_key`,
 `credential`, `auth`, `cert`, `dsn`, `connection_string`, …) are masked anywhere by the core

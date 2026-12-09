@@ -127,7 +127,8 @@ YIELDS_KINDS = ("skill", "agent", "rule", "guard", "permission")
 NEVER_YIELDS = ("core/guard.d/20-credentials", "core/permissions")
 # guard variables a repository may never set from .harness.toml (client/engine paths, credential regex)
 REPO_OVERRIDE_DENY = ("HARNESS_GUARD_ENV", "HARNESS_CRED_EXTRA_RE", "GUARD_GIT", "GUARD_KUBECTL",
-                      "WORK_TICKET_JIRA_PY", "WORK_TICKET_GLAB", "WORK_TICKET_GH", "WORK_TICKET_GDOC_PY")
+                      "WORK_TICKET_JIRA_PY", "WORK_TICKET_GLAB", "WORK_TICKET_GH", "WORK_TICKET_GDOC_PY",
+                      "HARNESS_AWS_READ_EXTRA_RE")
 # the only names a repository may set (engine.sh repo_load_decl and schema/repo.schema.json agree)
 REPO_OVERRIDE_PREFIX_RE = re.compile(r"^WORK_TICKET_[A-Z0-9_]+$")
 # `# repo-override: NAME = "default" -> effect` in a guard section: the allow-list (single source)

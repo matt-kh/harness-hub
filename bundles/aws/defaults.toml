@@ -6,3 +6,6 @@ prod_re = "(^|[-_.])(prod|production)($|[-_.])"
 default_profile = ""
 # Python regex, compiled on its own (a leading (?i) is fine)
 redact_extra_re = ""
+# POSIX ERE (grep -E) over the whole `SERVICE OPERATION`: extra operations that count as reads
+# (user-level only; never lifts the credential or secret rules)
+read_extra_re = ""
