@@ -8,9 +8,10 @@ A workflow layer over the tracker, SCM and workspace clients (`jira`, `github`, 
 epic down and placing it on a roadmap, prioritising a backlog, and release notes. The agent
 drafts every artefact with an agent-* provenance label or marker; humans decide priorities,
 roadmap dates, Jira Rank and Priority, and every publication (tags, GitHub releases, sending
-mail). Ships the rule, the config keys and their doctor checks, and `/write-release-notes`
-(release notes or a status update from the MRs/PRs merged between two refs, rendered
-deterministically and published only as an agent-created doc or a PR/MR); `/write-prd`,
+mail). Ships the rule, the config keys and their doctor checks, `/write-release-notes`
+(release notes or a status update from the MRs/PRs merged between two refs) and `/write-prd`
+(a PRD in the configured sections from notes, a ticket, an issue or a doc, asking only for the
+gaps), both rendered deterministically and published only as an agent-created doc or a PR/MR;
 `/plan-epic` and `/prioritise` are planned. The skills check the CLI they need at preflight and
 name the missing bundle instead of improvising.
 """
@@ -43,7 +44,7 @@ why = "Release notes read tags and the commit range between two of them."
 [requires.config."product.prd_sections"]
 type = "array"
 default = [{ id = "problem", heading = "Problem", required = true }, { id = "users", heading = "Users", required = true }, { id = "goals", heading = "Goals", required = true }, { id = "non_goals", heading = "Non-goals", required = true }, { id = "success_metrics", heading = "Success metrics", required = true }, { id = "open_questions", heading = "Open questions", required = false }]
-description = "Sections of a product requirement document, in order, as /write-prd drafts it: id (lower-case snake_case, unique), heading (the rendered heading) and required (true: the draft stops and asks when the section cannot be filled from the source; false: left as a marked gap). The array replaces the default whole. Checked by the product-config doctor check."
+description = "Sections of a product requirement document, in order, as /write-prd drafts it: id (lower-case snake_case, unique, not requirements or sources: those headings are reserved), heading (the rendered heading) and required (true: the draft stops and asks when the section cannot be filled from the source; false: left as a marked gap). The array replaces the default whole. Checked by the product-config doctor check."
 examples = [[{ id = "problem", heading = "Problem", required = true }, { id = "users", heading = "Users", required = true }, { id = "rollout", heading = "Rollout plan", required = false }]]
 schema = { minItems = 1 }
 
@@ -81,7 +82,7 @@ schema = { required = ["now", "next", "later"], propertyNames = { enum = ["now",
 
 [provides]
 rules = ["rules/77-product.md"]
-skills = ["skills/write-release-notes"]
+skills = ["skills/write-release-notes", "skills/write-prd"]
 skill_fragments = []
 agents = []
 guard_rules = []
@@ -102,9 +103,9 @@ fix = "Edit the [product] keys in harness.toml named in the first line above (se
 
 [[doctor_checks]]
 id = "product-skills"
-title = "write-release-notes skill rendered"
+title = "write-release-notes and write-prd skills rendered"
 severity = "fail"
-cmd = "test -s ~/.claude/skills/write-release-notes/SKILL.md"
+cmd = "test -s ~/.claude/skills/write-release-notes/SKILL.md && test -s ~/.claude/skills/write-prd/SKILL.md"
 expect = { exit = 0 }
 offline_skip = false
 fix = "harness apply --provider claude"
@@ -112,7 +113,7 @@ providers = ["claude"]
 
 [uninstall]
 keeps = []
-notes = "Removes the rendered skill and the rule block; tickets, documents, milestones, branches and drafts the skills created are untouched."
+notes = "Removes the rendered skills and the rule block; tickets, documents, milestones, branches and drafts the skills created are untouched."
 
 # Component taxonomy (docs/reference/taxonomy.md): bundle defaults, then per-component overrides.
 [taxonomy]
@@ -122,15 +123,17 @@ function = "workflow"
 
 # Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
 [harness]
-coverage_note = "The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap, score or release-note summary is good stays judgement (human review of the preview). /write-release-notes: its facts and renderer are golden-tested against stubbed gh, glab and jira (read verbs only); its publish step (gdoc create, a file through a PR/MR) is sensed by the gdoc, github and gitlab sections, and that it never creates a release or a tag is guide-only beyond the release asks above. The taxonomy posture (label-gated: promptless writes go only to the agent-created doc or an agent-worked PR/MR) and function (workflow) also describe the planned skills, which arrive with their suites in later parts."
+coverage_note = "The product rule (rules/77-product.md) has no guard section in v1; band 77 is reserved for the asks it lacks. Sensed today: publishing a GitHub or GitLab release asks (60-github, 50-gitlab), writes to human tickets, issues, MRs/PRs and documents ask (70-jira, 60-github, 50-gitlab, 80-gdoc) and a jira create without a provenance label is denied (70-jira), sending mail is not implemented (80-gdoc), closing keywords are denied (40/41). Guide-only in v1: setting Priority, Rank, due dates or fixVersion on agent-labelled Jira tickets (70-jira allows labelled writes) and creating or pushing tags (30-git does not see tags). Whether a draft PRD, roadmap, score or release-note summary is good stays judgement (human review of the preview). /write-release-notes: its facts and renderer are golden-tested against stubbed gh, glab and jira (read verbs only); its publish step (gdoc create, a file through a PR/MR) is sensed by the gdoc, github and gitlab sections, and that it never creates a release or a tag is guide-only beyond the release asks above. /write-prd: its facts and renderer are golden-tested against stubbed gh, jira and gdoc (read verbs only); that a required section is never invented is enforced only as far as the renderer refuses an empty required section not carried as an open question (whether a filled section is true to the input is judgement); the gdoc revision rule is scripted (prd-facts.sh --target reads the marker, the write-prd footer and the open comments; the renderer offers gdoc import only into an agent-created write-prd document and --check refuses any other target), because the gdoc guard section (80-gdoc) lets writes through promptless for any ^agent- marker (agent-worked included), not only agent-created; that the agent runs only the previewed command is guide-only. Its file target is sensed by the github and gitlab sections. The taxonomy posture (label-gated: promptless writes go only to the agent-created doc or an agent-worked PR/MR) and function (workflow) hold for /write-prd as for /write-release-notes, so it inherits the bundle defaults; they also describe the planned skills, which arrive with their suites in later parts."
 guides = [
-  { kind = "rule", ref = "rules/77-product.md", checks = ["doctor_checks", "tests/run.sh", "yields", "skills/write-release-notes/scripts/tests/run.sh"], note = "agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions (the release-notes renderer rewrites and --check refuses them)" },
+  { kind = "rule", ref = "rules/77-product.md", checks = ["doctor_checks", "tests/run.sh", "yields", "skills/write-release-notes/scripts/tests/run.sh", "skills/write-prd/scripts/tests/run.sh"], note = "agents draft, humans decide priorities, dates, rank and publication; provenance labels on every created artefact; closing keywords rewritten to mentions (the release-notes and PRD renderers rewrite and --check refuses them)" },
   { kind = "skill", ref = "skills/write-release-notes", checks = ["skills/write-release-notes/scripts/tests/run.sh", "product-skills", "yields"], note = "release notes or a status update: read-only facts (gh, glab, jira), the model's one-line summaries as JSON (references/notes-model.md), the deterministic renderer with --check, a preview, and publication only after the user's yes as an agent-created gdoc or a file through a PR/MR; release and tag commands are printed for the human" },
+  { kind = "skill", ref = "skills/write-prd", checks = ["skills/write-prd/scripts/tests/run.sh", "product-skills", "yields"], note = "a PRD: read-only facts (the source via jira get, gh issue view or gdoc export; a revision target's marker, write-prd footer and open comments; existing docs/prd files; the default branch; CLI status), the model fills the versioned sectioned JSON with requirements (references/prd-model.md, the /plan-epic contract) asking the user only for the gaps, the deterministic renderer with --check writing prd.md, prd.json and prd-gdoc.md (the model appendix, read back with --extract), a preview, and publication only after the user's yes as an agent-created gdoc (an import only into an agent-created write-prd document, never --force) or docs/prd/<slug>.md and .json on a new branch through a PR/MR" },
 ]
 sensors = [
   { kind = "doctor", ref = "doctor_checks", note = "the product.* config is valid (product-config, lib/check-config.sh); a tracker bundle is guaranteed by any_of and its own doctor checks" },
-  { kind = "doctor", ref = "product-skills", note = "the write-release-notes skill is rendered (claude)" },
+  { kind = "doctor", ref = "product-skills", note = "the write-release-notes and write-prd skills are rendered (claude)" },
   { kind = "test", ref = "tests/run.sh", note = "lib/check-config.sh per input: valid defaults and overrides, unknown or missing model, bad bucket key or value, a version in two buckets, malformed or duplicate categories, empty or malformed PRD sections, blank headings, unparsable input, a jq failure; tests/unit/test_product.py runs the real templated doctor command against defaults.toml" },
   { kind = "test", ref = "skills/write-release-notes/scripts/tests/run.sh", note = "release-facts.sh goldens against the stub kit (tests/stubs): GitHub with linked issues, GitLab with Jira keys (stoplist), status updates, tag and date ranges (merged:SINCE..UNTIL, impossible dates), default-branch base (origin/HEAD, gh repo view, --base; sub-branch merges excluded), GitLab paging (full pages, stop at the range start, --limit), UTC offsets and unparseable merged_at, the origin parse against rf_remote_norm (a '/' in the credential part refused), unauthenticated, CLI not installed, repository owns the skill, unknown provider, no origin, bad ranges and usage; stub-log invariants (read verbs only, never gdoc, no credential from the remote URL); render goldens (default and custom ordered categories, Jira issue type as a label, status update) and rejections (every closing form of the gitlab guard in title, highlights and summaries, the keyword set compared with its CLOSE_RE, unknown ref, empty summary, uncovered item, stale range, shape, status mismatch), the rewrite without --check, refused error facts and config" },
-  { kind = "lint", ref = "yields", note = "the rule's repository sentence and the skill's Step 0 paragraph" },
+  { kind = "test", ref = "skills/write-prd/scripts/tests/run.sh", note = "prd-facts.sh goldens against the stub kit (tests/stubs): no source, a Jira key, a /browse/ URL on jira.url's host and the host-mismatch rows, #N (gh repo view), owner/repo#N, the issue URL and a GitHub Enterprise URL, a GitLab issue URL unsupported, a Google Doc (also /u/0/, human and agent-created marker, a spreadsheet refused), --target (write-prd agent doc with open comments, human doc, another skill's agent doc, unclassified), existing docs/prd files (symlinks skipped), the default branch, the declared tracker, custom sections, CLI not installed, unauthenticated, status checks only for the source's CLI, a failed read, unclassified sources, positional arguments and option values never echoed, repository owns the skill, outside a checkout, a source cut at 20000 characters, usage; stub-log invariants (read verbs only, no --force, no glab); render goldens (default and custom sections, an existing file on the default branch, an agent-created source doc, a write-prd revision target, no facts), prd.json normalised, the render -> --extract round trip (also with Docs escapes and long backtick runs), and rejections (unknown section, required section empty and not an open question, open question on an unknown section or on open_questions, requirement ids and sections, headings in texts, bad, long and ../ slugs, every closing form in body, summary, items, requirements and source refs, prd_model missing, 2 or a string, extra key, sections not an object, bad and parenthesised source urls, the fetched source not cited, non-write-prd targets, facts with an error, an owned repository, reserved ids and closing keywords in the sections config), the rewrite, the heading demotion and the warnings without --check, the inlined blocks against core" },
+  { kind = "lint", ref = "yields", note = "the rule's repository sentence and the skills' Step 0 paragraphs" },
 ]

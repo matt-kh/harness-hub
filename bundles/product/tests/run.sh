@@ -57,6 +57,8 @@ cc 1 '^product\.release_notes\.categories: duplicate label\(s\) bug' "$(mk "$S" 
 # PRD sections: empty, malformed entries, blank heading, duplicates
 cc 1 '^product\.prd_sections: is empty; list at least one section' "$(mk '' "$CAT" rice "$B")"
 cc 1 '^product\.prd_sections\[0\]: id "Problem" is not lower-case snake_case' "$(mk '{"id":"Problem","heading":"Problem"}' "$CAT" rice "$B")"
+cc 1 '^product\.prd_sections\[1\]: id "sources" is reserved' "$(mk '{"id":"problem","heading":"P"}, {"id":"sources","heading":"Sources"}' "$CAT" rice "$B")"
+cc 1 '^product\.prd_sections\[0\]: id "requirements" is reserved' "$(mk '{"id":"requirements","heading":"R"}' "$CAT" rice "$B")"
 cc 1 '^product\.prd_sections\[0\]: id is missing' "$(mk '{"heading":"Problem"}' "$CAT" rice "$B")"
 cc 1 '^product\.prd_sections\[0\]: id is not a string \(number\)' "$(mk '{"id":7,"heading":"Problem"}' "$CAT" rice "$B")"
 cc 1 '^product\.prd_sections\[0\]: heading is missing' "$(mk '{"id":"problem"}' "$CAT" rice "$B")"

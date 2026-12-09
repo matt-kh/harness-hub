@@ -241,9 +241,9 @@ HARNESS_CONFIG_JSON="$tmp/bad-cfg.json" python3 "$RR" --facts "$tmp/rf-github.ou
 [ "$rc" = 1 ] && grep -q 'heading is missing.*product-config' "$tmp/badcfg.err"; chk $? "render: a malformed categories config is refused and names product-config"
 # the inlined blocks match core (sync_inline.py --check runs in the core suite; this is a fast local copy check)
 core="$here/../../../../../core/lib"
-for b in harness_config shape_check; do
+for b in harness_config shape_check closing_rewrite; do
   blk() { sed -n "/^# >>> $b\$/,/^# <<< $b\$/p" "$1"; }
-  src="$core/harness_config.py"; [ "$b" = shape_check ] && src="$core/shape_check.py"
+  src="$core/$b.py"
   [ -n "$(blk "$RR")" ] && cmp -s <(blk "$RR") <(blk "$src")
   chk $? "render: the inlined $b block matches bundles/core/lib (run bundles/core/lib/sync_inline.py)"
 done

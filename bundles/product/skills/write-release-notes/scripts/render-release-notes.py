@@ -163,18 +163,41 @@ MODEL_SHAPE = {
 }
 CATEGORIES_SHAPE = [{"label": "str", "heading": "line"}]
 
+# >>> closing_rewrite
 # The closing keywords, written exactly as the keyword alternation of CLOSE_RE in
-# bundles/gitlab/guard.d/40-gitlab-closing.sh (the suite compares the two texts, so they cannot
-# drift); matched here in any case, followed by an optional colon and an optional "issue(s)" word.
+# bundles/gitlab/guard.d/40-gitlab-closing.sh (tests/unit/test_closing_rewrite.py compares the
+# two texts); matched in any case, then an optional colon and an optional "issue(s)" word.
 CLOSING_KEYWORDS = r"[Cc]los(e|es|ed|ing)|[Ff]ix(es|ed|ing)?|[Rr]esolv(e|es|ed|ing)|[Ii]mplement(s|ed|ing)?"
-_REF = (r"(?:https?://[^\s)\]>]+/(?:issues|pull|merge_requests|work_items)/\d+"
-        r"|[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*#\d+"
-        r"|#\d+"
-        r"|[A-Z][A-Z0-9_]*-\d+)")
-CLOSING_RE = re.compile(r"\b(?i:" + CLOSING_KEYWORDS + r")\b:?\s+(?i:issues?\s+)?(?P<ref>" + _REF + r")(?![\w-])")
-# @login / @group/team mentions notify people when the text lands in a release or a PR/MR body:
-# the renderer writes them as code (`@login`), never as a live mention. An e-mail address is no mention.
+_CLOSING_REF = (r"(?:https?://[^\s)\]>]+/(?:issues|pull|merge_requests|work_items)/\d+"
+                r"|[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*#\d+"
+                r"|#\d+"
+                r"|[A-Z][A-Z0-9_]*-\d+)")
+CLOSING_RE = re.compile(r"\b(?i:" + CLOSING_KEYWORDS + r")\b:?\s+(?i:issues?\s+)?(?P<ref>" + _CLOSING_REF + r")(?![\w-])")
+# @login / @group/team mentions notify people when the text lands in an issue, a PR/MR, a
+# release or a document: written as code (`@login`), never as a live mention. An e-mail
+# address is no mention.
 MENTION_RE = re.compile(r"(?<![\w.`@/])@([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?(?:/[A-Za-z0-9_.-]+)?)(?![\w`@])")
+
+
+class Rewriter:
+    """Rewrite closing keyword + reference to the bare reference, remembering each rewrite."""
+
+    def __init__(self):
+        self.done = []
+
+    def __call__(self, where, text):
+        def sub(m):
+            self.done.append((where, m.group(0), m.group("ref")))
+            return m.group("ref")
+        # repeat until stable: removing one keyword can bring the next in front of a reference
+        # ("Fix fixes #1" -> "Fix #1" -> "#1"); five rounds cover any real text
+        for _ in range(5):
+            new = CLOSING_RE.sub(sub, text)
+            if new == text:
+                break
+            text = new
+        return MENTION_RE.sub(r"`@\1`", text)
+# <<< closing_rewrite
 
 
 def die(msg):
@@ -202,26 +225,6 @@ def categories():
     if problems:
         die("%s; fix it in harness.toml (harness doctor: product-config names the fix)" % problems[0])
     return cats
-
-
-class Rewriter:
-    """Rewrite closing keyword + reference to the bare reference, remembering each rewrite."""
-
-    def __init__(self):
-        self.done = []
-
-    def __call__(self, where, text):
-        def sub(m):
-            self.done.append((where, m.group(0), m.group("ref")))
-            return m.group("ref")
-        # repeat until stable: removing one keyword can bring the next in front of a reference
-        # ("Fix fixes #1" -> "Fix #1" -> "#1"); five rounds cover any real text
-        for _ in range(5):
-            new = CLOSING_RE.sub(sub, text)
-            if new == text:
-                break
-            text = new
-        return MENTION_RE.sub(r"`@\1`", text)
 
 
 def check_model(facts, model, status_update):

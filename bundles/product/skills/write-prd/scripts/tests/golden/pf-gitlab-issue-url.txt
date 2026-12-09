@@ -1,0 +1,70 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "default_branch": null,
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": null
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": null
+    }
+  },
+  "source": null,
+  "target": null,
+  "errors": [
+    {
+      "source": "prd-facts",
+      "code": "unsupported-source",
+      "message": "--source is none of: a Jira key (PROJ-123), #N, owner/repo#N, a GitHub issue URL, a Jira /browse/ URL or a Google Doc URL (GitLab issues and other links are not read); paste the text into the conversation instead"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+gdoc auth status

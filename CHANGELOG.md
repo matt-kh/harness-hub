@@ -52,6 +52,39 @@ prints every one between your applied version and the new one.
   prints those commands. New doctor check `product-skills` (claude). The bundle's new stub kit
   (`bundles/product/tests/stubs/`: fixture-routed `gh`, `glab`, `jira`, `gdoc`) backs the
   golden suite.
+- **`/write-prd`** (`product` bundle, #124 part 3). A product requirement document in the
+  sections of `product.prd_sections`, drafted from notes, a Jira ticket, a GitHub issue or a
+  Google Doc. `scripts/prd-facts.sh` is read-only: the repository root, branch and default
+  branch, its declared tracker, the configured sections, existing `docs/prd/*.md`, which of
+  `gdoc`, `gh` and `jira` are installed and authenticated (status commands only), the source as
+  text (`jira get` on the `jira.url` host, `gh issue view`, `gdoc meta` + `gdoc export --md`),
+  and with `--target` a document a revision would go into (marker, write-prd footer, open
+  comments). The model fills a versioned JSON (`references/prd-model.md`, `"prd_model": 1`,
+  with optional `requirements`), asking the user only about required sections the input does
+  not cover; it never invents users, goals or metrics, and an unanswered gap becomes an open
+  question. `scripts/render-prd.py --check` is the only way the output is made: `prd.md`,
+  `prd.json` (the normalised model) and `prd-gdoc.md` (the PRD plus a "Machine-readable model
+  (write-prd)" appendix, read back by `render-prd.py --extract`). That JSON is the contract
+  `/plan-epic` will read, from `docs/prd/<slug>.json` or the Google Doc's appendix; its
+  canonical example is `scripts/tests/fixtures/prd-model-v1.json`. The renderer refuses unknown
+  sections, empty required sections not carried as open questions, bad requirement ids,
+  Markdown headings in texts, bad slugs, an uncited source, a revision target that is not an
+  agent-created write-prd document and closing keywords, and writes `@login` as code.
+  Publication happens only after the user's yes, as a new agent-created Google Doc (an import
+  only into an agent-created write-prd document, never `--force`) or as
+  `docs/prd/<slug>.md` and `.json` on a new branch through a PR/MR labelled `agent-worked`; a
+  human-owned document is never written. The `product-skills` doctor check now covers both
+  skills, and `product-config` refuses the reserved section ids `requirements` and `sources`.
+
+  **Migration:** a `product.prd_sections` entry with the id `requirements` or `sources` now
+  fails the `product-config` doctor check; rename it.
+- **Shared closing-keyword rewriter** (`bundles/core/lib/closing_rewrite.py`, block
+  `closing_rewrite`). The gitlab guard's closing-keyword set, the references it applies to, the
+  repeat-until-stable rewrite to bare mentions and the `@mention`-as-code escaping, previously
+  copied by hand into each product renderer, are now one core block that
+  `render-release-notes.py` and `render-prd.py` inline through `sync_inline.py` (eight blocks
+  now). `tests/unit/test_closing_rewrite.py` covers every keyword form and compares the keyword
+  set with `CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`.
 - **Shared JSON-shape validator** (`bundles/core/lib/shape_check.py`, block `shape_check`).
   Types, required and optional keys, no extra keys, non-blank and one-line strings, type-strict
   enums, lists of shapes; a malformed shape is an error (CLI exit 2). Renderers inline it through `sync_inline.py` (the release-notes renderer is

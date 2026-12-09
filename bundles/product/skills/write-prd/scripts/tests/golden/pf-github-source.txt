@@ -1,0 +1,81 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "default_branch": null,
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": null
+    }
+  },
+  "source": {
+    "kind": "github-issue",
+    "ref": "#12",
+    "title": "Export reports as CSV",
+    "url": "https://github.com/owner/repo/issues/12",
+    "labels": [
+      "agent-drafted",
+      "enhancement"
+    ],
+    "state": "OPEN",
+    "type": null,
+    "provenance": null,
+    "text": "As a finance analyst I want to export a report as CSV.\n\nFixes #5. cc @alice",
+    "truncated": false
+  },
+  "target": null,
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gdoc auth status
+gh auth status --hostname github.com
+gh repo view --json nameWithOwner
+gh issue view 12 -R owner/repo --json number,title,body,labels,state,url
