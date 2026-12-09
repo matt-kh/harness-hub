@@ -1,0 +1,169 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/jira",
+  "repo_owns": false,
+  "repo_declaration": "SANDBOX/repos/jira/.harness.toml",
+  "tracker": "jira",
+  "provider": "jira",
+  "provider_source": "repo",
+  "project": "PROJ",
+  "me": "dev",
+  "creatable": true,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "types": [
+    {
+      "name": "Epic",
+      "subtask": false,
+      "required": [
+        {
+          "id": "customfield_21205",
+          "name": "Epic Name",
+          "schema": "string",
+          "allowed": []
+        }
+      ],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate",
+        "Epic Name": "customfield_21205"
+      }
+    },
+    {
+      "name": "Story",
+      "subtask": false,
+      "required": [],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate",
+        "Epic Link": "customfield_21206"
+      }
+    },
+    {
+      "name": "Task",
+      "subtask": false,
+      "required": [],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate"
+      }
+    },
+    {
+      "name": "Sub-task",
+      "subtask": true,
+      "required": [
+        {
+          "id": "parent",
+          "name": "Parent",
+          "schema": "issuelink",
+          "allowed": []
+        }
+      ],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate",
+        "Parent": "parent"
+      }
+    }
+  ],
+  "epic_type": "Epic",
+  "versions_unreleased": [
+    {
+      "name": "1.4.0",
+      "releaseDate": null
+    },
+    {
+      "name": "1.5.0",
+      "releaseDate": "2027-03-31"
+    },
+    {
+      "name": "2.0.0",
+      "releaseDate": null
+    }
+  ],
+  "roadmap": {
+    "items": [
+      {
+        "ref": "PROJ-100",
+        "title": "Audit log for exports",
+        "url": null,
+        "status": "In Progress",
+        "versions": [
+          "1.4.0"
+        ]
+      },
+      {
+        "ref": "PROJ-101",
+        "title": "Scheduled reports",
+        "url": null,
+        "status": "To Do",
+        "versions": [
+          "1.5.0"
+        ]
+      },
+      {
+        "ref": "PROJ-102",
+        "title": "Report sharing | links",
+        "url": null,
+        "status": "To Do",
+        "versions": []
+      },
+      {
+        "ref": "PROJ-103",
+        "title": "Dashboards v2",
+        "url": null,
+        "status": "To Do",
+        "versions": [
+          "1.4.0",
+          "2.0.0"
+        ]
+      }
+    ],
+    "truncated": false
+  },
+  "errors": [],
+  "warnings": []
+}
+# calls:
+jira whoami
+jira api /rest/api/2/mypermissions?projectKey=PROJ
+jira api /rest/api/2/issue/createmeta?projectKeys=PROJ&expand=projects.issuetypes.fields
+jira api /rest/api/2/project/PROJ/versions
+jira api /rest/api/2/search?jql=project%3DPROJ%20AND%20issuetype%3DEpic%20AND%20statusCategory%21%3DDone%20ORDER%20BY%20key&fields=summary,status,fixVersions&maxResults=100

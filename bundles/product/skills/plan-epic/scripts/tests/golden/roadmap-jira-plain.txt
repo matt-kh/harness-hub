@@ -1,0 +1,26 @@
+# Roadmap: PROJ
+
+The open epics of PROJ, grouped by the fixVersion names in `product.roadmap.buckets`. Read only: nothing was written to the tracker; horizons, dates and fixVersions stay your decisions.
+
+`product.roadmap.buckets` maps no version to a horizon: every item is unbucketed. Set `[product.roadmap] buckets = { now = [...], next = [...], later = [...] }` in harness.toml.
+
+## Now (no version mapped)
+
+_None._
+
+## Next (no version mapped)
+
+_None._
+
+## Later (no version mapped)
+
+_None._
+
+## Unbucketed
+
+| item | title | fixVersion |
+|---|---|---|
+| PROJ-100 | Audit log for exports | 1.4.0 |
+| PROJ-101 | Scheduled reports | 1.5.0 |
+| PROJ-102 | Report sharing \| links | — |
+| PROJ-103 | Dashboards v2 | 1.4.0, 2.0.0 |

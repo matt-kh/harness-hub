@@ -29,6 +29,11 @@ The suite pins the round trip: render, extract from `prd-gdoc.md` (also with Doc
 byte-identical to `prd.json`. `/plan-epic` validates what it reads against `prd_model` before
 using it; a document edited by hand after publication may no longer extract.
 
+The shape below (`PRD_MODEL_SHAPE`) and the appendix reader (`extract_model`) are one core block,
+`prd_extract` (`bundles/core/lib/prd_extract.py`), inlined into `render-prd.py` and into
+`/plan-epic`'s `render-epic.py` (`render-epic.py --read-prd`), so the writer and the reader of the
+contract cannot drift; `sync_inline.py --check` fails a copy that does.
+
 ```json
 {
   "prd_model": 1,

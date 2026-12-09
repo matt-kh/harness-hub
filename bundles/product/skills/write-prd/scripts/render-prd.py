@@ -43,6 +43,9 @@ agent_provenance=agent-created, facts with errors.
 Closing keywords and @mentions: the core `closing_rewrite` block (the gitlab guard's keyword
 set); keyword + reference becomes the bare reference, --check fails instead.
 
+The model shape (the /plan-epic contract) and the --extract reader are the core `prd_extract`
+block, inlined here and in /plan-epic's render-epic.py so the two skills cannot drift.
+
 Config (harness config build/config.json, HARNESS_CONFIG_JSON / HARNESS_HOME):
   product.prd_sections   ordered [{id, heading, required}]; default problem, users, goals,
                          non_goals, success_metrics (required) and open_questions (optional);
@@ -161,7 +164,53 @@ def shape_errors(value: object, shape: object, path: str = "$") -> list:
     raise ValueError("shape_check: unsupported shape %r at %s" % (shape, path))
 # <<< shape_check
 
+# >>> prd_extract
+# The "prd_model": 1 contract between /write-prd (writes it) and /plan-epic (reads it); a change
+# that removes or renames a key, or changes its meaning, is prd_model 2 and both skills change.
 PRD_MODEL = 1
+PRD_APPENDIX = "Machine-readable model (write-prd)"
+PRD_MODEL_SHAPE = {
+    "prd_model": ("enum", [PRD_MODEL]),
+    "title": "line",
+    "slug": "line",
+    "summary": "str",
+    "sections": "any",   # an object keyed by section id: checked by the caller
+    "requirements?": [{"id": "line", "text": "line", "acceptance?": ["line"], "section?": "line"}],
+    "open_questions": [{"question": "line", "section?": "line"}],
+    "sources": [{"ref": "line", "title?": "line", "url?": "line"}],
+}
+_MD_ESCAPE_RE = re.compile(r"\\([!#()*+.<>\[\]_`{}|~-])")
+
+
+def extract_model(markdown):
+    """The model in the appendix of a write-prd Markdown export, or raise ValueError. A Docs
+    export may backslash-escape Markdown characters; they are undone when the block is not JSON
+    as it stands (JSON's own escapes, \\\\ and \\", are never touched)."""
+    lines = markdown.splitlines()
+    heads = [i for i, ln in enumerate(lines)
+             if ln.startswith("#") and _MD_ESCAPE_RE.sub(r"\1", ln).lstrip("#").strip() == PRD_APPENDIX]
+    if not heads:
+        raise ValueError("no \"%s\" appendix" % PRD_APPENDIX)
+    j = heads[-1] + 1
+    while j < len(lines) and not lines[j].strip():
+        j += 1
+    m = re.match(r"^(`{3,})\s*json\s*$", lines[j].strip()) if j < len(lines) else None
+    if not m:
+        raise ValueError("the appendix holds no fenced json block")
+    fence, body = m.group(1), []
+    for ln in lines[j + 1:]:
+        if ln.strip() == fence:
+            break
+        body.append(ln)
+    else:
+        raise ValueError("the appendix's json block is not closed")
+    raw = "\n".join(body)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return json.loads(_MD_ESCAPE_RE.sub(r"\1", raw))
+# <<< prd_extract
+
 DEFAULT_SECTIONS = [
     {"id": "problem", "heading": "Problem", "required": True},
     {"id": "users", "heading": "Users", "required": True},
@@ -181,19 +230,10 @@ URL_RE = re.compile(r"^https?://[^\s()<>\[\]]+$")
 HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
 FOOTER_MARK = "Drafted by an agent (write-prd)"
 FOOTER = FOOTER_MARK + " from {n}; a draft for review, not an approved requirement."
-APPENDIX = "Machine-readable model (write-prd)"
+APPENDIX = PRD_APPENDIX
 GDOC_MIME = "application/vnd.google-apps.document"
 
-MODEL_SHAPE = {
-    "prd_model": ("enum", [PRD_MODEL]),
-    "title": "line",
-    "slug": "line",
-    "summary": "str",
-    "sections": "any",   # an object keyed by section id: checked against product.prd_sections below
-    "requirements?": [{"id": "line", "text": "line", "acceptance?": ["line"], "section?": "line"}],
-    "open_questions": [{"question": "line", "section?": "line"}],
-    "sources": [{"ref": "line", "title?": "line", "url?": "line"}],
-}
+MODEL_SHAPE = PRD_MODEL_SHAPE   # the /plan-epic contract: the prd_extract block
 SECTION_SHAPE = {"body": "text", "items?": ["line"]}
 SECTIONS_SHAPE = [{"id": "line", "heading": "line", "required?": "bool"}]
 
@@ -478,38 +518,6 @@ def with_appendix(prd, model_json):
     run = max([len(m) for m in re.findall(r"`+", model_json)] + [2])
     fence = "`" * (run + 1)
     return prd + "\n## %s\n\n%sjson\n%s%s\n" % (APPENDIX, fence, model_json, fence)
-
-
-_MD_ESCAPE_RE = re.compile(r"\\([!#()*+.<>\[\]_`{}|~-])")
-
-
-def extract_model(markdown):
-    """The model in the appendix of a write-prd Markdown export, or raise ValueError. A Docs
-    export may backslash-escape Markdown characters; they are undone when the block is not JSON
-    as it stands (JSON's own escapes, \\\\ and \\", are never touched)."""
-    lines = markdown.splitlines()
-    heads = [i for i, ln in enumerate(lines)
-             if ln.startswith("#") and _MD_ESCAPE_RE.sub(r"\1", ln).lstrip("#").strip() == APPENDIX]
-    if not heads:
-        raise ValueError("no \"%s\" appendix" % APPENDIX)
-    j = heads[-1] + 1
-    while j < len(lines) and not lines[j].strip():
-        j += 1
-    m = re.match(r"^(`{3,})\s*json\s*$", lines[j].strip()) if j < len(lines) else None
-    if not m:
-        raise ValueError("the appendix holds no fenced json block")
-    fence, body = m.group(1), []
-    for ln in lines[j + 1:]:
-        if ln.strip() == fence:
-            break
-        body.append(ln)
-    else:
-        raise ValueError("the appendix's json block is not closed")
-    raw = "\n".join(body)
-    try:
-        return json.loads(raw)
-    except ValueError:
-        return json.loads(_MD_ESCAPE_RE.sub(r"\1", raw))
 
 
 def extract_main(path):

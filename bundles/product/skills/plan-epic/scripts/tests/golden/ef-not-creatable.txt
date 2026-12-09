@@ -1,0 +1,58 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "RO",
+  "me": "dev",
+  "creatable": false,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "types": [
+    {
+      "name": "Task",
+      "subtask": false,
+      "required": [],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate"
+      }
+    }
+  ],
+  "epic_type": null,
+  "versions_unreleased": [],
+  "roadmap": null,
+  "errors": [
+    {
+      "source": "jira",
+      "code": "not-creatable",
+      "message": "the token cannot create issues in RO: pick a project you can create in (--project KEY)"
+    }
+  ],
+  "warnings": [
+    "RO has no Epic issue type: plan-epic cannot create the epic there (pick another project)"
+  ]
+}
+# calls:
+jira whoami
+jira api /rest/api/2/mypermissions?projectKey=RO
+jira api /rest/api/2/issue/createmeta?projectKeys=RO&expand=projects.issuetypes.fields
+jira api /rest/api/2/project/RO/versions

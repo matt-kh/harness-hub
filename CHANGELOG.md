@@ -86,6 +86,41 @@ prints every one between your applied version and the new one.
   renderer is unchanged. New doctor check `ticket-workflow-render-ticket`; the create-ticket
   suite renders through a symlink on PATH from another directory and compares with the goldens.
   No migration needed: no config key, default or guard decision changed.
+- **`/plan-epic`** (`product` bundle, #124 part 5). A PRD written by `/write-prd`
+  (`docs/prd/<slug>.json`, its `.md`, or the Google Doc's model appendix) broken into one epic
+  and its child tickets (Jira) or issues (GitHub). `scripts/epic-facts.sh` is read-only: the
+  target from `--project KEY`, `--repo owner/repo` or the repository's `[repo] tracker`, the
+  account and create permission, issue types and the Epic type (Jira) or labels and open
+  milestones (GitHub), unreleased versions, and with `--roadmap` the open epics or issues; it
+  checks that `render-ticket` is on PATH and names the `ticket-workflow` bundle when it is not.
+  The core `Plan` agent writes an epic plan (`references/epic-model.md`, `"epic_model": 1`)
+  whose children trace to PRD requirement ids and whose acceptance criteria come from the PRD
+  (gaps are open questions). `scripts/render-epic.py --check` refuses unknown requirement,
+  section and dependency ids, dependency cycles, uncovered requirements, closing keywords, and
+  (always) any Rank, Priority, fixVersion, milestone or due-date key; it writes a dry-run table
+  and one `render-ticket` model per item, the epic first; `scripts/epic-progress.py render`
+  runs `render-ticket --check` on each and appends every body, exactly as it will be posted, to
+  the dry run. Only after the user's "Create all" are the items created, one at a time with the
+  `create.sh` that `render-ticket --check` wrote (label `agent-drafted`), each read back before
+  the next; `next` refuses a model, `create.sh` or body that differs from the rendered one
+  (sha256), and an item whose create was run but not recorded, so nothing is created twice. On
+  GitHub a missing `agent-drafted` label (`label_pending`) is created as the first action after
+  "Create all"; a permission below TRIAGE is an error. The first failure stops with a report of
+  exactly what exists, the open questions and the commands for the human; nothing is retried,
+  rendered over or deleted, and the only continuation is a new plan rendered with
+  `--existing-epic KEY` and confirmed again. Children mention the epic in their body and open
+  questions are posted in the bodies (no native links: the report prints the Epic Link or
+  checklist edit for the human). fixVersions and milestones stay unset: the dry run shows each
+  child's proposed horizon from `product.roadmap.buckets` and the report prints the commands for
+  the human. `--roadmap` shows the open epics or issues under
+  now, next and later, writing nothing. The `product-skills` doctor check now covers it.
+  No migration needed: no config key, default or guard decision changed.
+- **Shared PRD contract block** (`bundles/core/lib/prd_extract.py`, block `prd_extract`). The
+  `"prd_model": 1` shape and the reader of a write-prd Google Doc's "Machine-readable model
+  (write-prd)" appendix, previously local to `render-prd.py`, are now one core block inlined into
+  `render-prd.py` (unchanged behaviour) and `/plan-epic`'s `render-epic.py` through
+  `sync_inline.py` (nine blocks now). `tests/unit/test_prd_extract.py` covers the reader and
+  checks the canonical fixture against the shape.
 - **Shared closing-keyword rewriter** (`bundles/core/lib/closing_rewrite.py`, block
   `closing_rewrite`). The gitlab guard's closing-keyword set, the references it applies to, the
   repeat-until-stable rewrite to bare mentions and the `@mention`-as-code escaping, previously

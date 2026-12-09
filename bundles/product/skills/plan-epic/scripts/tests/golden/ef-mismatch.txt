@@ -1,0 +1,135 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/github",
+  "repo_owns": false,
+  "repo_declaration": "SANDBOX/repos/github/.harness.toml",
+  "tracker": "github-issues",
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "PROJ",
+  "me": "dev",
+  "creatable": true,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "types": [
+    {
+      "name": "Epic",
+      "subtask": false,
+      "required": [
+        {
+          "id": "customfield_21205",
+          "name": "Epic Name",
+          "schema": "string",
+          "allowed": []
+        }
+      ],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate",
+        "Epic Name": "customfield_21205"
+      }
+    },
+    {
+      "name": "Story",
+      "subtask": false,
+      "required": [],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate",
+        "Epic Link": "customfield_21206"
+      }
+    },
+    {
+      "name": "Task",
+      "subtask": false,
+      "required": [],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate"
+      }
+    },
+    {
+      "name": "Sub-task",
+      "subtask": true,
+      "required": [
+        {
+          "id": "parent",
+          "name": "Parent",
+          "schema": "issuelink",
+          "allowed": []
+        }
+      ],
+      "has_description": true,
+      "field_ids": {
+        "Summary": "summary",
+        "Issue Type": "issuetype",
+        "Project": "project",
+        "Description": "description",
+        "Labels": "labels",
+        "Priority": "priority",
+        "Fix Version/s": "fixVersions",
+        "Due Date": "duedate",
+        "Parent": "parent"
+      }
+    }
+  ],
+  "epic_type": "Epic",
+  "versions_unreleased": [
+    {
+      "name": "1.4.0",
+      "releaseDate": null
+    },
+    {
+      "name": "1.5.0",
+      "releaseDate": "2027-03-31"
+    },
+    {
+      "name": "2.0.0",
+      "releaseDate": null
+    }
+  ],
+  "roadmap": null,
+  "errors": [
+    {
+      "source": "epic-facts",
+      "code": "tracker-mismatch",
+      "message": "--project PROJ, but SANDBOX/repos/github/.harness.toml declares tracker = \"github-issues\": pass --repo owner/repo, or run from a checkout whose tracker is Jira"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+jira whoami
+jira api /rest/api/2/mypermissions?projectKey=PROJ
+jira api /rest/api/2/issue/createmeta?projectKeys=PROJ&expand=projects.issuetypes.fields
+jira api /rest/api/2/project/PROJ/versions

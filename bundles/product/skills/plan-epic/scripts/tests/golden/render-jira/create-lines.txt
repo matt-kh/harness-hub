@@ -1,0 +1,4 @@
+jira create PROJ Epic 'CSV export for reports' --description "$(cat SANDBOX/render/jira/items/01-epic/description.txt)" --field 'labels=["agent-drafted"]' --field 'customfield_21205=CSV export for reports'
+jira create PROJ Story 'Add a CSV export action to every report' --description "$(cat SANDBOX/render/jira/items/02-C1/description.txt)" --field 'labels=["agent-drafted"]'
+jira create PROJ Story 'Keep the report'"'"'s number and date formats in the CSV' --description "$(cat SANDBOX/render/jira/items/03-C2/description.txt)" --field 'labels=["agent-drafted"]'
+jira create PROJ Task 'Document the CSV export for report users' --description "$(cat SANDBOX/render/jira/items/04-C3/description.txt)" --field 'labels=["agent-drafted"]'

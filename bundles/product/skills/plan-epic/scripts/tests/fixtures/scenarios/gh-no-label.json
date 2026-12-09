@@ -1,0 +1,9 @@
+{
+ "gh": {
+  "label list -R owner/repo": [
+   {
+    "name": "bug"
+   }
+  ]
+ }
+}

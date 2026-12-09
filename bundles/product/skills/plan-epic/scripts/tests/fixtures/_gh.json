@@ -1,0 +1,59 @@
+{
+ "auth status --hostname github.com": "",
+ "api user": {
+  "login": "dev"
+ },
+ "repo view": {
+  "nameWithOwner": "owner/repo"
+ },
+ "repo view owner/repo": {
+  "nameWithOwner": "owner/repo",
+  "hasIssuesEnabled": true,
+  "viewerPermission": "ADMIN"
+ },
+ "label list -R owner/repo": [
+  {
+   "name": "agent-drafted"
+  },
+  {
+   "name": "bug"
+  },
+  {
+   "name": "enhancement"
+  }
+ ],
+ "api repos/owner/repo/milestones?state=open&per_page=100": [
+  {
+   "title": "v1.4",
+   "state": "open"
+  },
+  {
+   "title": "v1.5",
+   "state": "open"
+  }
+ ],
+ "issue list -R owner/repo --state open": [
+  {
+   "number": 7,
+   "title": "Dashboards v2",
+   "milestone": {
+    "title": "v2.0"
+   },
+   "url": "https://github.com/owner/repo/issues/7"
+  },
+  {
+   "number": 3,
+   "title": "Audit log for exports",
+   "milestone": {
+    "title": "v1.4"
+   },
+   "url": "https://github.com/owner/repo/issues/3"
+  },
+  {
+   "number": 5,
+   "title": "Report sharing links",
+   "milestone": null,
+   "url": "https://github.com/owner/repo/issues/5"
+  }
+ ]
+}

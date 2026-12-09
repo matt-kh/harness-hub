@@ -1,0 +1,30 @@
+# Roadmap: PROJ
+
+The open epics of PROJ, grouped by the fixVersion names in `product.roadmap.buckets`. Read only: nothing was written to the tracker; horizons, dates and fixVersions stay your decisions.
+
+## Now (1.4.0)
+
+| item | title | fixVersion |
+|---|---|---|
+| PROJ-100 | Audit log for exports | 1.4.0 |
+| PROJ-103 | Dashboards v2 | 1.4.0, 2.0.0 |
+
+## Next (1.5.0, 1.6.0)
+
+| item | title | fixVersion |
+|---|---|---|
+| PROJ-101 | Scheduled reports | 1.5.0 |
+
+## Later (2.0.0)
+
+_None._
+
+## Unbucketed
+
+| item | title | fixVersion |
+|---|---|---|
+| PROJ-102 | Report sharing \| links | — |
+
+## Notes
+
+- PROJ-103 is in now and later: listed under now

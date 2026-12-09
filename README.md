@@ -47,8 +47,9 @@ Pick the bundles you need; each one is a capability with its own docs page.
   installed, `/work-ticket` links each chain of sub PRs into a native stack.
 - Product work rides on the same clients: the experimental `product` bundle has the agent
   draft PRDs, epic breakdowns, priority scores and release notes, while priorities, roadmap
-  dates, rank and every publication stay your decision. `/write-release-notes` and
-  `/write-prd` ship first; the other skills arrive in stages.
+  dates, rank and every publication stay your decision. `/write-release-notes`, `/write-prd`
+  and `/plan-epic` (a PRD broken into an epic and child tickets or issues, created only after
+  your yes, one at a time with the `agent-drafted` label) ship first; `/prioritise` follows.
 - Every bundle pairs **guides**, which steer the agent before it acts (rules, skills,
   permissions, agent definitions), with **sensors**, which check at or after the action
   (guard sections, doctor checks, test rows, a code-review agent), after Martin Fowler's

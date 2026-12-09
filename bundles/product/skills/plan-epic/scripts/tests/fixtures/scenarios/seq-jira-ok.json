@@ -1,0 +1,60 @@
+{
+ "jira": {
+  "create PROJ Epic CSV export for reports *": {
+   "out": "OK: created PROJ-200\nhttps://jira.example.com/browse/PROJ-200\n",
+   "rc": 0
+  },
+  "create PROJ Story Add a CSV export action*": {
+   "out": "OK: created PROJ-201\nhttps://jira.example.com/browse/PROJ-201\n",
+   "rc": 0
+  },
+  "create PROJ Story Keep the report*": {
+   "out": "OK: created PROJ-202\nhttps://jira.example.com/browse/PROJ-202\n",
+   "rc": 0
+  },
+  "create PROJ Task Document the CSV export*": {
+   "out": "OK: created PROJ-203\nhttps://jira.example.com/browse/PROJ-203\n",
+   "rc": 0
+  },
+  "get PROJ-200": {
+   "key": "PROJ-200",
+   "summary": "x",
+   "type": "Epic",
+   "status": "Open",
+   "labels": [
+    "agent-drafted"
+   ],
+   "url": "https://jira.example.com/browse/PROJ-200"
+  },
+  "get PROJ-201": {
+   "key": "PROJ-201",
+   "summary": "x",
+   "type": "Story",
+   "status": "Open",
+   "labels": [
+    "agent-drafted"
+   ],
+   "url": "https://jira.example.com/browse/PROJ-201"
+  },
+  "get PROJ-202": {
+   "key": "PROJ-202",
+   "summary": "x",
+   "type": "Story",
+   "status": "Open",
+   "labels": [
+    "agent-drafted"
+   ],
+   "url": "https://jira.example.com/browse/PROJ-202"
+  },
+  "get PROJ-203": {
+   "key": "PROJ-203",
+   "summary": "x",
+   "type": "Task",
+   "status": "Open",
+   "labels": [
+    "agent-drafted"
+   ],
+   "url": "https://jira.example.com/browse/PROJ-203"
+  }
+ }
+}

@@ -17,6 +17,7 @@ Canonical sources (bundles/core/lib):
     redact          redact.py           (secret / token-shape redactor for CLI output)
     shape_check     shape_check.py      (JSON-shape validator for the renderers' model input)
     closing_rewrite closing_rewrite.py  (closing keywords -> bare mentions, @mentions -> code)
+    prd_extract     prd_extract.py      (the prd_model 1 contract and its Markdown-appendix reader)
 
 Usage: sync_inline.py [--check] [ROOT]   ROOT defaults to the bundles/ directory.
   --check  exit 1 and list every drifted copy (CI / bundles/core/tests/run.sh)
@@ -29,7 +30,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCES = {"hn_timeout": "compat.sh", "harness_config": "harness_config.py", "hcfg": "harness_config.sh",
            "hrepo": "harness_repo.sh", "harness_repo": "harness_repo.py", "redact": "redact.py",
-           "shape_check": "shape_check.py", "closing_rewrite": "closing_rewrite.py"}
+           "shape_check": "shape_check.py", "closing_rewrite": "closing_rewrite.py",
+           "prd_extract": "prd_extract.py"}
 BLOCK = r"(?ms)^# >>> {n}\n.*?^# <<< {n}$"
 
 
