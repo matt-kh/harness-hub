@@ -27,6 +27,7 @@
 /bundles/ticket-workflow/       @matt-kh
 /bundles/jira/                  @matt-kh
 /bundles/repo-bootstrap/        @matt-kh
+/bundles/product/               @matt-kh
 
 # Infrastructure and operations
 /bundles/k8s/                   @matt-kh

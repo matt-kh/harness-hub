@@ -10,6 +10,34 @@ prints every one between your applied version and the new one.
 
 ### Added
 
+- **`product` bundle skeleton** (#124, experimental). A workflow layer over `jira`, `github`,
+  `gitlab` and `gdoc` for engineers doing product work: PRDs, epic breakdown and roadmap,
+  prioritisation and release notes. This part ships three things:
+  - the rule `77-product`: agents draft. Rank, Priority, due dates and fixVersions are human
+    decisions; the agent prints the exact command and runs it only on the user's explicit
+    request in the main thread. Publication stays with the user. Every created artefact
+    carries an `agent-*` provenance label or marker, and closing keywords in source text
+    become mentions;
+  - four config keys;
+  - the doctor check `product-config` (`lib/check-config.sh` validates the keys).
+
+  The skills `/write-release-notes`, `/write-prd`, `/plan-epic` and `/prioritise` follow in
+  later parts. Guard band `77` is reserved with no section in v1. Releases and writes to human
+  artefacts are sensed by the github, gitlab, jira and gdoc sections. Rank, Priority, due-date
+  and fixVersion writes on agent-labelled tickets, and tag pushes, are guide-only for now. The
+  rule yields by its closing sentence. Docs: [product](docs/bundles/product.md).
+
+  **Migration:** new config keys, read only when the `product` bundle is active; no action is
+  needed unless you want to override them:
+  - `product.prd_sections`: an ordered array of `{id, heading, required}`; default problem,
+    users, goals, non_goals, success_metrics, open_questions.
+  - `product.release_notes.categories`: an ordered array of `{label, heading}`; default
+    `enhancement` -> Added, `bug` -> Fixed, `documentation` -> Documentation.
+  - `product.prioritisation.model`: default `rice`, the only model.
+  - `product.roadmap.buckets`: default `now`, `next` and `later`, all empty.
+
+  Arrays you set replace the default whole.
+
 - **Python lint and types in CI** (#117). The `lint` job, the pre-commit hooks and
   `make lint` now run ruff and mypy over the engine, the bundle CLIs, the tests and the tools.
   Both are dev-only, pinned by hash in `tools/lint/requirements.txt`, and target python 3.9;
@@ -21,6 +49,17 @@ prints every one between your applied version and the new one.
 
   `make lint-tools` installs the pinned tools into `.venv-lint`. See CONTRIBUTING "Python
   lint and types".
+
+### Taxonomy
+
+- New domain value `product` ("product requirements, roadmaps, prioritisation and release
+  communication"): `schema/bundle.schema.json`, `lib/harness/taxonomy.py` `FACETS`, the
+  `[owns] domains` enum of `schema/repo.schema.json`, the hand-written domain lists in
+  `ARCHITECTURE.md`, `docs/concepts.md` and `docs/repo-level.md`, and the `--domain` choices of
+  `harness catalog` and `harness lessons`. Its first user is the `product` bundle (#124). Guard
+  band `77` is reserved for it (ARCHITECTURE §3, [roadmap](docs/roadmap.md#product-track)),
+  with no section in v1. `[owns] domains = ["product"]` is accepted now; it takes effect for
+  the product skills once they land (no component yields by declaration yet).
 
 ## [0.2.0] - 2026-12-04
 

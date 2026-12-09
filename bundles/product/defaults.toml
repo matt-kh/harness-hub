@@ -1,0 +1,25 @@
+# Defaults for bundle `product` (lowest layer; override in local/harness.toml).
+# Arrays (prd_sections, categories, each roadmap bucket) are replaced whole by your config.
+
+[product]
+prd_sections = [
+  { id = "problem", heading = "Problem", required = true },
+  { id = "users", heading = "Users", required = true },
+  { id = "goals", heading = "Goals", required = true },
+  { id = "non_goals", heading = "Non-goals", required = true },
+  { id = "success_metrics", heading = "Success metrics", required = true },
+  { id = "open_questions", heading = "Open questions", required = false },
+]
+
+[product.release_notes]
+categories = [
+  { label = "enhancement", heading = "Added" },
+  { label = "bug", heading = "Fixed" },
+  { label = "documentation", heading = "Documentation" },
+]
+
+[product.prioritisation]
+model = "rice"
+
+[product.roadmap]
+buckets = { now = [], next = [], later = [] }
