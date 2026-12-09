@@ -78,6 +78,14 @@ prints every one between your applied version and the new one.
 
   **Migration:** a `product.prd_sections` entry with the id `requirements` or `sources` now
   fails the `product-config` doctor check; rename it.
+- **`render-ticket` on PATH** (`ticket-workflow` bundle, #124 part 4). `render-ticket.py` is
+  linked as `~/.local/bin/render-ticket` (`[provides] bin`, component
+  `ticket-workflow/bin/render-ticket`, posture `local`: it renders into `--out-dir` and never
+  creates a ticket), so the `product` bundle's upcoming `/plan-epic` can call it without
+  importing across bundle roots (principle 10). `create-ticket` still calls its own copy; the
+  renderer is unchanged. New doctor check `ticket-workflow-render-ticket`; the create-ticket
+  suite renders through a symlink on PATH from another directory and compares with the goldens.
+  No migration needed: no config key, default or guard decision changed.
 - **Shared closing-keyword rewriter** (`bundles/core/lib/closing_rewrite.py`, block
   `closing_rewrite`). The gitlab guard's closing-keyword set, the references it applies to, the
   repeat-until-stable rewrite to bare mentions and the `@mention`-as-code escaping, previously

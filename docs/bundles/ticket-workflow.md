@@ -18,6 +18,10 @@ bundles you enabled:
   renders the description deterministically, creates it with the `agent-drafted` label, reads
   it back and stops.
 
+The renderer is also linked as `~/.local/bin/render-ticket` (a `[provides] bin`), so other
+bundles call it by name instead of reaching into this bundle's files: the `product` bundle's
+`/plan-epic` renders its tickets with it. `create-ticket` keeps calling its own copy.
+
 Needs **one tracker** (`jira` or `github`) and **one SCM** (`gitlab` or `github`); the bundle
 refuses to resolve otherwise (`any_of`). Provider-specific commands come in as skill
 fragments from those bundles.
@@ -86,7 +90,11 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 
 - `ticket-workflow/permissions` — function: govern · decisions: empty (no rules) · yields: config
 
-**Doctor checks** (function: setup · posture: read-only; table below): `ticket-workflow/doctor/ticket-workflow-scm`, `ticket-workflow/doctor/ticket-workflow-skills`, `ticket-workflow/doctor/ticket-workflow-tracker`, `ticket-workflow/doctor/ticket-workflow-trackers`
+**CLIs**
+
+- `ticket-workflow/bin/render-ticket` — function: client · posture: local · yields: n/a
+
+**Doctor checks** (function: setup · posture: read-only; table below): `ticket-workflow/doctor/ticket-workflow-render-ticket`, `ticket-workflow/doctor/ticket-workflow-scm`, `ticket-workflow/doctor/ticket-workflow-skills`, `ticket-workflow/doctor/ticket-workflow-tracker`, `ticket-workflow/doctor/ticket-workflow-trackers`
 
 **Manual steps** (function: setup; table below): `ticket-workflow/steps/repo-overrides`
 
@@ -143,6 +151,7 @@ Full list and the credential exemption: docs/repo-level.md.
 | `ticket-workflow-tracker` | fail | runs | `Activate the jira or github bundle (hub.bundles) and run harness apply` |
 | `ticket-workflow-scm` | fail | runs | `Activate the gitlab or github bundle (hub.bundles) and run harness apply` |
 | `ticket-workflow-skills` | fail | runs | `harness apply --provider claude` |
+| `ticket-workflow-render-ticket` | fail | runs | `harness apply` |
 | `ticket-workflow-trackers` | fail | runs | `Edit [[ticket_workflow.trackers]] in harness.toml at the index named above: match is an ERE on <host>/<path> (escape dots), tracker is github-issues or jira, project only with jira; then harness doctor` |
 
 ## Guides and sensors
@@ -153,14 +162,14 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 |---|---|---|---|---|
 | guide | rule | `rules/75-ticket-workflow.md` | ticket to MR/PR flow, label gate, key-free branches, stacked delivery; the tracker is declared per repository (sensed by the work-ticket golden suite and the ticket-workflow-trackers doctor check) | `guard.d/75-ticket-workflow.sh`, `doctor_checks`, `skills/work-ticket/scripts/tests/run.sh` |
 | guide | skill | `skills/work-ticket` | the governed ticket workflow and its preflight scripts (github preflight issue.close_on_merge decides whether the default-branch PR carries a closing keyword; the closingIssuesReferences read-back is its sensor, since the guard cannot read -F files); Step 8 runs the retro skill only when harness lessons review is due (lessons bundle) | `guard.d/75-ticket-workflow.sh`, `skills/work-ticket/scripts/tests/run.sh` |
-| guide | skill | `skills/create-ticket` | one drafted ticket or issue, rendered deterministically; Step 9 runs the retro skill only when harness lessons review is due (lessons bundle) | `skills/create-ticket/scripts/tests/run.sh` |
+| guide | skill | `skills/create-ticket` | one drafted ticket or issue, rendered deterministically (render-ticket.py, also linked as ~/.local/bin/render-ticket for other bundles); Step 9 runs the retro skill only when harness lessons review is due (lessons bundle) | `skills/create-ticket/scripts/tests/run.sh` |
 | sensor | guard | `guard.d/75-ticket-workflow.sh` | key-free branches and subjects, sub worktree paths, squash delivery | `rules/75-ticket-workflow.md`, `skills/work-ticket` |
-| sensor | doctor | `doctor_checks` | a tracker CLI and an SCM CLI on PATH, both skills rendered | `rules/75-ticket-workflow.md` |
+| sensor | doctor | `doctor_checks` | a tracker CLI and an SCM CLI on PATH, both skills rendered, render-ticket on PATH and answering --help | `rules/75-ticket-workflow.md` |
 | sensor | doctor | `ticket-workflow-trackers` | every ticket_workflow.trackers match compiles, tracker is known, project only with jira | — |
 | sensor | test | `tests/run.sh` | this bundle's guard rows against core + ticket-workflow only, then every skill suite, then the ticket-workflow-trackers doctor script (lib/check-trackers.sh) per input, then the github guard's inlined rf_remote_norm block (section 41) against repo-facts.sh | — |
 | sensor | test | `guard.d/tests.sh` | rows for section 75 incl. bypasses | — |
 | sensor | test | `skills/work-ticket/scripts/tests/run.sh` | preflight dispatch, GitHub and GitLab preflights, issue and Jira facts, repo-facts incl. the rf-tracker table (repo > config > host), issue.close_on_merge (default on; knob off in config, env or guard.env, jira tracker, fork flow, origin not base_repo, issue in another repository -> off): one JSON object per run, goldens per fixture repository with and without PyYAML, read-only stub-log invariants | `rules/75-ticket-workflow.md`, `skills/work-ticket` |
-| sensor | test | `skills/create-ticket/scripts/tests/run.sh` | golden renders of every ticket class; create-facts goldens for Jira and GitHub (config, unreachable, unauthenticated, not installed, GitHub Enterprise templates, --repo tracker); the inlined rf_tracker block matches work-ticket's | `skills/create-ticket` |
+| sensor | test | `skills/create-ticket/scripts/tests/run.sh` | golden renders of every ticket class (also through a render-ticket symlink on PATH from another directory: the bin entry); create-facts goldens for Jira and GitHub (config, unreachable, unauthenticated, not installed, GitHub Enterprise templates, --repo tracker); the inlined rf_tracker block matches work-ticket's | `skills/create-ticket` |
 
 **Not covered:** The size rubric, Q-checklist and MR body content are judgement calls (inferential: code-reviewer); SCM verb conventions are sensed by the gitlab/github guard sections; the preflight and facts scripts are sensed by golden suites against stubbed gh, glab and jira.
 
@@ -168,5 +177,5 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 
 Kept on uninstall: _nothing_
 
-Removes the two rendered skills and the rule block; tickets, MRs and labels they created are untouched.
+Removes the two rendered skills, the rule block and the ~/.local/bin/render-ticket link; tickets, MRs and labels they created are untouched.
 <!-- generated:end -->
