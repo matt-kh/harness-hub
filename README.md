@@ -1,5 +1,7 @@
 # harness-hub
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/matt-kh/harness-hub/badge)](https://scorecard.dev/viewer/?uri=github.com/matt-kh/harness-hub)
+
 One governed harness for the AI coding agents your developers already use: the rules,
 skills, sub-agents, permission lists, MCP servers and command guard that make Claude Code,
 Gemini CLI, Copilot CLI, Codex and OpenCode work like a careful colleague on GitHub, GitLab,
@@ -105,7 +107,9 @@ git clone harness-hub-X.Y.Z.bundle ~/harness-hub && ~/harness-hub/bootstrap --of
 
 To pin a release, clone with `-b X.Y.Z`, or run `harness upgrade --to X.Y.Z` in an existing
 hub. Releases are on the [releases page](https://github.com/matt-kh/harness-hub/releases): a
-minor about once a month, and fixes ship for the latest minor.
+minor about once a month, and fixes ship for the latest minor. Every release carries an SPDX
+SBOM, build-provenance attestations and a keyless Sigstore signature per file; the commands
+to check them are in [SECURITY.md](SECURITY.md#verifying-a-release).
 
 Step by step: [getting started](docs/getting-started.md). Tiers, release files, cadence and
 support: [distribution](docs/distribution.md).

@@ -1,8 +1,10 @@
 name: release
 
-# Tag push X.Y.Z[-pre] on main -> preflight (harness release check), the full CI suite, pack
-# (bundle + .run + four tool platforms), a .run install smoke, then a GitHub Release with notes
-# from CHANGELOG.md and build provenance. Procedure: CONTRIBUTING.md "Releases (maintainers)".
+# Tag push X.Y.Z[-pre] on main -> preflight (harness release check, incl. the tag signature), the
+# full CI suite, pack (bundle + .run + four tool platforms), an SPDX SBOM, a .run install smoke,
+# then a GitHub Release with notes from CHANGELOG.md, build provenance and SBOM attestations and a
+# keyless cosign signature (<asset>.sigstore.json) for every asset. Procedure: CONTRIBUTING.md
+# "Releases (maintainers)"; verification: SECURITY.md "Verifying a release".
 #
 # Only bare SemVer 2.0.0 tag names release (no v prefix): any other tag (1.2, v1.2.3, vnext)
 # ends green with every job skipped. workflow_dispatch: empty tag = dev build of the selected
@@ -86,6 +88,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: refs/tags/${{ needs.gate.outputs.tag }}
+          persist-credentials: false
       - name: Fetch tags (keep annotated tag objects)
         run: git fetch --tags --force
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -94,6 +97,11 @@ jobs:
       - name: The selected ref is the tagged commit (workflow_dispatch)
         if: github.event_name == 'workflow_dispatch'
         run: |
+          # the signer identity cosign certifies is release.yml@$GITHUB_REF: it must be the tag
+          if [ "$GITHUB_REF" != "refs/tags/$TAG" ]; then
+            echo "::error::dispatched on $GITHUB_REF, not refs/tags/$TAG; re-run with --ref $TAG"
+            exit 1
+          fi
           tagged=$(git rev-parse "$TAG^{commit}")
           if [ "$tagged" != "$GITHUB_SHA" ]; then
             echo "::error::the selected ref ($GITHUB_SHA) is not $TAG ($tagged); re-run with --ref $TAG so the CI suite tests the tagged commit"
@@ -118,8 +126,9 @@ jobs:
   checks:
     needs: gate
     if: needs.gate.outputs.semver == 'true' || needs.gate.outputs.semver == 'skip-preflight'
-    uses: ./.github/workflows/ci.yml
-    secrets: inherit  # pragma: allowlist secret
+    uses: ./.github/workflows/ci.yml  # zizmor: ignore[self-repository] the "$/" form is not needed for a local call
+    secrets:
+      GATE_PRIVATE_DENYLIST: ${{ secrets.GATE_PRIVATE_DENYLIST }}  # pragma: allowlist secret
 
   build:
     needs: [gate, preflight, checks]
@@ -136,6 +145,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ needs.gate.outputs.tag && format('refs/tags/{0}', needs.gate.outputs.tag) || '' }}
+          persist-credentials: false
       - name: Fetch tags (keep annotated tag objects)
         run: git fetch --tags --force
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -168,6 +178,29 @@ jobs:
             "$h/.local/share/harness/releases/"*) ;;
             *) echo "::error::origin of the installed clone is not under the release dir"; exit 1 ;;
           esac
+      - name: Install syft from tools/syft.lock.json (sha256-verified)
+        run: |
+          bin/harness install syft --dest "$RUNNER_TEMP/bin" --yes --config "$CI_CONFIG"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: SBOM (SPDX JSON) of the shipped tree
+        # What the bundle and the .run ship: the source at the tag (the vendored tomli is declared
+        # by its dist-info). Tests, workflows and the dev-only lint tools are excluded: they are
+        # shipped in the bundle but are not runtime content. The pinned
+        # gh/glab archives are upstream artefacts listed with their sha256 in SHA256SUMS.
+        env:
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          name="harness-hub-${TAG:-dev}.spdx.json"
+          syft scan dir:. --source-name harness-hub --source-version "${TAG:-dev}" \
+            --exclude './.git/**' --exclude './.github/**' --exclude './tests/**' --exclude './**/tests/**' --exclude './tools/lint/**' \
+            -o "spdx-json@2.3=$RUNNER_TEMP/rel/$name"
+          jq -e '.spdxVersion == "SPDX-2.3" and any(.packages[]; .name == "tomli")' "$RUNNER_TEMP/rel/$name" > /dev/null \
+            || { echo "::error::SBOM is not SPDX 2.3 or misses the vendored tomli"; exit 1; }
+          jq -r '"SBOM: " + (.packages | length | tostring) + " package(s)"' "$RUNNER_TEMP/rel/$name"
+      - name: Install osv-scanner from tools/osv-scanner.lock.json (sha256-verified)
+        run: bin/harness install osv-scanner --dest "$RUNNER_TEMP/bin" --yes --config "$CI_CONFIG"
+      - name: osv-scanner on the SBOM (a known vulnerability in shipped content stops the release)
+        run: osv-scanner scan source -L "$RUNNER_TEMP/rel/harness-hub-${TAG:-dev}.spdx.json"
       - name: Release notes
         if: needs.gate.outputs.tag != ''
         run: bin/harness release notes "$TAG" --dir "$RUNNER_TEMP/rel" --out "$RUNNER_TEMP/rel/NOTES.md"
@@ -194,12 +227,22 @@ jobs:
       PRERELEASE: ${{ needs.preflight.outputs.prerelease }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.preflight.outputs.tag }}
+          path: src
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rel
           path: rel
       - name: Check the downloaded files
         run: (cd rel && sha256sum -c SHA256SUMS)
+      - name: Install cosign from tools/cosign.lock.json (sha256-verified)
+        run: |
+          src/bin/harness install cosign --home "$PWD/src" --dest "$RUNNER_TEMP/bin" --yes \
+            --config "$PWD/src/tests/fixtures/harness.ci.toml"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Never overwrite a release (a draft from a failed upload is replaced)
         run: |
           # empty: no release yet; true: a draft left by a failed run (deleted, the tag stays)
@@ -216,14 +259,33 @@ jobs:
           subject-path: |
             rel/*.bundle
             rel/*.run
+            rel/*.spdx.json
             rel/SHA256SUMS
             rel/INSTALL.txt
             rel/tools/*
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: |
+            rel/*.bundle
+            rel/*.run
+          sbom-path: rel/harness-hub-${{ needs.preflight.outputs.tag }}.spdx.json
+      - name: Sign every asset (keyless cosign, this workflow's OIDC identity)
+        run: |
+          for f in rel/*.bundle rel/*.run rel/*.spdx.json rel/SHA256SUMS rel/INSTALL.txt rel/tools/*; do
+            if [ -f "$f" ]; then cosign sign-blob --yes --bundle "$f.sigstore.json" "$f" > /dev/null; fi
+          done
+          id="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/$TAG"
+          for f in rel/*.sigstore.json rel/tools/*.sigstore.json; do
+            [ -f "$f" ] || continue
+            cosign verify-blob "${f%.sigstore.json}" --bundle "$f" --certificate-identity "$id" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          done
+          echo "signed and verified $(ls rel/*.sigstore.json rel/tools/*.sigstore.json | wc -l) asset(s) as $id"
       - name: Create the GitHub Release (draft, then publish)
         run: |
           flags=(--verify-tag --draft --title "harness-hub $TAG" --notes-file rel/NOTES.md)
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
-          assets=(rel/*.bundle rel/*.run rel/SHA256SUMS rel/INSTALL.txt)
+          assets=(rel/*.bundle rel/*.run rel/*.spdx.json rel/SHA256SUMS rel/INSTALL.txt rel/*.sigstore.json)
           for f in rel/tools/*; do if [ -f "$f" ]; then assets+=("$f"); fi; done
           gh release create "$TAG" -R "${{ github.repository }}" "${flags[@]}" "${assets[@]}"
           gh release edit "$TAG" -R "${{ github.repository }}" --draft=false

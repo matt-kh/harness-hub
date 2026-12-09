@@ -156,6 +156,36 @@ prints every one between your applied version and the new one.
   enums, lists of shapes; a malformed shape is an error (CLI exit 2). Renderers inline it through `sync_inline.py` (the release-notes renderer is
   the first), and `sync_inline.py --check` keeps the copies identical. Unit tests:
   `tests/unit/test_shape_check.py`.
+- **Signed, SBOM-carrying releases** (#118):
+  - The release workflow builds an SPDX SBOM of the shipped tree with the pinned syft. The
+    vendored `tomli` now has a `dist-info`, so the SBOM lists it.
+  - osv-scanner checks the SBOM, and a known vulnerability stops the release.
+  - The SBOM is attested with `actions/attest-sbom`.
+  - Every asset gets a keyless cosign signature, `<asset>.sigstore.json`, made with the
+    release workflow's OIDC identity.
+  - syft, osv-scanner and cosign are installed from their `tools/*.lock.json` with
+    `harness install`.
+  - The release notes and SECURITY.md "Verifying a release" give the verification commands.
+- **Continuous supply-chain scanning** (#118):
+  - New `codeql.yml`: Python and Actions, on pull requests, pushes to `main` and weekly.
+  - New `scorecard.yml`: OpenSSF Scorecard, weekly and on pushes to `main`, with results
+    published behind the README badge.
+  - The CI `lint` job runs zizmor (hash-pinned, with online audits) on the workflows and
+    osv-scanner on the dev-tool lock.
+
+### Changed
+
+- **`harness release check` verifies tag signatures** (#118). A signed tag must verify against
+  `.github/allowed_signers` (SSH) or `.github/release-keys.asc` (OpenPGP) at the tag;
+  otherwise the check fails. An unsigned tag is now a warning instead of an info line. A
+  signed tag with no key file to check it against is also a warning. `--json` adds
+  `signature`: `unsigned`, `ok`, `bad` or `unverifiable`.
+- **Workflows** (#118):
+  - Every checkout sets `persist-credentials: false`.
+  - The release workflow passes the gate's secret to the reusable CI explicitly instead of
+    `secrets: inherit`.
+
+### Added
 
 - **Python lint and types in CI** (#117). The `lint` job, the pre-commit hooks and
   `make lint` now run ruff and mypy over the engine, the bundle CLIs, the tests and the tools.
