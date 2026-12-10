@@ -1,0 +1,9 @@
+# exit=0
+# stderr:
+# stdout:
+decision: pass
+reason: (none: the guard has no opinion; the provider's own permission rules decide)
+caller: main
+guard: HERE/guard-stub.sh
+note: guard-bash: stub note
+# calls:

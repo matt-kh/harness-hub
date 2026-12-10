@@ -360,8 +360,19 @@ prints every one between your applied version and the new one.
       `Bash(aws configure list:*)`, `Bash(aws configure list-profiles:*)` and denies
       `Bash(aws configure export-credentials:*)`.
 
-    `awsx classify` and the `aws-triage` agent follow in a later part. The roadmap reserves
-    `28-gcp` and `29-azure`.
+  - `awsx classify 'COMMAND' [--subagent] [--cwd DIR] [--json]` asks the installed guard
+    (`AWSX_GUARD_BASH`, else the rendered `guard-bash.sh` of claude, copilot or gemini) how
+    it would decide a command, without running it, and prints `decision: allow|ask|deny|pass`
+    with the reason; it holds no verb list of its own and writes no journal line. The
+    read-only `aws-triage` agent (execution model, function investigate) triages a failing
+    AWS resource and hands the remediation commands to the human. The skill gains read
+    recipes per service (`references/services.md`: EC2, S3, IAM, CloudWatch Logs and metrics,
+    ECS, EKS, RDS, Lambda, CloudFormation, CloudTrail, Cost Explorer with its per-call cost)
+    and how to propose a change. The dev-only `bundles/aws/tools/gen-read-lists.py`
+    regenerates the guard's secret-bearing and outfile read lists from the AWS CLI models
+    (`--check` against section 27; the bundle suite runs it when `AWSX_BOTOCORE_DATA` is
+    set). The `platform-engineer` profile now includes `aws`; the docs page gains its
+    troubleshooting rows. The roadmap reserves `28-gcp` and `29-azure`.
 
   **Migration:** new config keys `aws.prod_re` (default
   `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
@@ -385,8 +396,10 @@ prints every one between your applied version and the new one.
   that `HARNESS_GUARD_ENV` relocates. A regex matching a canary change (`.*`) is ignored whole,
   and operations named by a changing verb are never widened: list exact read operations. Run
   `harness apply` and `harness doctor` after editing it.
-  Nothing changes for an install that does not enable the `aws` bundle, and no existing
-  default or guard decision of another bundle changes.
+  The `platform-engineer` profile now selects `aws`: an install built from that profile gets
+  the bundle (and its guard section) at its next `harness apply`; drop `aws` from your own
+  selection if you do not want it. Otherwise nothing changes for an install that does not
+  enable the `aws` bundle, and no existing default or guard decision of another bundle changes.
 
 ### Taxonomy
 

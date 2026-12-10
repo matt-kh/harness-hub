@@ -38,6 +38,7 @@ repository declares and any `.claude/skills|agents` name collisions.
 awsx whoami [--profile P] [--region R] [--json|--md]   # ALWAYS first: account, ARN, alias, region, [PROD]
 awsx profiles [--json|--md]                            # configured profiles, SSO/role settings, default and [PROD]
 awsx redact [--text] < input                           # stdin -> stdout: AWS JSON with secret values masked
+awsx classify 'COMMAND' [--subagent] [--cwd DIR]       # how the installed guard decides COMMAND; never runs it
 ```
 
 ## Contract & rules
@@ -68,6 +69,8 @@ awsx redact [--text] < input                           # stdin -> stdout: AWS JS
   missing, not logged in, SSO session expired, unknown profile, timeout) · `3` refused by
   awsx's allow-list. On exit 2 name the profile and the error line, and point the user at the
   manual step it names (`aws-cli-install`, `aws-sso-login`); never log in for them.
+  `awsx classify` exits `0` whenever the guard answered (the decision is in the output), `1`
+  on a usage error and `2` when there is no guard to ask or it failed or timed out.
 
 ## Secret values: `awsx redact`
 
@@ -115,6 +118,54 @@ json` and `--max-items`, and keep only the fields you need (`jq`):
 # hook: allow
 aws ec2 describe-instances --profile example-dev --region eu-west-1 --output json --max-items 50 | jq -r '.Reservations[].Instances[] | [.InstanceId, .State.Name] | @tsv'
 ```
+
+Recipes per service (EC2, S3, IAM, CloudWatch Logs and metrics, ECS, EKS, RDS, Lambda,
+CloudFormation, CloudTrail, Cost Explorer) are in `references/services.md`; every one is
+written to take the read fast path. In short:
+
+| Service | Start with | Mind |
+|---|---|---|
+| EC2 | `ec2 describe-instances --instance-ids …`, `describe-instance-status --include-all-instances` | quote filter globs (`'Name=tag:Name,Values=web-*'`); user data only through `awsx redact` |
+| S3 | `s3 ls s3://bucket/prefix/`, `s3api list-objects-v2 --max-items 50`, `s3api head-object` | `s3 cp\|sync` and `s3api get-object` write local files and keep the prompt |
+| IAM | `iam get-role`, `list-attached-role-policies`, `simulate-principal-policy` | SCPs and other accounts' resource policies are not simulated |
+| CloudWatch Logs | `logs tail G --since 30m`, `logs filter-log-events --start-time … --end-time … --max-items 100` | always a window, never `--follow`; `logs start-query` is billed and keeps the prompt; free text through `awsx redact --text` |
+| CloudWatch | `cloudwatch describe-alarms --state-value ALARM`, `get-metric-statistics` over the window | a handful of metric calls (billed beyond the free tier) |
+| ECS | `ecs describe-services` (`events`, `deployments`), stopped `describe-tasks` | tasks and task definitions carry environments: `--output json \| awsx redact` |
+| EKS | `eks describe-cluster`, `describe-nodegroup`, `describe-addon` | in-cluster reads are the `k8s` skill's; kubeconfig and tokens are the human's |
+| RDS | `rds describe-db-instances`, `describe-events --duration 1440` | log file downloads ask |
+| Lambda | `lambda get-function-configuration … --output json \| awsx redact`, `get-alias`, `logs tail /aws/lambda/NAME` | configuration and versions carry environments; `invoke` is a change |
+| CloudFormation | `cloudformation describe-stack-events --max-items 30`, `describe-stacks … \| awsx redact` | the oldest `*_FAILED` event is the cause; `detect-stack-drift` is a change |
+| Cost Explorer | `ce get-cost-and-usage --granularity MONTHLY --group-by Type=DIMENSION,Key=SERVICE --region us-east-1` | **billed per call** (USD 0.01 each): one or two calls, never a loop |
+
+Times are literals: `--start-time "$(date …)"` loses the fast path, so compute the value in its
+own command and paste it.
+
+**Check a command without running it.** `awsx classify 'COMMAND'` sends it to the installed
+guard (the rendered `guard-bash.sh` hook; `AWSX_GUARD_BASH` overrides) and prints
+`decision: allow|ask|deny|pass` and the reason; `--subagent` shows what a subagent would get.
+The guard is the single source of truth: awsx keeps no verb list of its own. It answers in the
+neutral form: on Gemini CLI and Copilot CLI an `ask` becomes a deny (`providers.<name>.ask_as`,
+default deny); Codex and OpenCode have no guard hook (advisory only).
+
+```bash
+# hook: allow
+awsx classify 'aws ecs update-service --cluster web --service api --desired-count 4 --profile example-dev --region eu-west-1'
+awsx classify 'aws ecs describe-services --cluster web --services api --profile example-dev --region eu-west-1' --subagent
+```
+
+**Proposing a change.** The human decides every AWS change. Hand over exactly **one** command
+(with `--profile` and `--region`), its expected effect and blast radius (`[PROD]` when the
+banner says so), a check where the service has one (`--dry-run`, `--dryrun`, a change set),
+the rollback command, and where the lasting fix belongs (the stack or repository that owns the
+resource). The guard asks the human for that one command on the main thread and denies it from
+a subagent; two changes in one command, or one in a loop, are denied. Template:
+`references/services.md` ("Proposing a change").
+
+**Incidents: the `aws-triage` agent.** When a resource is failing and the investigation needs
+many describe calls, logs and metrics that should not fill the main context, delegate to
+`aws-triage` (read-only; it runs `awsx whoami` first, reads with explicit profile and region,
+and returns the root cause and the remediation commands for the human). Pass it the profile,
+region, resource and time window.
 
 **Step 3 — Report.** Profile, account (and `[PROD]`) · what you found, with the command and the
 field that proves it · **changes for the human**, one command each, with its blast radius.

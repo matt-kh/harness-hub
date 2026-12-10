@@ -121,6 +121,72 @@ python3 "$CLI" redact --text < "$FIX/output-text.txt" > "$tmp/text-gap.out" 2>&1
 if grep -q 'FIXTURE-SECRET-26' "$tmp/text-gap.out"; then echo "PASS redact-text-is-not-a-gate"
 else echo "FAIL redact-text-is-not-a-gate: --text now masks text output; revisit references/secrets.md"; fail=1; fi
 
+# --------------------------------------------------------------------------- classify
+# `awsx classify` asks a guard and prints its decision; it never runs the command. First a stub
+# guard (guard-stub.sh: decision by the command's first word, envelope logged), then a real
+# guard built from core + aws by core/guard/build.sh.
+export GUARD_STUB_LOG="$tmp/guard-stub.log"; : > "$GUARD_STUB_LOG"
+STUBG="$here/guard-stub.sh"
+k() { local name=$1 exp=$2; shift 2; AWSX_GUARD_BASH="${KG-$STUBG}" c "$name" "$exp" classify "$@"; }
+k classify-allow            0 'allow-me aws ec2 describe-instances'
+k classify-ask              0 'ask-me aws ec2 stop-instances --instance-ids i-0123456789abcdef0'
+k classify-deny             0 'deny-me aws sts get-session-token'
+k classify-subagent         0 'deny-me aws s3 rb s3://example-bucket' --subagent
+k classify-pass-note        0 'note-me ls'
+k classify-json             0 'ask-me aws s3 rb s3://example-bucket' --subagent --json
+k classify-cwd              0 'allow-me x' --cwd "$tmp"
+k classify-cwd-missing      1 'allow-me x' --cwd "$tmp/no-such-dir"
+k classify-empty            1 '  '
+k classify-junk             2 'junk-me x'
+k classify-guard-fails      2 'fail-me x'
+k classify-unknown-decision 2 'unknown-me x'
+AWSX_TIMEOUT=1 k classify-timeout 2 'slow-me x'
+KG="$tmp/no-such-guard.sh" k classify-guard-env-missing 2 'allow-me x'
+KG="" k classify-no-guard   2 'allow-me x'            # HOME has no rendered hook
+mkdir -p "$tmp/hm/.claude/hooks"; cp "$STUBG" "$tmp/hm/.claude/hooks/guard-bash.sh"
+KG="" k classify-default-guard 0 'ask-me x'          # found at ~/.claude/hooks/guard-bash.sh
+rm -rf "$tmp/hm/.claude"
+# the envelope: the command verbatim, a cwd, agent_id only with --subagent
+cases=$((cases + 1))
+env_bad=$(jq -rc 'select(.tool_name != "Bash" or .hook_event_name != "PreToolUse" or (.cwd // "") == ""
+                  or ((.tool_input.command // "") | test("^(allow|ask|deny|note|junk|fail|slow|unknown)-me|^  $") | not)
+                  or (has("agent_id") and .agent_id != "awsx-classify"))' "$GUARD_STUB_LOG")
+n_sub=$(jq -r 'select(.agent_id == "awsx-classify" and .agent_type == "general-purpose") | .tool_input.command' "$GUARD_STUB_LOG" | sort -u)
+if [ -z "$env_bad" ] && [ "$n_sub" = "$(printf '%s\n%s' 'ask-me aws s3 rb s3://example-bucket' 'deny-me aws s3 rb s3://example-bucket')" ]; then
+  echo "PASS classify-envelope ($(wc -l < "$GUARD_STUB_LOG" | tr -d ' ') inputs; agent_id only with --subagent)"
+else echo "FAIL classify-envelope: $env_bad | subagent inputs: $n_sub"; fail=1; fi
+# a real guard (core + aws): reads allow, one change asks (main) and is denied (subagent),
+# credential printing is denied; and no command is ever executed, by awsx or by the guard
+hub=$(cd "$here/../../../../../.." && pwd)
+real="$tmp/realguard/guard-bash.sh"
+if [ ! -f "$hub/bundles/core/guard/build.sh" ]; then
+  echo "SKIP classify-real: not run from a hub checkout (no bundles/core/guard/build.sh above this suite)"
+elif HARNESS_GUARD_BUNDLES=aws bash "$hub/bundles/core/guard/build.sh" "$real" > "$tmp/build.log" 2>&1; then
+  rk() {  # expected-decision [--subagent] command
+    local exp=$1 out d; shift
+    out=$(cd "$tmp/work" && HOME="$tmp/hm" AWSX_GUARD_BASH="$real" HARNESS_GUARD_ENV=/dev/null python3 "$CLI" classify "$@" 2>&1)
+    d=$(printf '%s\n' "$out" | sed -n 's/^decision: //p')
+    cases=$((cases + 1))
+    if [ "$d" = "$exp" ]; then echo "PASS classify-real $exp | $*"
+    else echo "FAIL classify-real want=$exp got=${d:-none} | $*"; printf '%s\n' "$out" | head -5; fail=1; fi
+  }
+  rk allow 'aws ec2 describe-instances --profile example-dev --region eu-west-1 --output json | jq .'
+  rk allow 'aws ec2 describe-instances --profile example-dev --region eu-west-1' --subagent
+  rk ask   'aws ec2 terminate-instances --instance-ids i-0123456789abcdef0 --profile example-dev --region eu-west-1'
+  rk deny  'aws ec2 terminate-instances --instance-ids i-0123456789abcdef0 --profile example-dev --region eu-west-1' --subagent
+  rk deny  'aws configure export-credentials --profile example-dev'
+  rk deny  'aws sts get-session-token --profile example-dev'
+  rk deny  "aws ec2 stop-instances --instance-ids i-1 --profile p && aws ec2 terminate-instances --instance-ids i-1 --profile p"
+  rk ask   "touch $tmp/executed-1; aws s3 rb s3://example-bucket --profile example-dev --region eu-west-1"
+  rk pass  "touch $tmp/executed-2"
+  AWSX_GUARD_BASH="$STUBG" python3 "$CLI" classify "touch $tmp/executed-3; \$(touch $tmp/executed-4)" > /dev/null 2>&1
+  cases=$((cases + 1))
+  if ls "$tmp"/executed-* > /dev/null 2>&1; then echo "FAIL classify-never-runs: $(ls "$tmp"/executed-*)"; fail=1
+  else echo "PASS classify-never-runs (no command executed by awsx or the guard)"; fi
+else
+  cases=$((cases + 1)); echo "FAIL classify-real: core/guard/build.sh failed"; cat "$tmp/build.log"; fail=1
+fi
+
 # ----------------------------------------------------- invariant: allow-listed argv only
 cases=$((cases + 1))
 calls='^aws (sts get-caller-identity|iam list-account-aliases)( --profile [A-Za-z0-9_.@+=,-]+)?( --region [a-z0-9-]+)? --no-cli-pager --output json$'

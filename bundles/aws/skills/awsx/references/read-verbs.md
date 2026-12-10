@@ -230,6 +230,29 @@ hand-written:
 Regenerate it when the AWS CLI moves on, and review the diff: a new entry costs a prompt, a
 dropped one a fast path.
 
+### Regenerating the lists
+
+Both generated lists of section 27, `aws_sensre` above and the outfile operations of "The
+read fast path", come from one dev-only script in the hub checkout,
+`bundles/aws/tools/gen-read-lists.py` (stdlib, never rendered). It reads the models of the AWS
+CLI v2 you have installed; it does not run the CLI:
+
+```bash
+# hook: pass
+B=/usr/local/aws-cli/v2/<version>/dist/awscli/botocore/data   # the AWS CLI's models (macOS: under /usr/local/aws-cli/)
+python3 bundles/aws/tools/gen-read-lists.py "$B" --check bundles/aws/guard.d/27-aws.sh  # 0 in sync, 1 a diff
+python3 bundles/aws/tools/gen-read-lists.py "$B"   # prints both blocks in the form the section embeds
+AWSX_BOTOCORE_DATA="$B" bin/harness test aws      # the bundle suite runs the --check too (skipped without it)
+```
+
+The outfile operations are the read-named ones whose output payload is a blob or an event
+stream (`s3api select-object-content`); `geo-maps get-*`, `location get-map-*` and `tnb
+get-sol-*` are written as one glob each. `--check` compares `aws_sensre` line for line and the
+outfile alternatives as a set. Paste a changed block into `27-aws.sh`, update the CLI version
+named in the section's comments and here, add guard rows for new entries, and run
+`bin/harness test aws`. Models of a newer CLI than the one the lists were made from show a
+diff: that is the review, not a failure of the script.
+
 ## Changes
 
 Everything that is not a read, including:

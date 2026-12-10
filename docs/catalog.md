@@ -11,7 +11,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | posture | functions | stability | summary |
 |---|---|---|---|---|---|
-| [`aws`](bundles/aws.md#components) | infrastructure | read-only | govern, client, setup | experimental | AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command |
+| [`aws`](bundles/aws.md#components) | infrastructure | read-only | govern, client, investigate, setup | experimental | AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command |
 | [`core`](bundles/core.md#components) | base | local | govern, plan, execute, review, setup | stable | Guard engine, credential and git rules, conventions, Plan / Auto / code-reviewer agents |
 | [`gdoc`](bundles/gdoc.md#components) | workspace | label-gated | govern, client, setup | beta | gdoc CLI for Google Docs / Drive / Sheets / Gmail with provenance-gated writes; drafts only, never sends |
 | [`github`](bundles/github.md#components) | scm | label-gated | govern, setup | stable | GitHub CLI, PR-based workflow, GitHub Issues as the tracker, gh governance rules |
@@ -62,6 +62,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | function | posture | model | yields | summary |
 |---|---|---|---|---|---|---|---|
+| `aws/agents/aws-triage` | guide | infrastructure | investigate | read-only | execute | name | Read-only AWS incident triage. |
 | `core/agents/Auto` | guide | base | execute | local | execute | name | Execution agent pinned to {{ core.model_policy.execute }} — the auto-mode counterpart to Plan. |
 | `core/agents/Plan` | guide | base | plan | read-only | plan | name | Software architect agent for designing implementation plans. |
 | `core/agents/code-reviewer` | sensor (inferential) | base | review | read-only | execute | name | Expert code review specialist. |
@@ -343,7 +344,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `profiles/github-dev` | base, scm, delivery | label-gated | core, github, ticket-workflow | claude | GitHub SCM + Issues, ticket workflow, Claude Code |
 | `profiles/gitlab-jira` | base, scm, tracker, delivery | label-gated | core, gitlab, jira, ticket-workflow | claude | GitLab MRs + Jira tickets, ticket workflow, Claude Code |
 | `profiles/minimal` | base | local | core | claude | core only, Claude Code |
-| `profiles/platform-engineer` | base, scm, tracker, delivery, kubernetes, workspace | label-gated | core, gitlab, github, jira, ticket-workflow, k8s, gdoc | claude, gemini | GitLab + GitHub + Jira + k8s + gdoc, Claude Code and Gemini CLI |
+| `profiles/platform-engineer` | base, scm, tracker, delivery, kubernetes, workspace, infrastructure | label-gated | core, gitlab, github, jira, ticket-workflow, k8s, gdoc, aws | claude, gemini | GitLab + GitHub + Jira + k8s + gdoc + aws, Claude Code and Gemini CLI |
 <!-- generated:end -->
 
 ## Posture by domain
@@ -360,7 +361,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | kubernetes | `k8s/agents/infra-architect`, `k8s/agents/k8s-auditor`, `k8s/agents/k8s-triage`, `k8s/bin/k8s`, `k8s/skills/k8s` | — | — |
 | workspace | — | — | `gdoc/bin/gdoc`, `gdoc/skills/gdoc` |
 | operations | `obs/agents/obs-triage`, `obs/bin/obs`, `obs/skills/obs` | — | — |
-| infrastructure | `aws/bin/awsx`, `aws/skills/awsx`, `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
+| infrastructure | `aws/agents/aws-triage`, `aws/bin/awsx`, `aws/skills/awsx`, `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
 | security | `supply-chain/agents/supply-architect`, `supply-chain/agents/supply-auditor`, `supply-chain/agents/supply-triage`, `supply-chain/bin/supply`, `supply-chain/skills/supply` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps` | — |
 | product | `product/skills/prioritise` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 <!-- generated:end -->

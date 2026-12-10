@@ -1,0 +1,5 @@
+# exit=2
+# stderr:
+awsx: AWSX_GUARD_BASH=SANDBOX/no-such-guard.sh is not a file; point it at a rendered guard-bash.sh or unset it
+# stdout:
+# calls:

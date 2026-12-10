@@ -54,5 +54,8 @@
   and on its own: a `$VAR` service or operation, code piped into a shell through `sed` or
   `base64 -d`, and an `aws` call or SDK use inside `python3 -c`, `ssh` or `docker` each count
   as a change the guard cannot read.
+- **Unsure how a command is decided?** `awsx classify 'COMMAND' [--subagent]` asks the
+  installed guard and prints `decision: allow|ask|deny|pass` without running the command. For
+  an incident that needs many reads, delegate to the read-only `aws-triage` agent.
 
 A repository's own instructions for the same action replace this block.

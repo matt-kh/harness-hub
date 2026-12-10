@@ -1,0 +1,5 @@
+# exit=2
+# stderr:
+awsx: the guard (HERE/guard-stub.sh) exited 3: stub failure
+# stdout:
+# calls:

@@ -33,10 +33,27 @@ Commands (run with no args, or -h, to print this text):
                         and exits 0. --text: free-text mode for logs (key=value, access key
                         ids, JWTs, PEM keys, URL credentials); the guard never accepts it as
                         the pipe that makes a secret read safe.
+  classify 'COMMAND' [--subagent] [--cwd DIR] [--json]
+                        Ask the installed guard how it would decide COMMAND, without running
+                        it: a PreToolUse Bash envelope ({cwd, tool_name, tool_input.command};
+                        --subagent adds agent_id and agent_type) goes to the rendered guard
+                        hook, and the answer prints as `decision: allow|ask|deny|pass` and
+                        `reason: …` (pass = the guard has no opinion; the provider's own
+                        permission rules decide). awsx holds no verb list of its own: the
+                        guard is the single source of truth. The guard is AWSX_GUARD_BASH,
+                        else the first rendered hook of ~/.claude/hooks, ~/.copilot/hooks,
+                        ~/.gemini/hooks (guard-bash.sh). It answers in the neutral form:
+                        on providers without "ask" (gemini, copilot) an ask becomes deny.
+                        --cwd (default: the current directory) decides which repository's
+                        .harness.toml applies. Text output unless --json. No AWS call, and
+                        no guard journal line (HARNESS_LESSONS_JOURNAL=false).
 
 Output: JSON when stdout is not a TTY (or --json), Markdown on a TTY (or --md).
 Exit codes: 0 ok · 1 usage error (or a bad aws.prod_re / aws.redact_extra_re) · 2 access error (the AWS CLI is missing, not logged in,
 the SSO session expired, an unknown profile, a timeout) · 3 refused by the allow-list.
+classify: 0 the guard answered (whatever the decision: read it from the output) · 1 usage
+error (an empty command, a missing --cwd directory) · 2 no guard to ask (not rendered, not
+readable), or the guard failed, timed out or answered something unreadable. It never exits 3.
 
 Banner on stderr (whoami): `profile=<p> account=<id> [PROD]`. The profile is --profile, else
 AWS_PROFILE, else aws.default_profile, else `(default)` (the AWS CLI's own default). It is
@@ -51,7 +68,8 @@ Config (env first, then the compiled harness config via HARNESS_CONFIG_JSON / HA
   HARNESS_AWS_DEFAULT_PROFILE [aws.default_profile]   default "" (the AWS CLI's default)
   HARNESS_AWS_REDACT_EXTRA_RE [aws.redact_extra_re]   extra Python regex of token shapes
                                       `redact` masks too (default "": built-in list only)
-  AWSX_TIMEOUT                        seconds per AWS CLI call (20)
+  AWSX_TIMEOUT                        seconds per AWS CLI call or guard run (20)
+  AWSX_GUARD_BASH                     the guard hook `classify` asks (default: the rendered one)
 Test hook: AWSX_AWS=PATH runs PATH instead of `aws` (the suite's fake).
 
 Deliberately NOT implemented here: any AWS change (the human runs it), printing a credential,
@@ -594,6 +612,97 @@ def cmd_redact(a: argparse.Namespace) -> int:
     return 0
 
 
+# classify: the rendered guard hooks, in the order they are looked for (claude, copilot, gemini;
+# providers/<name>/provider.toml [targets.hooks] path). codex and opencode render no guard.
+GUARD_HOOKS = ("~/.claude/hooks/guard-bash.sh", "~/.copilot/hooks/guard-bash.sh",
+               "~/.gemini/hooks/guard-bash.sh")
+DECISIONS = ("allow", "ask", "deny")
+CLASSIFY_AGENT_ID = "awsx-classify"
+
+
+def guard_path() -> str:
+    """AWSX_GUARD_BASH, else the first rendered guard hook; AwsxError(2) when there is none."""
+    env = os.environ.get("AWSX_GUARD_BASH")
+    if env:
+        if not os.path.isfile(env):
+            raise AwsxError("AWSX_GUARD_BASH=%s is not a file; point it at a rendered guard-bash.sh "
+                            "or unset it" % env, 2)
+        return env
+    for cand in GUARD_HOOKS:
+        p = os.path.expanduser(cand)
+        if os.path.isfile(p):
+            return p
+    raise AwsxError("no rendered guard hook (%s): run `harness apply` with a provider that has a "
+                    "guard hook (claude, copilot, gemini), or set AWSX_GUARD_BASH" % ", ".join(GUARD_HOOKS), 2)
+
+
+def guard_envelope(command: str, cwd: str, subagent: bool) -> Dict[str, Any]:
+    """The neutral PreToolUse Bash input the guard reads (core/guard/tests/lib.sh t_input)."""
+    env: Dict[str, Any] = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
+                           "tool_input": {"command": command}}
+    if subagent:
+        env["agent_id"] = CLASSIFY_AGENT_ID
+        env["agent_type"] = "general-purpose"
+    return env
+
+
+def ask_guard(guard: str, envelope: Dict[str, Any]) -> Tuple[str, str, str]:
+    """Pipe the envelope into the guard; (decision, reason, stderr notes). Never runs the command:
+    it reaches the guard as JSON data on stdin only."""
+    env = dict(os.environ)
+    env["HARNESS_LESSONS_JOURNAL"] = "false"   # a dry run is not an ask or deny to learn from
+    t = timeout_s()
+    try:
+        p = subprocess.run(["bash", guard], input=json.dumps(envelope), capture_output=True,
+                           text=True, timeout=t, env=env, cwd=envelope["cwd"])
+    except subprocess.TimeoutExpired:
+        raise AwsxError("the guard (%s) did not answer within %ds (AWSX_TIMEOUT)" % (guard, t), 2) from None
+    except OSError as e:
+        raise AwsxError("cannot run the guard %s: %s" % (guard, e), 2) from None
+    notes = (p.stderr or "").strip()
+    if p.returncode != 0:
+        raise AwsxError("the guard (%s) exited %d: %s" % (guard, p.returncode,
+                                                         notes.splitlines()[-1] if notes else "no message"), 2)
+    out = (p.stdout or "").strip()
+    if not out:
+        return "pass", "", notes
+    try:
+        hso = json.loads(out).get("hookSpecificOutput") or {}
+        decision = str(hso.get("permissionDecision") or "")
+        reason = str(hso.get("permissionDecisionReason") or "")
+    except (ValueError, AttributeError):
+        raise AwsxError("the guard (%s) answered something that is not its JSON decision" % guard, 2) from None
+    if decision not in DECISIONS:
+        raise AwsxError("the guard (%s) answered an unknown decision %r" % (guard, decision), 2)
+    return decision, reason, notes
+
+
+def cmd_classify(a: argparse.Namespace) -> int:
+    command = a.command
+    if not command.strip():
+        raise AwsxError("classify needs a non-empty command (quote it as one argument)", 1)
+    cwd = os.path.abspath(a.cwd or os.getcwd())
+    if not os.path.isdir(cwd):
+        raise AwsxError("--cwd %s is not a directory" % a.cwd, 1)
+    guard = guard_path()
+    decision, reason, notes = ask_guard(guard, guard_envelope(command, cwd, a.subagent))
+    caller = "subagent" if a.subagent else "main"
+    if a.json:
+        print(json.dumps({"command": "classify", "classified": command, "caller": caller, "cwd": cwd,
+                          "guard": guard, "decision": decision, "reason": reason, "notes": notes},
+                         indent=2, sort_keys=True))
+        return 0
+    print("decision: %s" % decision)
+    if decision == "pass":
+        reason = reason or "(none: the guard has no opinion; the provider's own permission rules decide)"
+    print("reason: %s" % (reason or "-"))
+    print("caller: %s" % caller)
+    print("guard: %s" % guard)
+    for ln in notes.splitlines():
+        print("note: %s" % ln)
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="awsx", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -616,6 +725,12 @@ def parser() -> argparse.ArgumentParser:
     rd.add_argument("--text", action="store_true",
                     help="free-text mode (logs): the core text redactor; never accepted by the guard")
     rd.set_defaults(func=cmd_redact, json=True)
+    cl = sub.add_parser("classify", help="how the installed guard would decide a command (never runs it)")
+    cl.add_argument("command", help="the shell command, quoted as one argument")
+    cl.add_argument("--subagent", action="store_true", help="classify it as a subagent call (agent_id set)")
+    cl.add_argument("--cwd", help="the directory the command would run in (default: the current one)")
+    cl.add_argument("--json", action="store_true", help="JSON output (default: text)")
+    cl.set_defaults(func=cmd_classify)
     return p
 
 
@@ -628,7 +743,7 @@ def main(argv: List[str]) -> int:
     if not getattr(a, "func", None):
         p.print_help()
         return 1
-    if a.json is None:
+    if getattr(a, "json", None) is None:
         a.json = not sys.stdout.isatty()
     try:
         return int(a.func(a))
