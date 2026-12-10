@@ -20,11 +20,12 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`lessons`](bundles/lessons.md#components) | base | local | govern, workflow, setup | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro |
 | [`linux`](bundles/linux.md#components) | infrastructure | read-only | govern, client, investigate, review, setup | experimental | Linux hosts over SSH aliases: read-only lx CLI, skill and triage / audit agents; guards on remote mutations, interactive sessions, tunnels, uploads, disabled host-key checking, copied private keys and local disk / network changes |
 | [`obs`](bundles/obs.md#components) | operations | read-only | govern, client, investigate, setup | experimental | Read-only observability client (obs CLI + skill) for SigNoz, Prometheus and Grafana, an obs-triage agent, and API-key and raw-backend guards |
+| [`product`](bundles/product.md#components) | product | label-gated | govern, workflow, setup | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide |
 | [`provision`](bundles/provision.md#components) | infrastructure | local | govern, workflow, plan, setup | experimental | Provisioning Ubuntu, NixOS, Proxmox VE and Talos hosts with the external prov renderer (kind/backend specs): workflow skill, design-only planner agent, and guards that hand every apply step (VM create, disk or USB write, talosctl apply, nixos-anywhere) to the human |
 | [`repo-bootstrap`](bundles/repo-bootstrap.md#components) | scm | label-gated | govern, client, setup | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) |
 | [`stack`](bundles/stack.md#components) | scm | label-gated | govern, client, setup | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed |
 | [`supply-chain`](bundles/supply-chain.md#components) | security | local | govern, client, workflow, investigate, plan, review, setup | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) |
-| [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
+| [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, client, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
 
 ## Skills
 
@@ -38,6 +39,10 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `lessons/skills/retro` | guide | base | workflow | local | execute | declaration | Reflect on the task just finished and record at most two evidence-backed candidate lessons (one invariant, one for the task's domain) in the private lessons li… |
 | `linux/skills/linux` | guide | infrastructure | client | read-only | execute | declaration | Read-only Linux host client over the aliases in ~/.ssh/config via the `lx` CLI and plain read-only `ssh HOST <command>`. |
 | `obs/skills/obs` | guide | operations | client | read-only | execute | declaration | Read-only observability client for SigNoz, Prometheus and Grafana via the `obs` CLI. |
+| `product/skills/plan-epic` | guide | product | workflow | label-gated | execute | declaration | Break a PRD written by /write-prd (docs/prd/<slug>.json, its .md, or the write-prd Google Doc) into one epic and child tickets (Jira) or issues (GitHub): read-… |
+| `product/skills/prioritise` | guide | product | workflow | read-only | execute | declaration | Score a backlog with the configured model (product.prioritisation.model, RICE) as a draft for the human: a read-only facts script reads the items of a Jira JQL… |
+| `product/skills/write-prd` | guide | product | workflow | label-gated | execute | declaration | Draft a product requirement document (PRD) in the sections of `product.prd_sections` from rough notes, a Jira ticket, a GitHub issue or a Google Doc: a read-on… |
+| `product/skills/write-release-notes` | guide | product | workflow | label-gated | execute | declaration | Draft release notes (or a status update) from the MRs/PRs merged between two refs or dates: a read-only facts script reads them with gh or glab (linked issues,… |
 | `provision/skills/provision` | guide | infrastructure | workflow | local | execute | declaration | Provision or reinstall hosts from one reviewed spec with the external `prov` renderer: draft `<kind>/<name>/spec.toml`, render and validate its backend's artef… |
 | `repo-bootstrap/skills/bootstrap-repo` | guide | scm | setup | label-gated | execute | declaration | Bootstrap a git repository to a standard, locally or on GitHub / GitLab, with the `repoboot` CLI. |
 | `stack/skills/stk` | guide | scm | client | label-gated | execute | declaration | Stacked MRs/PRs on free tiers with the `stk` CLI over native glab, gh and git: check a repository's readiness, plan a stack (topology, bottom-up merge order, t… |
@@ -85,6 +90,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `repo-bootstrap/rules/67-repo-bootstrap` | guide | scm | text | Repository bootstrap (repoboot) |
 | `jira/rules/70-jira` | guide | tracker | text | Jira ({{ jira.url }}) |
 | `ticket-workflow/rules/75-ticket-workflow` | guide | delivery | text | Ticket workflow |
+| `product/rules/77-product` | guide | product | text | Product work |
 | `gdoc/rules/80-gdoc` | guide | workspace | text | Google Workspace ({{ google.domain }}) |
 | `linux/rules/82-linux` | guide | infrastructure | text | Linux hosts |
 | `provision/rules/85-provision` | guide | infrastructure | text | Provisioning |
@@ -140,6 +146,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `lessons/permissions` | guide | base | ask 2 · allow 1 | config | harness lessons allowed; hand edits of the library ask |
 | `linux/permissions` | guide | infrastructure | deny 5 · ask 21 · allow 8 | config | local host reads allowed, storage and network changes ask, sshpass and disabled host-key checking denied |
 | `obs/permissions` | guide | operations | deny 1 · ask 3 · allow 5 | config | obs and read-only rule tooling allowed, alert-state changes ask, key files denied to Read |
+| `product/permissions` |  | product | empty (no rules) | config |  |
 | `provision/permissions` | guide | infrastructure | deny 2 · ask 15 · allow 12 | config | prov, uv run --frozen prov and the read forms allowed, apply steps ask, kubeconfig and talosconfig edits denied |
 | `repo-bootstrap/permissions` | guide | scm | allow 5 | config | repoboot questions\|answer\|plan\|render\|check allowed; apply is not (the guard asks); never Bash(repoboot:*) |
 | `stack/permissions` | guide | scm | allow 4 | config | stk plan\|status\|check\|sync allowed; never Bash(stk:*) |
@@ -168,6 +175,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `repo-bootstrap/bin/repoboot` | scm | label-gated | `skills/bootstrap-repo/scripts/repoboot.py` |
 | `stack/bin/stk` | scm | label-gated | `skills/stk/scripts/stk.py` |
 | `supply-chain/bin/supply` | security | read-only | `skills/supply/scripts/supply.py` |
+| `ticket-workflow/bin/render-ticket` | delivery | local | `skills/create-ticket/scripts/render-ticket.py` |
 
 ## Installers
 
@@ -223,6 +231,8 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`obs/doctor/obs-hosts-re`](bundles/obs.md#doctor-checks) | sensor | operations | obs.hosts_re is a POSIX ERE covering every configured backend |
 | [`obs/doctor/obs-keys`](bundles/obs.md#doctor-checks) | sensor | operations | every backend's key file exists |
 | [`obs/doctor/obs-reach`](bundles/obs.md#doctor-checks) | sensor | operations | every backend reachable and accepts its key |
+| [`product/doctor/product-config`](bundles/product.md#doctor-checks) | sensor | product | product.* config is valid (PRD sections, release-note categories, prioritisation model, roadmap buckets) |
+| [`product/doctor/product-skills`](bundles/product.md#doctor-checks) | sensor | product | write-release-notes, write-prd, plan-epic and prioritise skills rendered |
 | [`provision/doctor/infra-root`](bundles/provision.md#doctor-checks) | sensor | infrastructure | provision.infra_root is set and is a git repository |
 | [`provision/doctor/kvm`](bundles/provision.md#doctor-checks) | sensor | infrastructure | /dev/kvm is writable (fast local VM tests; without it QEMU falls back to slow TCG) |
 | [`provision/doctor/nix`](bundles/provision.md#doctor-checks) | sensor | infrastructure | nix installed (optional: locking and building nixos-disko flakes, the installer ISO, nixos-anywhere --vm-test) |
@@ -240,6 +250,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`supply-chain/doctor/supply-cli`](bundles/supply-chain.md#doctor-checks) | sensor | security | supply CLI on PATH |
 | [`supply-chain/doctor/supply-config`](bundles/supply-chain.md#doctor-checks) | sensor | security | every signer identity_re is anchored ^...$ and does not match the empty string |
 | [`supply-chain/doctor/supply-detect`](bundles/supply-chain.md#doctor-checks) | sensor | security | supply detect runs offline on the current directory |
+| [`ticket-workflow/doctor/ticket-workflow-render-ticket`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | render-ticket CLI on PATH |
 | [`ticket-workflow/doctor/ticket-workflow-scm`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | An SCM CLI is on PATH (glab or gh) |
 | [`ticket-workflow/doctor/ticket-workflow-skills`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | work-ticket and create-ticket skills rendered |
 | [`ticket-workflow/doctor/ticket-workflow-tracker`](bundles/ticket-workflow.md#doctor-checks) | sensor | delivery | A tracker CLI is on PATH (jira or gh) |
@@ -326,12 +337,13 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | base | `core/agents/Plan`, `core/agents/code-reviewer` | `core/agents/Auto`, `lessons/skills/retro` | — |
 | scm | — | — | `repo-bootstrap/bin/repoboot`, `repo-bootstrap/skills/bootstrap-repo`, `stack/bin/stk`, `stack/skills/stk` |
 | tracker | `jira/mcp/jira-mcp` | — | `jira/bin/jira`, `jira/skills/jira` |
-| delivery | — | — | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |
+| delivery | — | `ticket-workflow/bin/render-ticket` | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |
 | kubernetes | `k8s/agents/infra-architect`, `k8s/agents/k8s-auditor`, `k8s/agents/k8s-triage`, `k8s/bin/k8s`, `k8s/skills/k8s` | — | — |
 | workspace | — | — | `gdoc/bin/gdoc`, `gdoc/skills/gdoc` |
 | operations | `obs/agents/obs-triage`, `obs/bin/obs`, `obs/skills/obs` | — | — |
 | infrastructure | `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
 | security | `supply-chain/agents/supply-architect`, `supply-chain/agents/supply-auditor`, `supply-chain/agents/supply-triage`, `supply-chain/bin/supply`, `supply-chain/skills/supply` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps` | — |
+| product | `product/skills/prioritise` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 <!-- generated:end -->
 
 Posture says what a component does without a prompt; which writes stay with a human whatever

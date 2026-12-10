@@ -1,0 +1,25 @@
+# exit=1
+# stderr:
+# stdout:
+{
+  "repo_root": null,
+  "branch": null,
+  "default_branch": null,
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [],
+  "sections_source": null,
+  "existing": [],
+  "clis": {},
+  "source": null,
+  "target": null,
+  "errors": [
+    {
+      "source": "prd-facts",
+      "code": "usage",
+      "message": "--source needs a ticket key, #N, owner/repo#N or a URL; usage: prd-facts.sh [--source 'KEY|#N|OWNER/REPO#N|URL'] [--target 'DOC-ID|DOC-URL']"
+    }
+  ],
+  "warnings": []
+}
+# calls:

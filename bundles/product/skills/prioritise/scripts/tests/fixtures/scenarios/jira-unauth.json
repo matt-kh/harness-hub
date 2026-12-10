@@ -1,0 +1,8 @@
+{
+ "jira": {
+  "whoami": {
+   "rc": 2,
+   "err": "jira: 401 Unauthorized (check ~/.config/jira)"
+  }
+ }
+}

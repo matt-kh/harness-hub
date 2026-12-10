@@ -1,0 +1,56 @@
+{
+ "title": "Status update",
+ "range": {
+  "since": "v1.0.0",
+  "until": "now"
+ },
+ "highlights": [
+  "Export your data as CSV from every report."
+ ],
+ "items": [
+  {
+   "ref": "#10",
+   "summary": "Export any report as a CSV file."
+  },
+  {
+   "ref": "#11",
+   "summary": "The app no longer crashes when the input is empty."
+  },
+  {
+   "ref": "#12",
+   "summary": "The setup guide covers the new configuration steps."
+  },
+  {
+   "ref": "#14",
+   "summary": "Totals are rounded correctly."
+  }
+ ],
+ "omitted": [
+  {
+   "ref": "#13",
+   "reason": "dependency bump with no user-facing change"
+  }
+ ],
+ "status": {
+  "in_progress": [
+   {
+    "ref": "#20",
+    "summary": "PDF export is in review."
+   },
+   {
+    "ref": "#19",
+    "summary": "Search gets faster."
+   }
+  ],
+  "blocked": [
+   {
+    "ref": "#21",
+    "summary": "The billing API migration waits for the vendor."
+   },
+   {
+    "ref": "#30",
+    "summary": "The payments sandbox is down."
+   }
+  ]
+ }
+}

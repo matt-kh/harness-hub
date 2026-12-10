@@ -1,0 +1,91 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "PROJ",
+  "query": {
+    "jql": "project = PROJ AND statusCategory != Done ORDER BY Rank ASC"
+  },
+  "me": "dev",
+  "clis": {
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [
+    {
+      "ref": "PROJ-10",
+      "title": "Export reports as CSV",
+      "url": null,
+      "type": "Story",
+      "status": "To Do",
+      "priority": "Medium",
+      "rank": "0|i0000f:",
+      "labels": [
+        "customer"
+      ],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-11",
+      "title": "Fix PROJ-9 rounding in totals",
+      "url": null,
+      "type": "Bug",
+      "status": "To Do",
+      "priority": "High",
+      "rank": "0|i0000n:",
+      "labels": [],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-12",
+      "title": "Audit log for exports",
+      "url": null,
+      "type": "Story",
+      "status": "In Progress",
+      "priority": "Medium",
+      "rank": "0|i0000v:",
+      "labels": [
+        "compliance"
+      ],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-13",
+      "title": "Share | link to a report",
+      "url": null,
+      "type": "Improvement",
+      "status": "To Do",
+      "priority": "Low",
+      "rank": "0|i00013:",
+      "labels": [],
+      "milestone": null
+    },
+    {
+      "ref": "PROJ-14",
+      "title": "Dark mode",
+      "url": null,
+      "type": "Story",
+      "status": "To Do",
+      "priority": "Lowest",
+      "rank": "0|i0001b:",
+      "labels": [
+        "ux"
+      ],
+      "milestone": null
+    }
+  ],
+  "truncated": false,
+  "errors": [],
+  "warnings": []
+}
+# calls:
+jira whoami
+jira api /rest/api/2/field
+jira api /rest/api/2/search?jql=project%20%3D%20PROJ%20AND%20statusCategory%20%21%3D%20Done%20ORDER%20BY%20Rank%20ASC&fields=summary,status,issuetype,priority,labels,customfield_20019&maxResults=100

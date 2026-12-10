@@ -1,0 +1,74 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/github",
+  "repo_owns": false,
+  "repo_declaration": "SANDBOX/repos/github/.harness.toml",
+  "tracker": "github-issues",
+  "provider": "github",
+  "provider_source": "repo",
+  "project": "owner/repo",
+  "me": "dev",
+  "creatable": true,
+  "clis": {
+    "render_ticket": {
+      "installed": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "labels": [
+    "agent-drafted",
+    "bug",
+    "enhancement"
+  ],
+  "label_pending": false,
+  "milestones": [
+    "v1.4",
+    "v1.5"
+  ],
+  "can_assign": true,
+  "roadmap": {
+    "items": [
+      {
+        "ref": "#3",
+        "title": "Audit log for exports",
+        "url": "https://github.com/owner/repo/issues/3",
+        "status": "open",
+        "versions": [
+          "v1.4"
+        ]
+      },
+      {
+        "ref": "#5",
+        "title": "Report sharing links",
+        "url": "https://github.com/owner/repo/issues/5",
+        "status": "open",
+        "versions": []
+      },
+      {
+        "ref": "#7",
+        "title": "Dashboards v2",
+        "url": "https://github.com/owner/repo/issues/7",
+        "status": "open",
+        "versions": [
+          "v2.0"
+        ]
+      }
+    ],
+    "truncated": false
+  },
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gh auth status --hostname github.com
+gh repo view --json nameWithOwner
+gh api user
+gh repo view owner/repo --json hasIssuesEnabled,viewerPermission,nameWithOwner
+gh label list -R owner/repo --json name --limit 200
+gh api repos/owner/repo/milestones?state=open&per_page=100
+gh issue list -R owner/repo --state open --json number,title,milestone,url --limit 200

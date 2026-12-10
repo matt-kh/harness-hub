@@ -1,0 +1,27 @@
+{
+ "prd_model": 1,
+ "title": "Shared CSV writer",
+ "slug": "shared-csv-writer",
+ "summary": "One shared CSV writer the report services can reuse.",
+ "sections": {
+  "problem": {
+   "body": "Each report service writes CSV its own way and the quoting differs between them (other/lib#7)."
+  },
+  "users": {
+   "body": ""
+  }
+ },
+ "open_questions": [
+  {
+   "question": "Which services adopt it first?",
+   "section": "users"
+  }
+ ],
+ "sources": [
+  {
+   "ref": "other/lib#7",
+   "title": "Shared CSV writer",
+   "url": "https://github.com/other/lib/issues/7"
+  }
+ ]
+}

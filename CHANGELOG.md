@@ -10,6 +10,152 @@ prints every one between your applied version and the new one.
 
 ### Added
 
+- **`product` bundle skeleton** (#124, experimental). A workflow layer over `jira`, `github`,
+  `gitlab` and `gdoc` for engineers doing product work: PRDs, epic breakdown and roadmap,
+  prioritisation and release notes. This part ships three things:
+  - the rule `77-product`: agents draft. Rank, Priority, due dates and fixVersions are human
+    decisions; the agent prints the exact command and runs it only on the user's explicit
+    request in the main thread. Publication stays with the user. Every created artefact
+    carries an `agent-*` provenance label or marker, and closing keywords in source text
+    become mentions;
+  - four config keys;
+  - the doctor check `product-config` (`lib/check-config.sh` validates the keys).
+
+  The skills `/write-release-notes`, `/write-prd`, `/plan-epic` and `/prioritise` arrive in
+  parts 2 to 6 (entries below). Guard band `77` is reserved with no section in v1. Releases and writes to human
+  artefacts are sensed by the github, gitlab, jira and gdoc sections. Rank, Priority, due-date
+  and fixVersion writes on agent-labelled tickets, and tag pushes, are guide-only for now. The
+  rule yields by its closing sentence. Docs: [product](docs/bundles/product.md).
+
+  **Migration:** new config keys, read only when the `product` bundle is active; no action is
+  needed unless you want to override them:
+  - `product.prd_sections`: an ordered array of `{id, heading, required}`; default problem,
+    users, goals, non_goals, success_metrics (required) and open_questions (optional); the ids
+    `requirements` and `sources` are reserved. Read by `/write-prd`; `/plan-epic` reads the
+    sections the PRD itself carries, not this key.
+  - `product.release_notes.categories`: an ordered array of `{label, heading}`; default
+    `enhancement` -> Added, `bug` -> Fixed, `documentation` -> Documentation. Read by
+    `/write-release-notes`.
+  - `product.prioritisation.model`: default `rice`, the only model. Read by `/prioritise`.
+  - `product.roadmap.buckets`: default `now`, `next` and `later`, all empty. Read by
+    `/plan-epic`.
+
+  Arrays you set replace the default whole.
+
+- **`/write-release-notes`** (`product` bundle, #124 part 2). Release notes, or a status update
+  (Shipped / In progress / Blocked), from the MRs/PRs merged between two tags or dates.
+  `scripts/release-facts.sh` reads them read-only with `gh` or `glab`: labels, the issues a PR
+  closes, Jira keys in titles via `jira get`. The model writes one-line summaries as a small
+  JSON file. `scripts/render-release-notes.py --check` is the only way the Markdown is made: it
+  groups items by `product.release_notes.categories` in config order ("Other changes" for the
+  rest), refuses unknown refs, uncovered items and blank summaries, and turns closing keywords
+  into bare mentions (the gitlab guard's keyword set, checked against it by the suite). Only
+  merges into the default branch count (`--base` for another branch); GitLab is read page by
+  page. Publication happens only after the user's yes, as an agent-created Google Doc or a new
+  file (never `CHANGELOG.md`) delivered through a PR/MR. Releases and tags stay the human's: the preview
+  prints those commands. New doctor check `product-skills` (claude). The bundle's new stub kit
+  (`bundles/product/tests/stubs/`: fixture-routed `gh`, `glab`, `jira`, `gdoc`) backs the
+  golden suite.
+- **`/write-prd`** (`product` bundle, #124 part 3). A product requirement document in the
+  sections of `product.prd_sections`, drafted from notes, a Jira ticket, a GitHub issue or a
+  Google Doc. `scripts/prd-facts.sh` is read-only: the repository root, branch and default
+  branch, its declared tracker, the configured sections, existing `docs/prd/*.md`, which of
+  `gdoc`, `gh` and `jira` are installed and authenticated (status commands only), the source as
+  text (`jira get` on the `jira.url` host, `gh issue view`, `gdoc meta` + `gdoc export --md`),
+  and with `--target` a document a revision would go into (marker, write-prd footer, open
+  comments). The model fills a versioned JSON (`references/prd-model.md`, `"prd_model": 1`,
+  with optional `requirements`), asking the user only about required sections the input does
+  not cover; it never invents users, goals or metrics, and an unanswered gap becomes an open
+  question. `scripts/render-prd.py --check` is the only way the output is made: `prd.md`,
+  `prd.json` (the normalised model) and `prd-gdoc.md` (the PRD plus a "Machine-readable model
+  (write-prd)" appendix, read back by `render-prd.py --extract`). That JSON is the contract
+  `/plan-epic` will read, from `docs/prd/<slug>.json` or the Google Doc's appendix; its
+  canonical example is `scripts/tests/fixtures/prd-model-v1.json`. The renderer refuses unknown
+  sections, empty required sections not carried as open questions, bad requirement ids,
+  Markdown headings in texts, bad slugs, an uncited source, a revision target that is not an
+  agent-created write-prd document and closing keywords, and writes `@login` as code.
+  Publication happens only after the user's yes, as a new agent-created Google Doc (an import
+  only into an agent-created write-prd document, never `--force`) or as
+  `docs/prd/<slug>.md` and `.json` on a new branch through a PR/MR labelled `agent-worked`; a
+  human-owned document is never written. The `product-skills` doctor check now covers both
+  skills, and `product-config` refuses the reserved section ids `requirements` and `sources`.
+
+  **Migration:** a `product.prd_sections` entry with the id `requirements` or `sources` now
+  fails the `product-config` doctor check; rename it.
+- **`render-ticket` on PATH** (`ticket-workflow` bundle, #124 part 4). `render-ticket.py` is
+  linked as `~/.local/bin/render-ticket` (`[provides] bin`, component
+  `ticket-workflow/bin/render-ticket`, posture `local`: it renders into `--out-dir` and never
+  creates a ticket), so the `product` bundle's upcoming `/plan-epic` can call it without
+  importing across bundle roots (principle 10). `create-ticket` still calls its own copy; the
+  renderer is unchanged. New doctor check `ticket-workflow-render-ticket`; the create-ticket
+  suite renders through a symlink on PATH from another directory and compares with the goldens.
+  No migration needed: no config key, default or guard decision changed.
+- **`/plan-epic`** (`product` bundle, #124 part 5). A PRD written by `/write-prd`
+  (`docs/prd/<slug>.json`, its `.md`, or the Google Doc's model appendix) broken into one epic
+  and its child tickets (Jira) or issues (GitHub). `scripts/epic-facts.sh` is read-only: the
+  target from `--project KEY`, `--repo owner/repo` or the repository's `[repo] tracker`, the
+  account and create permission, issue types and the Epic type (Jira) or labels and open
+  milestones (GitHub), unreleased versions, and with `--roadmap` the open epics or issues; it
+  checks that `render-ticket` is on PATH and names the `ticket-workflow` bundle when it is not.
+  The core `Plan` agent writes an epic plan (`references/epic-model.md`, `"epic_model": 1`)
+  whose children trace to PRD requirement ids and whose acceptance criteria come from the PRD
+  (gaps are open questions). `scripts/render-epic.py --check` refuses unknown requirement,
+  section and dependency ids, dependency cycles, uncovered requirements, closing keywords, and
+  (always) any Rank, Priority, fixVersion, milestone or due-date key; it writes a dry-run table
+  and one `render-ticket` model per item, the epic first; `scripts/epic-progress.py render`
+  runs `render-ticket --check` on each and appends every body, exactly as it will be posted, to
+  the dry run. Only after the user's "Create all" are the items created, one at a time with the
+  `create.sh` that `render-ticket --check` wrote (label `agent-drafted`), each read back before
+  the next; `next` refuses a model, `create.sh` or body that differs from the rendered one
+  (sha256), and an item whose create was run but not recorded, so nothing is created twice. On
+  GitHub a missing `agent-drafted` label (`label_pending`) is created as the first action after
+  "Create all"; a permission below TRIAGE is an error. The first failure stops with a report of
+  exactly what exists, the open questions and the commands for the human; nothing is retried,
+  rendered over or deleted, and the only continuation is a new plan rendered with
+  `--existing-epic KEY` and confirmed again. Children mention the epic in their body and open
+  questions are posted in the bodies (no native links: the report prints the Epic Link or
+  checklist edit for the human). fixVersions and milestones stay unset: the dry run shows each
+  child's proposed horizon from `product.roadmap.buckets` and the report prints the commands for
+  the human. `--roadmap` shows the open epics or issues under
+  now, next and later, writing nothing. The `product-skills` doctor check now covers it.
+  No migration needed: no config key, default or guard decision changed.
+- **`/prioritise`** (`product` bundle, #124 part 6, the last). A backlog scored with
+  `product.prioritisation.model` (RICE) as a draft for the human. `scripts/prioritise-facts.sh`
+  is read-only: the items of a Jira query (`--jql`, one argument) or project (`--project KEY`,
+  open items by Rank), or a GitHub repository's open issues narrowed by `--milestone` and
+  `--label` (`--repo`, or the repository's `[repo] tracker`), with their type, status, labels,
+  and the current Priority and Rank (Jira) or milestone (GitHub); `--limit` bounds the read.
+  The model writes reach, impact, confidence and effort with a one-line rationale per item
+  (`references/rice-model.md`, `"rice_model": 1`), marking the inputs it could not source, or
+  skips an item with a reason. `scripts/score.py --check` is the only way the scores are made:
+  it refuses a model other than the configured one, factors off their scales (reach up to
+  10^12, effort from 0.01, no NaN or Infinity), items not scored or skipped exactly once,
+  malformed facts or refs that are not a Jira key or `#N`, and closing keywords in the model's
+  text (tracker text is rewritten, never refused); it orders by score with ties kept in the
+  tracker's order, shell-quotes every printed command, and writes a Markdown table (every input shown, assumptions marked) and
+  `scores.json`. Rank, Priority, priority labels and milestones stay the human's: the table ends
+  with the `jira set` / `gh issue edit` commands, printed, never run. Nothing is written to the
+  tracker (taxonomy posture `read-only`). GitLab issues are not read in v1. The
+  `product-skills` doctor check now covers all four skills. No migration needed: no config key,
+  default or guard decision changed (`product.prioritisation.model` shipped with the skeleton).
+- **Shared PRD contract block** (`bundles/core/lib/prd_extract.py`, block `prd_extract`). The
+  `"prd_model": 1` shape and the reader of a write-prd Google Doc's "Machine-readable model
+  (write-prd)" appendix, previously local to `render-prd.py`, are now one core block inlined into
+  `render-prd.py` (unchanged behaviour) and `/plan-epic`'s `render-epic.py` through
+  `sync_inline.py` (nine blocks now). `tests/unit/test_prd_extract.py` covers the reader and
+  checks the canonical fixture against the shape.
+- **Shared closing-keyword rewriter** (`bundles/core/lib/closing_rewrite.py`, block
+  `closing_rewrite`). The gitlab guard's closing-keyword set, the references it applies to, the
+  repeat-until-stable rewrite to bare mentions and the `@mention`-as-code escaping, previously
+  copied by hand into each product renderer, are now one core block that
+  `render-release-notes.py` and `render-prd.py` inline through `sync_inline.py` (eight blocks
+  now). `tests/unit/test_closing_rewrite.py` covers every keyword form and compares the keyword
+  set with `CLOSE_RE` in `bundles/gitlab/guard.d/40-gitlab-closing.sh`.
+- **Shared JSON-shape validator** (`bundles/core/lib/shape_check.py`, block `shape_check`).
+  Types, required and optional keys, no extra keys, non-blank and one-line strings, type-strict
+  enums, lists of shapes; a malformed shape is an error (CLI exit 2). Renderers inline it through `sync_inline.py` (the release-notes renderer is
+  the first), and `sync_inline.py --check` keeps the copies identical. Unit tests:
+  `tests/unit/test_shape_check.py`.
 - **Signed, SBOM-carrying releases** (#118):
   - The release workflow builds an SPDX SBOM of the shipped tree with the pinned syft. The
     vendored `tomli` now has a `dist-info`, so the SBOM lists it.
@@ -52,6 +198,17 @@ prints every one between your applied version and the new one.
 
   `make lint-tools` installs the pinned tools into `.venv-lint`. See CONTRIBUTING "Python
   lint and types".
+
+### Taxonomy
+
+- New domain value `product` ("product requirements, roadmaps, prioritisation and release
+  communication"): `schema/bundle.schema.json`, `lib/harness/taxonomy.py` `FACETS`, the
+  `[owns] domains` enum of `schema/repo.schema.json`, the hand-written domain lists in
+  `ARCHITECTURE.md`, `docs/concepts.md` and `docs/repo-level.md`, and the `--domain` choices of
+  `harness catalog` and `harness lessons`. Its first user is the `product` bundle (#124). Guard
+  band `77` is reserved for it (ARCHITECTURE §3, [roadmap](docs/roadmap.md#product-track)),
+  with no section in v1. `[owns] domains = ["product"]` is accepted now; it takes effect for
+  the product skills once they land (no component yields by declaration yet).
 
 ## [0.2.0] - 2026-12-04
 

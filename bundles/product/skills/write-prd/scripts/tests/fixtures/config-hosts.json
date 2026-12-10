@@ -1,0 +1,8 @@
+{
+ "jira": {
+  "url": "https://jira.example.com"
+ },
+ "github": {
+  "host": "ghe.example.com"
+ }
+}

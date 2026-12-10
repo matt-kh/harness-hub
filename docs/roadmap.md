@@ -61,6 +61,7 @@ ARCHITECTURE §3 is updated when a band is first used.
 | `46` | `46-compliance` | compliance | reserved ([Security track](#security-track)) |
 | `55` | `55-ci` | ci | between `50-gitlab` and `60-github`; adds only the rows those two lack |
 | `67` | `67-repo-bootstrap` | repo-bootstrap | in use: asks on `repoboot apply` (creates repositories, the first push into an empty remote, remote settings); after `60-github` and `65-stack`, so their asks on hand-typed `gh`/`glab` writes come first |
+| `77` | `77-product` | product | reserved; no section in v1 (rule only; releases and human-artefact writes are sensed by github `60`, gitlab `50`, jira `70` and gdoc `80`; planned: asks for Rank/Priority/fixVersion writes on agent-labelled tickets and tag pushes) ([Product track](#product-track)) |
 | `82` | `82-linux` | linux | in use: definitions for Linux hosts over SSH (supersedes the planned `82-hosts`); miscellaneous band, with `80-gdoc` |
 | `83` | `83-linux-rules` | linux | in use: the `linux` rules: asks on mutating remote commands, interactive sessions, tunnels and uploads, denies on disabled host-key checking and copied private keys; after `82-linux`, which they read |
 | `85` | `85-provision` | provision | in use: provisioning governance (Proxmox VE, Talos, NixOS, libvirt and QEMU apply steps ask; kubeconfig and talosconfig writes deny); after `83-linux-rules`, whose definitions it reads (`provision` depends on `linux`) |
@@ -79,6 +80,7 @@ New `domain` values, added through the procedure in
 | `infrastructure` | adopted: hosts, operating systems, provisioning, cloud accounts, containers, databases and IaC outside Kubernetes | linux (first), provision, cloud, iac, containers, db |
 | `operations` | running systems: signals, incidents, reliability targets | obs, incident, slo |
 | `security` | security posture of code, dependencies, artefacts and credentials: supply chain, appsec, vulnerabilities | supply-chain (first), appsec, vuln, iam, privacy, compliance |
+| `product` | adopted: product requirements, roadmaps, prioritisation and release communication | product |
 
 Everything else reuses existing values: `ci`, `release` and the worktree work are `scm`
 (pipelines, tags and worktrees live on or for the source host); `secrets` is `base` (its
@@ -432,6 +434,18 @@ read-only. Supersedes the P2 `toolchain` row: its asks and `/audit-deps` move he
 |---|---|---|---|---|
 | **A** | `security-track` | [security](reference/security.md), this section, domain `security` | CHANGELOG `### Docs` + `### Taxonomy`; README | — |
 | **S1** | `supply-chain` (stacked) | the `supply-chain` bundle, `SUPPLY_` prefix, three lock files, optional core `35` part | rows (`tr`) per deny/ask; CHANGELOG with Migration; docs page; README; ARCHITECTURE §3 (`35`, `38`) | A |
+
+## Product track
+
+Serve engineers who also do product work (requirements, roadmap, prioritisation, release
+notes) with the same guide-plus-sensor shape. One bundle, `product` (domain `product`,
+label-gated workflow, experimental), is a workflow layer over the `jira`, `github`, `gitlab`
+and `gdoc` clients: agents draft, humans decide priorities, roadmap dates, ranks and
+publication. Four skills: `/write-release-notes`, `/write-prd`, `/plan-epic` and
+`/prioritise`. Band `77` is reserved for it with no guard section in v1. Tracking issue: #124.
+**Status: shipped (experimental)**: the rule, the four config keys, the doctor checks and all
+four skills.
+Planned: band-77 asks for Rank/Priority/fixVersion writes and tag pushes.
 
 ## Tranche P2: breadth
 

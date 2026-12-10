@@ -1,0 +1,39 @@
+# plan-epic: what exists in PROJ
+
+**The run stopped at `03-C2`:** the create of 03-C2 exited 1 (jira: HTTP 400: Field 'summary' is invalid)
+
+Nothing is retried and nothing is deleted. Decide with the user what happens to the items below (a human can delete or fix them; the agent does not). The only way on: a new plan holding just the items not created, rendered into a new directory with `render-epic.py --existing-epic <epic key>` and confirmed again.
+
+## Created (2 of 4)
+
+| # | id | ref | url | read back |
+|---|---|---|---|---|
+| 1 | epic | PROJ-200 | https://jira.example.com/browse/PROJ-200 | yes |
+| 2 | C1 | PROJ-201 | https://jira.example.com/browse/PROJ-201 | yes |
+
+## Not created (2)
+
+| # | id | summary | note |
+|---|---|---|---|
+| 3 | C2 | Keep the report's number and date formats in the CSV | create run, not recorded |
+| 4 | C3 | Document the CSV export for report users | — |
+
+## Open questions to settle
+
+- **R1:** Must an export respect row-level permissions? The PRD leaves it open.
+
+## Yours to decide (rule 77-product)
+
+Rank, Priority, due dates, fixVersions and assignees were not set. Not starting work on any of them: run `/work-ticket <key>` when you want the agent to.
+
+The proposed horizons, as commands for you to run (or ask for in the main thread):
+
+```sh
+jira set PROJ-201 fixVersions '[{"name":"1.4.0"}]'   # now
+```
+
+The children mention the epic in their body; no native link was made. To link them, as commands for you to run (or ask for in the main thread):
+
+```sh
+jira set PROJ-201 customfield_21206 PROJ-200   # Epic Link of C1
+```

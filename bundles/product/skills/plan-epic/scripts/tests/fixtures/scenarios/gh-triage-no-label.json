@@ -1,0 +1,14 @@
+{
+ "gh": {
+  "repo view owner/repo": {
+   "nameWithOwner": "owner/repo",
+   "hasIssuesEnabled": true,
+   "viewerPermission": "TRIAGE"
+  },
+  "label list -R owner/repo": [
+   {
+    "name": "bug"
+   }
+  ]
+ }
+}

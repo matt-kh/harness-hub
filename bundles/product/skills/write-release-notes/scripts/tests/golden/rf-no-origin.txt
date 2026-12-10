@@ -1,0 +1,28 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "provider": null,
+  "host": null,
+  "repo": null,
+  "base": null,
+  "repo_owns": false,
+  "range": {
+    "since": "2026-01-01",
+    "since_kind": "date",
+    "since_at": "2026-01-01T00:00:00Z",
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [],
+  "errors": [
+    {
+      "source": "git",
+      "code": "no-origin",
+      "message": "this checkout has no origin remote with a host and a path; add one (git remote add origin ...) or run from a clone"
+    }
+  ],
+  "warnings": []
+}
+# calls:

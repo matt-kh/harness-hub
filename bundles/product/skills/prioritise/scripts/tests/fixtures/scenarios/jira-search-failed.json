@@ -1,0 +1,8 @@
+{
+ "jira": {
+  "api /rest/api/2/search?*": {
+   "rc": 1,
+   "err": "jira: 400 Bad Request: Error in the JQL Query"
+  }
+ }
+}

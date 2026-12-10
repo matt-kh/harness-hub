@@ -1,0 +1,115 @@
+{
+ "auth status --hostname github.com": "",
+ "api user": {
+  "login": "dev"
+ },
+ "repo view": {
+  "nameWithOwner": "owner/repo"
+ },
+ "issue list -R owner/repo --state open --milestone v1.4": [
+  {
+   "number": 21,
+   "title": "Bulk edit for tags",
+   "url": "https://github.com/owner/repo/issues/21",
+   "labels": [
+    {
+     "name": "customer"
+    }
+   ],
+   "milestone": {
+    "title": "v1.4"
+   }
+  },
+  {
+   "number": 18,
+   "title": "Keyboard shortcuts",
+   "url": "https://github.com/owner/repo/issues/18",
+   "labels": [
+    {
+     "name": "ux"
+    },
+    {
+     "name": "customer"
+    }
+   ],
+   "milestone": {
+    "title": "v1.4"
+   }
+  },
+  {
+   "number": 15,
+   "title": "Offline mode",
+   "url": "https://github.com/owner/repo/issues/15",
+   "labels": [],
+   "milestone": {
+    "title": "v1.4"
+   }
+  }
+ ],
+ "issue list -R owner/repo --state open --label customer --label ux": [
+  {
+   "number": 18,
+   "title": "Keyboard shortcuts",
+   "url": "https://github.com/owner/repo/issues/18",
+   "labels": [
+    {
+     "name": "ux"
+    },
+    {
+     "name": "customer"
+    }
+   ],
+   "milestone": {
+    "title": "v1.4"
+   }
+  }
+ ],
+ "issue list -R owner/repo --state open": [
+  {
+   "number": 21,
+   "title": "Bulk edit for tags",
+   "url": "https://github.com/owner/repo/issues/21",
+   "labels": [
+    {
+     "name": "customer"
+    }
+   ],
+   "milestone": {
+    "title": "v1.4"
+   }
+  },
+  {
+   "number": 18,
+   "title": "Keyboard shortcuts",
+   "url": "https://github.com/owner/repo/issues/18",
+   "labels": [
+    {
+     "name": "ux"
+    },
+    {
+     "name": "customer"
+    }
+   ],
+   "milestone": {
+    "title": "v1.4"
+   }
+  },
+  {
+   "number": 15,
+   "title": "Offline mode",
+   "url": "https://github.com/owner/repo/issues/15",
+   "labels": [],
+   "milestone": {
+    "title": "v1.4"
+   }
+  },
+  {
+   "number": 9,
+   "title": "Old request",
+   "url": "https://github.com/owner/repo/issues/9",
+   "labels": [],
+   "milestone": null
+  }
+ ],
+ "issue list -R owner/repo --state open --milestone v9": []
+}

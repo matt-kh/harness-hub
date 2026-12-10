@@ -31,6 +31,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 | [lessons](docs/bundles/lessons.md) | base / local | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro | [2 steps](docs/bundles/lessons.md#manual-steps) |
 | [linux](docs/bundles/linux.md) | infrastructure / read-only | experimental | Linux hosts over SSH aliases: read-only lx CLI, skill and triage / audit agents; guards on remote mutations, interactive sessions, tunnels, uploads, disabled host-key checking, copied private keys and local disk / network changes | [2 steps](docs/bundles/linux.md#manual-steps) |
 | [obs](docs/bundles/obs.md) | operations / read-only | experimental | Read-only observability client (obs CLI + skill) for SigNoz, Prometheus and Grafana, an obs-triage agent, and API-key and raw-backend guards | [2 steps](docs/bundles/obs.md#manual-steps) |
+| [product](docs/bundles/product.md) | product / label-gated | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide | none |
 | [provision](docs/bundles/provision.md) | infrastructure / local | experimental | Provisioning Ubuntu, NixOS, Proxmox VE and Talos hosts with the external prov renderer (kind/backend specs): workflow skill, design-only planner agent, and guards that hand every apply step (VM create, disk or USB write, talosctl apply, nixos-anywhere) to the human | [2 steps](docs/bundles/provision.md#manual-steps) |
 | [repo-bootstrap](docs/bundles/repo-bootstrap.md) | scm / label-gated | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) | [1 step](docs/bundles/repo-bootstrap.md#manual-steps) |
 | [stack](docs/bundles/stack.md) | scm / label-gated | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed | [3 steps](docs/bundles/stack.md#manual-steps) |
@@ -46,6 +47,12 @@ Pick the bundles you need; each one is a capability with its own docs page.
   your request, asks again unless every part it merges is an `agent-worked` sub PR, `gh stack link` is promptless only for agent-labelled sub PRs onto the ticket branch),
   and `stk sync` keeps a linked native stack consistent after each merge; with the extension
   installed, `/work-ticket` links each chain of sub PRs into a native stack.
+- Product work rides on the same clients: the experimental `product` bundle has the agent
+  draft PRDs, epic breakdowns, priority scores and release notes, while priorities, roadmap
+  dates, rank and every publication stay your decision. `/write-release-notes`, `/write-prd`,
+  `/plan-epic` (a PRD broken into an epic and child tickets or issues, created only after your
+  yes, one at a time with the `agent-drafted` label) and `/prioritise` (a backlog scored with
+  RICE, every input shown, the Rank and Priority commands printed for you) cover it.
 - Every bundle pairs **guides**, which steer the agent before it acts (rules, skills,
   permissions, agent definitions), with **sensors**, which check at or after the action
   (guard sections, doctor checks, test rows, a code-review agent), after Martin Fowler's

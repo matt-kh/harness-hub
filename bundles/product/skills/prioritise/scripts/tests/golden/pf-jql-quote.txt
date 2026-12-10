@@ -1,0 +1,25 @@
+# exit=1
+# stderr:
+# stdout:
+{
+  "repo_root": null,
+  "repo_owns": false,
+  "tracker": null,
+  "provider": null,
+  "provider_source": null,
+  "project": null,
+  "query": null,
+  "me": null,
+  "clis": {},
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "prioritise-facts",
+      "code": "usage",
+      "message": "--jql holds a single quote: write JQL string literals in double quotes (summary ~ \"csv\") and single-quote the whole query; usage: prioritise-facts.sh [--jql 'JQL' | --project KEY | --repo OWNER/REPO] [--milestone NAME] [--label NAME]... [--limit N]"
+    }
+  ],
+  "warnings": []
+}
+# calls:

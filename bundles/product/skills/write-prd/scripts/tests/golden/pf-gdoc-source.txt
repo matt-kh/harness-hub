@@ -1,0 +1,77 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "branch": "main",
+  "default_branch": null,
+  "repo_owns": false,
+  "tracker": null,
+  "sections": [
+    {
+      "id": "problem",
+      "heading": "Problem",
+      "required": true
+    },
+    {
+      "id": "users",
+      "heading": "Users",
+      "required": true
+    },
+    {
+      "id": "goals",
+      "heading": "Goals",
+      "required": true
+    },
+    {
+      "id": "non_goals",
+      "heading": "Non-goals",
+      "required": true
+    },
+    {
+      "id": "success_metrics",
+      "heading": "Success metrics",
+      "required": true
+    },
+    {
+      "id": "open_questions",
+      "heading": "Open questions",
+      "required": false
+    }
+  ],
+  "sections_source": "default",
+  "existing": [],
+  "clis": {
+    "gdoc": {
+      "installed": true,
+      "authenticated": true
+    },
+    "gh": {
+      "installed": true,
+      "authenticated": null
+    },
+    "jira": {
+      "installed": true,
+      "authenticated": null
+    }
+  },
+  "source": {
+    "kind": "gdoc",
+    "ref": "doc00000000000000000000001",
+    "title": "CSV export: kickoff notes",
+    "url": "https://docs.google.com/document/d/doc00000000000000000000001/edit",
+    "labels": [],
+    "state": null,
+    "type": null,
+    "provenance": null,
+    "text": "# CSV export: kickoff notes\n\n- Finance and team leads asked for it.\n- Keep number formats.\n- Not in scope: xlsx.\n",
+    "truncated": false
+  },
+  "target": null,
+  "errors": [],
+  "warnings": []
+}
+# calls:
+gdoc auth status
+gdoc meta doc00000000000000000000001
+gdoc export doc00000000000000000000001 --md

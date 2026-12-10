@@ -1,0 +1,28 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/github",
+  "repo_owns": false,
+  "repo_declaration": "SANDBOX/repos/github/.harness.toml",
+  "tracker": "github-issues",
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": "PROJ",
+  "query": {
+    "jql": "project = PROJ AND statusCategory != Done ORDER BY Rank ASC"
+  },
+  "me": null,
+  "clis": {},
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "prioritise-facts",
+      "code": "tracker-mismatch",
+      "message": "a Jira backlog (--jql, --project), but SANDBOX/repos/github/.harness.toml declares tracker = \"github-issues\": pass --repo owner/repo with --milestone or --label, or run from a checkout whose tracker is Jira"
+    }
+  ],
+  "warnings": []
+}
+# calls:

@@ -1,0 +1,44 @@
+{
+ "auth status": "client_secret  ok  HOME/.config/gdoc/client_secret.json\ntoken          ok  HOME/.config/gdoc/token.json\n",
+ "meta doc00000000000000000000001": {
+  "id": "doc00000000000000000000001",
+  "name": "CSV export: kickoff notes",
+  "mimeType": "application/vnd.google-apps.document",
+  "properties": {},
+  "webViewLink": "https://docs.google.com/document/d/doc00000000000000000000001/edit"
+ },
+ "export doc00000000000000000000001 --md": "# CSV export: kickoff notes\n\n- Finance and team leads asked for it.\n- Keep number formats.\n- Not in scope: xlsx.\n",
+ "meta sheet0000000000000000000001": {
+  "id": "sheet0000000000000000000001",
+  "name": "Export requests",
+  "mimeType": "application/vnd.google-apps.spreadsheet",
+  "properties": {
+   "agent_provenance": "agent-created"
+  },
+  "webViewLink": "https://docs.google.com/spreadsheets/d/sheet0000000000000000000001/edit"
+ },
+ "comments doc00000000000000000000001": "c1 | open | Dev | which formats?\n",
+ "meta doc00000000000000000000002": {
+  "id": "doc00000000000000000000002",
+  "name": "CSV export for reports",
+  "mimeType": "application/vnd.google-apps.document",
+  "properties": {
+   "agent_provenance": "agent-created",
+   "agent_tool": "claude-code"
+  },
+  "webViewLink": "https://docs.google.com/document/d/doc00000000000000000000002/edit"
+ },
+ "export doc00000000000000000000002 --md": "# CSV export for reports\n\nAn earlier draft.\n\n---\n\nDrafted by an agent (write-prd) from 1 source; a draft for review, not an approved requirement.\n",
+ "comments doc00000000000000000000002": "c1 | resolved | Dev | fine\nc2 | open | Dev | which formats?\n",
+ "meta doc00000000000000000000003": {
+  "id": "doc00000000000000000000003",
+  "name": "Example 1.1.0",
+  "mimeType": "application/vnd.google-apps.document",
+  "properties": {
+   "agent_provenance": "agent-created"
+  },
+  "webViewLink": "https://docs.google.com/document/d/doc00000000000000000000003/edit"
+ },
+ "export doc00000000000000000000003 --md": "# Example 1.1.0\n\n- Export any report as a CSV file.\n\n---\n\nDrafted by an agent (write-release-notes) from 3 merged PRs.\n",
+ "comments doc00000000000000000000003": ""
+}

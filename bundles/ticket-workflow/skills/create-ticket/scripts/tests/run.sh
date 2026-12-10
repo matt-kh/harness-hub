@@ -26,6 +26,21 @@ for p in sys.argv[2:]:
 for fx in defect enhancement chore epic swtask; do golden "$fx" "$fx" "$F"; done
 golden gh-defect gh-defect "$GF" --provider github
 golden gh-enhancement gh-enhancement "$GF" --provider github
+# the [provides] bin entry: render-ticket by name through a symlink on PATH, run from another
+# directory, renders byte-identical to the goldens (other bundles call it this way)
+PB="$tmp/pathbin"; mkdir -p "$PB" "$tmp/elsewhere"; python3 -c 'import os, sys; os.symlink(sys.argv[1], sys.argv[2])' "$R" "$PB/render-ticket"   # no ln in the hermetic PATH
+for fx in defect gh-defect; do
+  cases=$((cases + 1)); out="$tmp/bin-$fx"; prov=jira; facts=$F
+  case $fx in gh-*) prov=github; facts=$GF ;; esac
+  if ! (cd "$tmp/elsewhere" && PATH="$PB:$PATH" render-ticket --model "$here/fixtures/$fx.json" --facts "$facts" \
+        --out-dir "$out" --check --provider "$prov" >/dev/null 2>"$tmp/bin-$fx.err"); then cat "$tmp/bin-$fx.err"; echo "FAIL bin render-ticket $fx"; fail=1; continue; fi
+  python3 -c 'import sys
+o = sys.argv[1]
+for p in sys.argv[2:]:
+    t = open(p).read(); open(p, "w").write(t.replace(o, "OUT"))' "$out" "$out/create.sh" "$out/preview.md"
+  if diff -ru "$here/golden/$fx" "$out" >"$tmp/bin-$fx.diff"; then echo "PASS bin render-ticket $fx (symlink on PATH, cwd elsewhere)"
+  else echo "FAIL bin render-ticket $fx"; cat "$tmp/bin-$fx.diff"; fail=1; fi
+done
 for bad in bad-summary bad-component; do
   if python3 "$R" --model "$here/fixtures/$bad.json" --facts "$F" --out-dir "$tmp/$bad" --check 2>/dev/null; then echo "FAIL $bad (check should reject)"; fail=1; else echo "PASS $bad rejected"; fi
 done

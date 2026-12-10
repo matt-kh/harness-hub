@@ -1,0 +1,34 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "query": {
+    "milestone": "v1.4",
+    "labels": []
+  },
+  "me": null,
+  "clis": {
+    "gh": {
+      "installed": true,
+      "authenticated": false
+    }
+  },
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "gh",
+      "code": "unauthenticated",
+      "message": "gh is not authenticated: the user runs gh auth login --hostname github.com --git-protocol ssh --web, then the skill starts again"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+gh auth status --hostname github.com

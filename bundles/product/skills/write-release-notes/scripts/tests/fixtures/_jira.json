@@ -1,0 +1,21 @@
+{
+ "get PROJ-123": {
+  "description": "Close PROJ-9 first.",
+  "key": "PROJ-123",
+  "labels": [
+   "audit"
+  ],
+  "status": "Done",
+  "summary": "Audit log for admin actions",
+  "type": "Story",
+  "url": "https://jira.example.com/browse/PROJ-123"
+ },
+ "get PROJ-124": {
+  "err": "jira: issue PROJ-124 not found",
+  "rc": 1
+ },
+ "whoami": {
+  "displayName": "Dev",
+  "name": "dev"
+ }
+}

@@ -1,0 +1,36 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "query": {
+    "milestone": "v1.4",
+    "labels": []
+  },
+  "me": "dev",
+  "clis": {
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "gh",
+      "code": "read-failed",
+      "message": "gh issue list -R owner/repo failed: could not find milestone; check the repository, the milestone and label names, and gh auth status"
+    }
+  ],
+  "warnings": []
+}
+# calls:
+gh auth status --hostname github.com
+gh api user
+gh issue list -R owner/repo --state open --milestone v1.4 --json number,title,url,labels,milestone --limit 101

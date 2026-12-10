@@ -1,0 +1,32 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "github",
+  "provider_source": "flag",
+  "project": "owner/repo",
+  "query": {
+    "milestone": "v9",
+    "labels": []
+  },
+  "me": "dev",
+  "clis": {
+    "gh": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [],
+  "truncated": false,
+  "errors": [],
+  "warnings": [
+    "the backlog is empty: the query matched no open item"
+  ]
+}
+# calls:
+gh auth status --hostname github.com
+gh api user
+gh issue list -R owner/repo --state open --milestone v9 --json number,title,url,labels,milestone --limit 101

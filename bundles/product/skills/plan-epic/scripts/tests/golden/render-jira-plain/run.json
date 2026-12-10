@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-08",
+  "epic_ref": null,
+  "existing_epic": false,
+  "inputs": {
+    "facts": "SANDBOX/ef-jira-project.out",
+    "plan": "SANDBOX/render/jira-plain/plan.json",
+    "prd": "SANDBOX/render/jira-plain/prd.json"
+  },
+  "items": [
+    {
+      "bucket": null,
+      "dir": "01-epic",
+      "human": [],
+      "id": "epic",
+      "kind": "epic",
+      "link": [],
+      "summary": "CSV export for reports",
+      "type": "Epic",
+      "versions": []
+    },
+    {
+      "bucket": "now",
+      "dir": "02-C1",
+      "human": [],
+      "id": "C1",
+      "kind": "child",
+      "link": [
+        "jira set {ref} customfield_21206 {epic}"
+      ],
+      "summary": "Add a CSV export action to every report",
+      "type": "Story",
+      "versions": []
+    },
+    {
+      "bucket": "next",
+      "dir": "03-C2",
+      "human": [],
+      "id": "C2",
+      "kind": "child",
+      "link": [
+        "jira set {ref} customfield_21206 {epic}"
+      ],
+      "summary": "Keep the report's number and date formats in the CSV",
+      "type": "Story",
+      "versions": []
+    },
+    {
+      "bucket": "later",
+      "dir": "04-C3",
+      "human": [],
+      "id": "C3",
+      "kind": "child",
+      "link": [
+        "jira set {ref} customfield_21206 {epic}"
+      ],
+      "summary": "Document the CSV export for report users",
+      "type": "Task",
+      "versions": []
+    }
+  ],
+  "label": "agent-drafted",
+  "label_pending": false,
+  "open_questions": [
+    {
+      "question": "Must an export respect row-level permissions? The PRD leaves it open.",
+      "requirements": [
+        "R1"
+      ]
+    }
+  ],
+  "project": "PROJ",
+  "provider": "jira",
+  "rendered_with": "facts",
+  "run_model": 1,
+  "sources": {
+    "plan": "HERE/fixtures/plan-v1.json",
+    "prd": "HERE/fixtures/prd-model-v1.json"
+  }
+}

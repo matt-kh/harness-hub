@@ -1,0 +1,28 @@
+# exit=1
+# stderr:
+# stdout:
+{
+  "provider": null,
+  "host": null,
+  "repo": null,
+  "base": null,
+  "repo_owns": false,
+  "range": {
+    "since": "v1.1.0",
+    "since_kind": "ref",
+    "since_at": "2026-02-10T00:00:00Z",
+    "until": "v1.0.0",
+    "until_kind": "ref",
+    "until_at": "2026-01-10T00:00:00Z"
+  },
+  "items": [],
+  "errors": [
+    {
+      "source": "git",
+      "code": "bad-range",
+      "message": "--until 'v1.0.0' (2026-01-10T00:00:00Z) is before SINCE 'v1.1.0' (2026-02-10T00:00:00Z); swap them"
+    }
+  ],
+  "warnings": []
+}
+# calls:

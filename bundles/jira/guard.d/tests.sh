@@ -45,6 +45,10 @@ t deny  "jira create PROJ Task \"x\" --field labels='[\"agent-drafted\"]' && jir
 t allow "jira create PROJ Task \"x\" --field labels='[\"agent-drafted\"]' && jira create PROJ Task \"y\" --field labels='[\"agent-drafted\"]'"
 t allow "JIRA_DRY_RUN=1 jira create PROJ CR \"x\" --field labels='[\"agent-drafted\"]'"
 t deny  'jira create PROJ Task "x" --field issuelinks=[]'
+# plan-epic's run line (epic-progress.py next): create.sh verbatim, output and exit code to files
+t allow "jira create PROJ Epic 'CSV export' --description \"\$(cat /tmp/pe/items/01-epic/description.txt)\" --field 'labels=[\"agent-drafted\"]' --field 'customfield_21205=CSV export' > /tmp/pe/items/01-epic/create.out 2>&1; echo \$? > /tmp/pe/items/01-epic/create.rc"
+t deny  "jira create PROJ Story 'CSV export' --description \"\$(cat /tmp/pe/items/02-C1/description.txt)\" > /tmp/pe/items/02-C1/create.out 2>&1; echo \$? > /tmp/pe/items/02-C1/create.rc"
+t deny  "jira create PROJ Story 'a' --field 'labels=[\"agent-drafted\"]' > /tmp/pe/a.out 2>&1; jira create PROJ Story 'b' > /tmp/pe/b.out 2>&1"
 # create --link
 t allow "jira create PROJ Task \"[LBL-1] x\" --field labels='[\"agent-created\",\"agent-worked\"]' --link \"Issue split:LBL-1\""
 t deny  "jira create PROJ Task \"[HUM-1] x\" --field labels='[\"agent-created\",\"agent-worked\"]' --link \"Issue split:HUM-1\""

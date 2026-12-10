@@ -1,0 +1,43 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": "jira",
+  "provider_source": "flag",
+  "project": null,
+  "query": {
+    "jql": "labels = customer ORDER BY Rank"
+  },
+  "me": "dev",
+  "clis": {
+    "jira": {
+      "installed": true,
+      "authenticated": true
+    }
+  },
+  "items": [
+    {
+      "ref": "PROJ-10",
+      "title": "Export reports as CSV",
+      "url": null,
+      "type": "Story",
+      "status": "To Do",
+      "priority": "Medium",
+      "rank": "0|i0000f:",
+      "labels": [
+        "customer"
+      ],
+      "milestone": null
+    }
+  ],
+  "truncated": false,
+  "errors": [],
+  "warnings": []
+}
+# calls:
+jira whoami
+jira api /rest/api/2/field
+jira api /rest/api/2/search?jql=labels%20%3D%20customer%20ORDER%20BY%20Rank&fields=summary,status,issuetype,priority,labels,customfield_20019&maxResults=100

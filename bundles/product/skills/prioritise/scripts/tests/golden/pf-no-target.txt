@@ -1,0 +1,25 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "repo_root": "SANDBOX/repos/bare",
+  "repo_owns": false,
+  "tracker": null,
+  "provider": null,
+  "provider_source": null,
+  "project": null,
+  "query": null,
+  "me": null,
+  "clis": {},
+  "items": [],
+  "truncated": false,
+  "errors": [
+    {
+      "source": "prioritise-facts",
+      "code": "no-target",
+      "message": "no backlog: pass --jql 'JQL' or --project KEY (Jira), or --repo owner/repo with --milestone or --label (GitHub), or declare [repo] tracker in the repository's .harness.toml"
+    }
+  ],
+  "warnings": []
+}
+# calls:

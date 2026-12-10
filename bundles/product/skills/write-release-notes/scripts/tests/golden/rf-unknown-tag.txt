@@ -1,0 +1,28 @@
+# exit=1
+# stderr:
+# stdout:
+{
+  "provider": null,
+  "host": null,
+  "repo": null,
+  "base": null,
+  "repo_owns": false,
+  "range": {
+    "since": "v9.9.9",
+    "since_kind": null,
+    "since_at": null,
+    "until": null,
+    "until_kind": null,
+    "until_at": null
+  },
+  "items": [],
+  "errors": [
+    {
+      "source": "git",
+      "code": "bad-range",
+      "message": "SINCE 'v9.9.9' is neither a tag or ref of this checkout nor a date YYYY-MM-DD; list tags with git tag --sort=-creatordate (fetch them with git fetch --tags)"
+    }
+  ],
+  "warnings": []
+}
+# calls:

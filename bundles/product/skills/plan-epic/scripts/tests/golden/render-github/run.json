@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-08",
+  "epic_ref": null,
+  "existing_epic": false,
+  "inputs": {
+    "facts": "SANDBOX/ef-github-repo.out",
+    "plan": "SANDBOX/render/github/plan.json",
+    "prd": "SANDBOX/render/github/prd.json"
+  },
+  "items": [
+    {
+      "bucket": null,
+      "dir": "01-epic",
+      "human": [],
+      "id": "epic",
+      "kind": "epic",
+      "link": [],
+      "summary": "CSV export for reports",
+      "type": null,
+      "versions": []
+    },
+    {
+      "bucket": "now",
+      "dir": "02-C1",
+      "human": [
+        "gh issue edit {num} -R owner/repo --milestone v1.4"
+      ],
+      "id": "C1",
+      "kind": "child",
+      "link": [],
+      "summary": "Add a CSV export action to every report",
+      "type": null,
+      "versions": [
+        "v1.4"
+      ]
+    },
+    {
+      "bucket": "next",
+      "dir": "03-C2",
+      "human": [
+        "gh issue edit {num} -R owner/repo --milestone v1.5"
+      ],
+      "id": "C2",
+      "kind": "child",
+      "link": [],
+      "summary": "Keep the report's number and date formats in the CSV",
+      "type": null,
+      "versions": [
+        "v1.5"
+      ]
+    },
+    {
+      "bucket": "later",
+      "dir": "04-C3",
+      "human": [
+        "gh issue edit {num} -R owner/repo --milestone v2.0"
+      ],
+      "id": "C3",
+      "kind": "child",
+      "link": [],
+      "summary": "Document the CSV export for report users",
+      "type": null,
+      "versions": [
+        "v2.0"
+      ]
+    }
+  ],
+  "label": "agent-drafted",
+  "label_pending": false,
+  "open_questions": [
+    {
+      "question": "Must an export respect row-level permissions? The PRD leaves it open.",
+      "requirements": [
+        "R1"
+      ]
+    }
+  ],
+  "project": "owner/repo",
+  "provider": "github",
+  "rendered_with": "facts",
+  "run_model": 1,
+  "sources": {
+    "plan": "HERE/fixtures/plan-v1.json",
+    "prd": "HERE/fixtures/prd-model-v1.json"
+  }
+}
