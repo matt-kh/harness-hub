@@ -175,6 +175,12 @@ prints every one between your applied version and the new one.
 
 ### Changed
 
+- **work-ticket creates sub-tickets by default only for stacked delivery** (#147). Q7 now
+  defaults to **Task list only** when the delivery defaults to a single MR/PR (or the plan has
+  fewer than 3 parts, or in fork flow), and to **Create N** only for a stack, where each
+  sub-ticket maps to one sub MR/PR. This keeps the GitHub Issues page free of sub-issues that
+  one PR closes anyway. The question is still asked; pick Create N to keep the old behaviour.
+
 - **`harness release check` verifies tag signatures** (#118). A signed tag must verify against
   `.github/allowed_signers` (SSH) or `.github/release-keys.asc` (OpenPGP) at the tag;
   otherwise the check fails. An unsigned tag is now a warning instead of an info line. A

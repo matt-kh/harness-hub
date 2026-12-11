@@ -33,12 +33,25 @@ otherwise take the default silently and state it in one line. Never ask what pre
 | Q4 | Step 1 | Ticket not found in this repo | **Stop (wrong repo / clarify)** / Proceed as new code (Verified: no) | outcome Verified or Partial |
 | Q5 | Step 2a | Blocking open questions (listed) | **Label + post questions, wait** / Proceed with stated assumptions | no blocking questions |
 | Q6 | Step 2a | Size is borderline (one L signal: <signal>) | **Treat as normal (M)** / Treat as large (L) | score clearly S/M or L/XL, or `--size` |
-| Q7 | after 2b | Create N sub-tickets? (table: title, paths, group) | **Create N** (`Task`, `agent-created`+`agent-worked`, Issue split from KEY) / Task list only | S/M; `jira-facts.sh` says `sub_tickets_available=false`; human-split |
+| Q7 | after 2b | Create N sub-tickets? (table: title, paths, group) | Create N (`Task`, `agent-created`+`agent-worked`, Issue split from KEY; one per sub MR) / Task list only (the plan as a checklist in the ticket and the MR) — default per **Q7 default logic** | S/M; `jira-facts.sh` says `sub_tickets_available=false`; human-split |
 | Q8 | after Q7 | Execution mode | **Sequential subagents** (default L) / **ultracode workflow** (default XL) / Single agent | S/M (automatic worktrees); `--mode` / `--no-subagents`; < 2 parallelisable tasks |
 | Q8b | after Q7 | Delivery for this L/XL ticket (N parts) | **Stacked MRs** — N Draft/Ready sub MRs into `<short>` + 1 main MR into `<base>`; N+1 branch pushes; humans merge bottom-up; CI: <cost line> / **Single MR** — parts squash-merged locally; 1 push, 1 MR, 1 pipeline set | S/M; `--delivery`; N < 2 (→ single); GitHub `fork_flow` (→ single) |
 | Q9 | Step 6 | MR readiness is ambiguous | **Ready** / Draft | discoverable: any unchecked task → Draft; all done + no open questions → Ready |
 | Q10 | Step 6 | Ticket has a sprint but no exact milestone match | **Omit milestone** / Use `<closest active title>` | no sprint (PROJ), or exact match; GitHub: never asked — milestone (exact match) or none (the issue's milestone if it is in preflight `milestones`) |
 | Q11 | Step 6 | Push + open MR(s) — single: branch, target, title, description, labels, draft; stacked: every branch to push, N+1 MR titles/targets/draft flags and the CI cost line | **Push & create** / Stop | never — this is the push consent |
+
+### Q7 default logic
+Sub-tickets pay off only when each maps to a sub MR of a stack (one part, one sub-ticket, one
+sub MR); otherwise they clutter the tracker (the GitHub Issues page above all) without adding
+anything a task list does not.
+- Q8b's default is **Stacked**, or `--delivery stacked` → **Create N** is the default (stacked
+  already implies N ≥ 3).
+- Otherwise — Q8b's default is Single, `--delivery single`, N < 3, or GitHub `fork_flow` →
+  **Task list only** is the default.
+- Q7's option descriptions name the reason ("default: stacked delivery, one sub-issue per sub
+  PR" / "default: single delivery, one MR closes KEY"). Q7 and Q8b stay in one call; when the
+  answers disagree with each other's defaults (e.g. Create N with Single, or Task list only with
+  Stacked), take the answers as given — they are the user's explicit choice.
 
 ### Q8b default logic
 - `ci.per_branch_heavy == false` and N ≥ 3 → **Stacked** is the default. Cost line:

@@ -157,7 +157,8 @@ its JSON to `$SCRATCH/KEY-decomposition.json`. `size_check: actually-M` → cont
 Otherwise present the sub-ticket table and ask **Q7 + Q8 + Q8b** in one call (Q7 only if
 `bash scripts/jira-facts.sh KEY` (→ github.md §3b: `issue-facts.sh N`) reports
 `sub_tickets_available: true` and the ticket is not already human-split; fork flow → Q8b not
-asked, single; Q8b default from preflight `ci.*` — see `enquiries.md`). The plan's
+asked, single; Q8b default from preflight `ci.*`, Q7 default from Q8b's: Create N only for
+stacked delivery, else Task list only — see `enquiries.md`). The plan's
 titles become the triage *Plan*. `--delivery` pre-answers Q8b.
 
 ### Step 3 — Label gate (first write; promptless — the `/work-ticket KEY` request is the consent)
