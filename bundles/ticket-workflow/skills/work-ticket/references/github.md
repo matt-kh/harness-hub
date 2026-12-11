@@ -129,6 +129,12 @@ Batch the creates in one Bash call; take the new numbers from the printed URLs. 
 keyword). Hard sibling deps: write `Depends on #41` in the body (no native link needed).
 No state changes on children or parent.
 
+Sub-issues are the default only for stacked delivery (`enquiries.md` "Q7 default logic"): one
+sub-issue per sub PR, which the sub PR mentions. They stay open until the main PR merges into
+the default branch and closes them with the parent (sub PRs into the ticket branch close
+nothing), so the parent's progress bar moves only at the end; per-part progress lives in the
+main PR's `## Stack` table. Never close a sub-issue per merged part to move the bar.
+
 ## §6 PR body template
 
 Repo template (`mr_template`) set → fill its headings; put the issue line below where it asks

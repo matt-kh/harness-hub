@@ -39,7 +39,9 @@ Required output — markdown summary **plus** one fenced JSON block, saved verba
 
 `size_check: actually-M` → skip Q7/Q8 and continue as M with the plan as the task list.
 The main thread ({{ core.model_policy.execute }}) presents the table (id · title · paths · group · deps · risk), then
-asks **Q7, Q8 and Q8b** in one AskUserQuestion call (Q8b default from preflight `ci.*`).
+asks **Q7, Q8 and Q8b** in one AskUserQuestion call (Q8b default from preflight `ci.*`; Q7
+defaults to Create N only when Q8b defaults to Stacked, else Task list only — `enquiries.md`
+"Q7 default logic").
 
 ## Step 3b — sub-tickets (only after the label gate, only if Q7 = create)
 
