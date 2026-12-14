@@ -23,7 +23,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`product`](bundles/product.md#components) | product | label-gated | govern, workflow, setup | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide |
 | [`provision`](bundles/provision.md#components) | infrastructure | local | govern, workflow, plan, setup | experimental | Provisioning Ubuntu, NixOS, Proxmox VE and Talos hosts with the external prov renderer (kind/backend specs): workflow skill, design-only planner agent, and guards that hand every apply step (VM create, disk or USB write, talosctl apply, nixos-anywhere) to the human |
 | [`repo-bootstrap`](bundles/repo-bootstrap.md#components) | scm | label-gated | govern, client, setup | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) |
-| [`skill-router`](bundles/skill-router.md#components) | base | read-only | govern | experimental | Routes a task to the installed skills: a rule that has the agent ask /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; a route runs only after the user's yes |
+| [`skill-router`](bundles/skill-router.md#components) | base | read-only | govern, workflow, setup | experimental | Routes a task to the installed skills: rule 05-routing has the agent run /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; /route-task proposes a validated chain of skills, and the first runs only after the user's yes |
 | [`stack`](bundles/stack.md#components) | scm | label-gated | govern, client, setup | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed |
 | [`supply-chain`](bundles/supply-chain.md#components) | security | local | govern, client, workflow, investigate, plan, review, setup | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) |
 | [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, client, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
@@ -46,6 +46,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `product/skills/write-release-notes` | guide | product | workflow | label-gated | execute | declaration | Draft release notes (or a status update) from the MRs/PRs merged between two refs or dates: a read-only facts script reads them with gh or glab (linked issues,… |
 | `provision/skills/provision` | guide | infrastructure | workflow | local | execute | declaration | Provision or reinstall hosts from one reviewed spec with the external `prov` renderer: draft `<kind>/<name>/spec.toml`, render and validate its backend's artef… |
 | `repo-bootstrap/skills/bootstrap-repo` | guide | scm | setup | label-gated | execute | declaration | Bootstrap a git repository to a standard, locally or on GitHub / GitLab, with the `repoboot` CLI. |
+| `skill-router/skills/route-task` | guide | base | workflow | read-only | execute | declaration | Route a task to the installed skills before work starts: a read-only facts script reads the catalog of hub skills and agents, the repository's declaration and… |
 | `stack/skills/stk` | guide | scm | client | label-gated | execute | declaration | Stacked MRs/PRs on free tiers with the `stk` CLI over native glab, gh and git: check a repository's readiness, plan a stack (topology, bottom-up merge order, t… |
 | `supply-chain/skills/audit-deps` | guide | security | workflow | local | execute | declaration | Fix known-vulnerable dependencies within the same major version, as a diff for review: runs `supply audit`, upgrades each vulnerable package to its fixed versi… |
 | `supply-chain/skills/pin-deps` | guide | security | workflow | local | execute | declaration | Pin the moving references in a checkout as a diff for review: GitHub Actions by tag to their commit sha, images by tag to their digest, git dependencies by tag… |
@@ -151,7 +152,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `product/permissions` |  | product | empty (no rules) | config |  |
 | `provision/permissions` | guide | infrastructure | deny 2 · ask 15 · allow 12 | config | prov, uv run --frozen prov and the read forms allowed, apply steps ask, kubeconfig and talosconfig edits denied |
 | `repo-bootstrap/permissions` | guide | scm | allow 5 | config | repoboot questions\|answer\|plan\|render\|check allowed; apply is not (the guard asks); never Bash(repoboot:*) |
-| `skill-router/permissions` | guide | base | allow 3 | config | allows only the read-only harness prefixes the router uses (catalog, repo owns, repo show); never harness repo:* (it would match harness repo init --write) |
+| `skill-router/permissions` | guide | base | allow 5 | config | allows only the read-only harness prefixes the router uses (catalog, repo owns, repo show) and the two route-task scripts (claude path); never harness repo:* (it would match harness repo init --write) |
 | `stack/permissions` | guide | scm | allow 4 | config | stk plan\|status\|check\|sync allowed; never Bash(stk:*) |
 | `supply-chain/permissions` | guide | security | deny 4 · ask 6 · allow 21 | config | verification and audit tools allowed, cosign signing asks, verification-off config and cosign keys denied |
 | `ticket-workflow/permissions` |  | delivery | empty (no rules) | config |  |
@@ -247,6 +248,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`provision/doctor/virsh`](bundles/provision.md#doctor-checks) | sensor | infrastructure | virsh installed (optional: libvirt VM tests) |
 | [`repo-bootstrap/doctor/repoboot-cli`](bundles/repo-bootstrap.md#doctor-checks) | sensor | scm | repoboot CLI on PATH and its packs parse |
 | [`repo-bootstrap/doctor/repoboot-scm-cli`](bundles/repo-bootstrap.md#doctor-checks) | sensor | scm | An SCM CLI is on PATH (gh or glab) |
+| [`skill-router/doctor/skill-router-skills`](bundles/skill-router.md#doctor-checks) | sensor | base | route-task skill rendered |
 | [`stack/doctor/stk-cli`](bundles/stack.md#doctor-checks) | sensor | scm | stk CLI on PATH |
 | [`stack/doctor/stk-git-update-refs`](bundles/stack.md#doctor-checks) | sensor | scm | git supports rebase --update-refs (2.38+) |
 | [`stack/doctor/stk-scm-cli`](bundles/stack.md#doctor-checks) | sensor | scm | An SCM CLI is on PATH (glab or gh) |
@@ -337,7 +339,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 
 | domain | read-only | local | label-gated |
 |---|---|---|---|
-| base | `core/agents/Plan`, `core/agents/code-reviewer` | `core/agents/Auto`, `lessons/skills/retro` | — |
+| base | `core/agents/Plan`, `core/agents/code-reviewer`, `skill-router/skills/route-task` | `core/agents/Auto`, `lessons/skills/retro` | — |
 | scm | — | — | `repo-bootstrap/bin/repoboot`, `repo-bootstrap/skills/bootstrap-repo`, `stack/bin/stk`, `stack/skills/stk` |
 | tracker | `jira/mcp/jira-mcp` | — | `jira/bin/jira`, `jira/skills/jira` |
 | delivery | — | `ticket-workflow/bin/render-ticket` | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |

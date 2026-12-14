@@ -33,9 +33,11 @@ golden() {
   if diff -u "$here/golden/$name.txt" "$tmp/$name.out" > "$tmp/$name.diff"; then echo "PASS $name"
   else echo "FAIL $name"; cat "$tmp/$name.diff"; fail=1; fi
 }
-# tree_sum DIR: one line per entry (type, path, content checksum) to prove a tree is unchanged
+# hn_sha256 (sha256sum -> shasum -> python3) from the core portability helpers
+. "$here/../../../../../core/lib/compat.sh"
+# tree_sum DIR: one line per entry (type, path, content sha256) to prove a tree is unchanged
 tree_sum() { (cd "$1" && find . | sort | while IFS= read -r p; do
-  if [ -L "$p" ]; then printf 'l %s\n' "$p"; elif [ -f "$p" ]; then printf 'f %s %s\n' "$p" "$(cksum < "$p")"; else printf 'd %s\n' "$p"; fi
+  if [ -L "$p" ]; then printf 'l %s\n' "$p"; elif [ -f "$p" ]; then printf 'f %s %s\n' "$p" "$(hn_sha256 "$p")"; else printf 'd %s\n' "$p"; fi
 done); }
 
 for c in "$here"/cases-*.sh; do

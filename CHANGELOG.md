@@ -10,17 +10,23 @@ prints every one between your applied version and the new one.
 
 ### Added
 
-- **`skill-router` bundle skeleton** (#149, experimental). Routes a task to the installed
-  skills. This part ships the rule `05-routing`: run `/route-task` instead of improvising
-  when no skill clearly fits, two or more fit or the task crosses domains; suggest
-  `/map-strategy` (bundle `strategy`, named when it is not installed) when the end is clear
-  but the path is not; a route is a recommendation and its first skill runs only after the
-  user's yes. It also ships read-only permissions (`harness catalog`, `harness repo owns`,
-  `harness repo show`; never `harness repo:*`, which would match `harness repo init --write`).
-  The `/route-task` skill arrives in a later part. Band `05` holds the rule only, with no
-  guard section (nothing it wraps mutates). The rule yields by its closing sentence. Docs:
-  [skill-router](docs/bundles/skill-router.md). No Migration: the bundle adds no config
-  keys and changes no guard decision.
+- **`skill-router` bundle with `/route-task`** (#149, experimental). Routes a task to the
+  installed skills instead of improvising. Rule `05-routing`: run `/route-task` when no skill
+  clearly fits, two or more fit or the task crosses domains; suggest `/map-strategy` (bundle
+  `strategy`, named when it is not installed) when the end is clear but the path is not; a route
+  is a recommendation and its first skill runs only after the user's yes. `/route-task`:
+  `route-facts.sh` reads the catalog of skills and agents, the repository's declaration and
+  skills and the provider's skills directory read-only (one `route_facts 1` JSON object); the
+  model writes a `route_model 1` JSON (chain, hand-offs, gaps, at most three questions, a
+  strategy recommendation); `render-route.py --check` validates it against the facts (unknown
+  or disabled skills, a skill the repository owns or replaces, closing keywords, a vague path
+  without a strategy recommendation are refused) and renders `route.md`. Doctor check
+  `skill-router-skills` (claude). Permissions allow only read-only prefixes (`harness catalog`,
+  `harness repo owns`, `harness repo show`, and the two route-task scripts on the claude path);
+  never `harness repo:*`, which would match `harness repo init --write`. Band `05` holds the
+  rule only, with no guard section (nothing it wraps mutates). The rule and the skill yield to
+  the repository (closing sentence, Step 0). Docs: [skill-router](docs/bundles/skill-router.md).
+  No Migration: the bundle adds no config keys and changes no guard decision.
 - **`product` bundle skeleton** (#124, experimental). A workflow layer over `jira`, `github`,
   `gitlab` and `gdoc` for engineers doing product work: PRDs, epic breakdown and roadmap,
   prioritisation and release notes. This part ships three things:
