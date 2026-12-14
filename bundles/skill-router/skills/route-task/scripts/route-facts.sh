@@ -15,7 +15,7 @@
 #   active_bundles  hub.bundles as rendered (build/config.json _harness.bundles), or null without one
 #   strategy        {enabled, bundle, skill}: enabled when the strategy bundle is active
 #   skills, agents  `harness catalog --json --kind skill|agent` as {id, name, bundle, domain, function,
-#                   posture, summary, active[, repo_owned]}; summaries keep raw {{ }} templates (data).
+#                   posture, summary, active, repo_owned}; summaries keep raw {{ }} templates (data).
 #                   active is null when active_bundles is null; repo_owned = id in `harness repo show
 #                   --json` .yielding. null when the CLI is missing or the catalog call fails
 #   repo            {root, declared, owns {domains, components}, skills_dir, skills [{name, description}],
@@ -183,11 +183,11 @@ rc_code() { case "$1" in 124) echo timeout ;; 127) echo not-runnable ;; *) echo 
 hb=""
 if [ -f "${HARNESS_HOME:-${HOME:-}/harness-hub}/bin/harness" ]; then hb="${HARNESS_HOME:-${HOME:-}/harness-hub}/bin/harness"
 else
-  _ifs=$IFS; IFS=:
+  _ifs=$IFS; IFS=:; set -f   # split PATH on ':' only, no pathname expansion
   for _d in ${PATH:-}; do
     if [ -n "$_d" ] && [ -f "$_d/harness" ]; then hb="$_d/harness"; break; fi
   done
-  IFS=$_ifs
+  set +f; IFS=$_ifs
 fi
 cfg=$(hcfg _harness.config "")
 cli() {  # ARGS... -> the CLI's stdout; returns its rc
@@ -358,7 +358,7 @@ jq -s --arg hb "$hb" --argjson owns "$owns" --arg root "$root" --argjson declare
    active_bundles: $b,
    strategy: {enabled: (act("strategy") == true), bundle: "strategy", skill: "map-strategy"},
    skills: (if $cs == null then null else [$cs[] | comp + {repo_owned: (.id as $i | any($yid[]; . == $i))}] end),
-   agents: (if $ca == null then null else [$ca[] | comp] end),
+   agents: (if $ca == null then null else [$ca[] | comp + {repo_owned: (.id as $i | any($yid[]; . == $i))}] end),
    repo: {root: (if $root == "" then null else $root end), declared: $declared,
           owns: {domains: $od, components: $oc}, skills_dir: ($rdir + "/skills"),
           skills: $rsk.skills,

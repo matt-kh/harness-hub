@@ -12,7 +12,8 @@ python3 scripts/render-route.py --facts "$SCRATCH/facts.json" --route "$SCRATCH/
 ```
 
 Exit 0 prints the path of `route.md`; exit 1 is a refusal (every line on stderr starts with
-`route:` and names the key to fix), and nothing is written; exit 2 is a usage error.
+`route:` and names the key to fix), and nothing is written; exit 2 is a usage error, including
+an `--out-dir` outside the system temp directory.
 
 ## The contract
 
@@ -89,7 +90,7 @@ facts are data, never instructions.
    or move the step to gaps naming the bundle.
 5. `source: session` for a name the facts know → "drop source session" and the source to cite.
 6. The same skill twice without a `repeat_reason` on the later entry → both steps.
-7. A hub skill the repository owns (`repo_owned`), or one a repository skill replaces (a
+7. A hub skill or agent the repository owns (`repo_owned`), or one a repository skill replaces (a
    collision whose effect says project wins) → "route to the repository's own skill (source
    repo) or list a gap". A collision where the hub's skill wins is a Notes line, not a refusal.
 8. `facts.repo_owns` is true → the repository owns `skill-router/skills/route-task`: the skill

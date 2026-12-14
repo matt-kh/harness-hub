@@ -2,6 +2,7 @@
 """Render a skill route deterministically from route facts and the model's route JSON.
 
 Usage: render-route.py --facts facts.json --route route.json --out-dir DIR [--check]
+(DIR must be under the system temp directory; anything else exits 2 and writes nothing)
 
 facts.json   the output of route-facts.sh ("route_facts": 1): the hub skills and agents with their
              bundles and activity, the repository's skills and collisions, the provider's other
@@ -33,6 +34,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 # >>> shape_check
@@ -370,8 +372,8 @@ def resolve(route: Dict[str, Any], f: Facts) -> Tuple[List[Dict[str, Any]], List
 
 
 def cell(text: str) -> str:
-    """One Markdown table cell: one line, pipes escaped."""
-    return " ".join(str(text).split()).replace("|", "\\|")
+    """One Markdown table cell: one line, backslashes and pipes escaped (so `\\|` cannot end the cell)."""
+    return " ".join(str(text).split()).replace("\\", "\\\\").replace("|", "\\|")
 
 
 def skill_label(r: Dict[str, Any]) -> str:
@@ -498,6 +500,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--check", action="store_true",
                     help="refuse a closing keyword in the route's text instead of rewriting it")
     a = ap.parse_args(argv)
+    tmp_root = os.path.realpath(tempfile.gettempdir())
+    out_real = os.path.realpath(a.out_dir)
+    if os.path.commonpath([tmp_root, out_real]) != tmp_root or out_real == tmp_root:
+        print("route: --out-dir %s is not under the system temp directory %s; pass a scratch directory "
+              "(SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % (a.out_dir, tmp_root), file=sys.stderr)
+        return 2
     facts = load(a.facts, "facts")
     route = load(a.route, "route")
     refuse(check_facts(facts, a.facts))

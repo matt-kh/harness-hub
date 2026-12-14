@@ -66,9 +66,12 @@ repository declares and any `.claude/skills|agents` name collisions.
 ### Step 1 — Facts (read-only)
 ```bash
 SCRATCH=$(mktemp -d)
-bash {{ provider.skills_dir }}/route-task/scripts/route-facts.sh --skills-dir {{ provider.skills_dir }} > "$SCRATCH/facts.json"
+bash {{ provider.skills_dir }}/route-task/scripts/route-facts.sh --skills-dir {{ provider.skills_dir }} > "$SCRATCH/facts.json" \
+  || echo "route-facts.sh failed (exit $?)"
 jq '{repo_owns, active_bundles, strategy, n_skills: (.skills | length?), n_agents: (.agents | length?), repo: {root: .repo.root, skills: [.repo.skills[]?.name], collisions: .repo.collisions}, n_other: (.other_skills | length), other_truncated, errors, warnings}' "$SCRATCH/facts.json"
 ```
+- The facts script failed (exit 2: `jq` missing or a usage error) → quote its stderr and stop;
+  never route without facts.
 - `repo_owns: true` → Step 0 applies: say so and stop.
 - `errors` non-empty → quote the first `message` (it names the missing CLI or the failed call)
   and stop: the renderer refuses facts with errors, and the facts are never edited.
@@ -106,7 +109,10 @@ python3 {{ provider.skills_dir }}/route-task/scripts/render-route.py --facts "$S
   --route "$SCRATCH/route.json" --out-dir "$SCRATCH/out" --check
 ```
 Exit 0 prints the path of `route.md`. Exit 1 → read the `route:` lines (each names the key and
-the fix), change `route.json`, render again. Exit 2 is a usage error in the command line.
+the fix): lines about `route.…` or a chain step → change `route.json` and render again; lines
+about the facts (a facts error, `facts.repo_owns`, an unreadable file) → re-run Step 1 or stop as
+it says; never edit the facts. Exit 2 is a usage error in the command line, including an
+`--out-dir` outside the system temp directory (the renderer writes only there).
 
 ### Step 5 — Show and ask
 Show `$SCRATCH/out/route.md` in full: the table, the gaps, the questions, the strategy and the

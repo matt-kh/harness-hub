@@ -112,6 +112,8 @@ rnok duplicate-id     'route\.chain\[1\] and route\.chain\[3\]: steps 2 and 4 ar
 # 7 the repository owns or replaces the hub skill
 jq '(.skills[] | select(.name == "work-ticket")).repo_owned = true' "$RF/facts-plain.json" > "$tmp/facts-repo-owned.json"
 rnok repo-owned       'route\.chain\[1\] .*the repository owns ticket-workflow/skills/work-ticket \(it yields\); route to the repository.s own skill \(source repo\) or list a gap' "$K" "$tmp/facts-repo-owned.json"
+jq '(.agents[] | select(.name == "Plan")).repo_owned = true' "$RF/facts-plain.json" > "$tmp/facts-agent-owned.json"
+rnok repo-owned-agent 'route\.chain\[2\] .*the repository owns core/agents/Plan \(it yields\)' "$K" "$tmp/facts-agent-owned.json"
 jq '.repo.collisions += [{"kind": "skill", "name": "work-ticket", "hub": "ticket-workflow/skills/work-ticket", "repo": ".claude/skills/work-ticket", "effect": "the repository'"'"'s skill replaces the hub'"'"'s (claude resolves by name, project wins)"}]' "$RF/facts-collision.json" > "$tmp/facts-project-wins.json"
 rnok project-wins     'route\.chain\[0\] \(work-ticket\): the repository.s \.claude/skills/work-ticket replaces the hub.s ticket-workflow/skills/work-ticket \(project wins\); route to the repository.s own skill \(source repo\) or list a gap' "$RR/collision.json" "$tmp/facts-project-wins.json"
 # 8 the repository owns route-task
@@ -164,6 +166,24 @@ for f in "$tmp/render/rw/route.md" "$tmp/render/facts-text/route.md"; do
   ! grep -v '^- Closing keyword rewritten in ' "$f" | grep -qiE '(close|fix|resolve)[a-z]*:? +(#|owner/|PROJ-)'
   ok $? "render: no closing keyword + reference reaches $(basename "$(dirname "$f")")/route.md"
 done
+
+# ------------------------------------------------------------------ table cells and the out dir
+# a backslash before a pipe must not end the cell: every chain row keeps the header's column count
+rrun_bs="$tmp/render/backslash-pipe"
+render --facts "$RF/facts-plain.json" --route "$(rmk '.chain[0].why = "x \\| y" | .chain[0].hands_off = "a \\\\| b"' bs)" --out-dir "$rrun_bs" --check > /dev/null 2>&1
+ok $? "render: a route with backslash-pipe text renders"
+python3 - "$rrun_bs/route.md" <<'PY'
+import re, sys
+rows = [l for l in open(sys.argv[1]) if l.startswith("|")]
+cols = lambda l: len(re.findall(r"(?<!\\)(?:\\\\)*\|", l))
+sys.exit(0 if rows and len({cols(r) for r in rows}) == 1 else 1)
+PY
+ok $? "render: backslash-pipe text cannot add a table column"
+cases=$((cases + 1))
+render --facts "$RF/facts-plain.json" --route "$K" --out-dir "$here/.out-of-tmp" > /dev/null 2> "$tmp/outdir.err"; rc=$?
+if [ "$rc" = 2 ] && [ ! -e "$here/.out-of-tmp" ] && grep -q '^route: --out-dir .* is not under the system temp directory' "$tmp/outdir.err"; then
+  echo "PASS render refuses an --out-dir outside the system temp directory"
+else echo "FAIL render refuses an --out-dir outside the system temp directory (exit $rc)"; rm -rf "$here/.out-of-tmp"; fail=1; fi
 
 # ------------------------------------------------------------------ invariants
 [ ! -s "$RCALLS" ]; ok $? "render: never calls the harness CLI (the stub log is empty)"

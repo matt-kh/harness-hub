@@ -113,7 +113,8 @@
       "function": "plan",
       "posture": "read-only",
       "summary": "Software architect agent for designing implementation plans.",
-      "active": true
+      "active": true,
+      "repo_owned": false
     },
     {
       "id": "k8s/agents/k8s-triage",
@@ -123,7 +124,8 @@
       "function": "investigate",
       "posture": "read-only",
       "summary": "Read-only Kubernetes incident triage.",
-      "active": false
+      "active": false,
+      "repo_owned": false
     }
   ],
   "repo": {

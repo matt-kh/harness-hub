@@ -2,8 +2,9 @@
 # `permissions` by the claude provider; other providers translate what they can).
 # The router only reads: the catalog, the repository declaration and whether the repository
 # owns a component, plus its own two scripts (route-facts.sh reads, render-route.py writes only
-# under the scratch --out-dir). Never `Bash(harness repo:*)`: it would also match `harness repo
-# init --write`, which the guard's 30-git section asks on. Permissions are not templated, so the
+# under the scratch --out-dir and refuses one outside the system temp directory). Never
+# `Bash(harness repo:*)`: it would also match `harness repo init --write`, which the guard's
+# 30-git section asks on. Permissions are not templated, so the
 # two script rules name the claude path (~/.claude/skills) only; other providers prompt for them.
 
 [permissions]
