@@ -142,7 +142,7 @@ A value exists only while a component uses it. To add one:
 
 | value | meaning | components using it |
 |---|---|---|
-| `base` | the harness itself: engine, credentials, conventions, core agents | 28 (core, lessons) |
+| `base` | the harness itself: engine, credentials, conventions, core agents | 30 (core, lessons, skill-router) |
 | `scm` | source hosts, branches, MRs/PRs | 45 (core, github, gitlab, repo-bootstrap, stack) |
 | `tracker` | tickets, issues, their state | 15 (github, gitlab, jira) |
 | `delivery` | ticket-to-merge workflow spanning tracker and SCM | 12 (ticket-workflow) |
@@ -157,7 +157,7 @@ A value exists only while a component uses it. To add one:
 
 | value | meaning | components using it |
 |---|---|---|
-| `govern` | constrains the agent and says what to do instead | 53 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, stack, supply-chain, ticket-workflow) |
+| `govern` | constrains the agent and says what to do instead | 55 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, supply-chain, ticket-workflow) |
 | `client` | thin interface to one system | 17 (gdoc, jira, k8s, linux, obs, repo-bootstrap, stack, supply-chain, ticket-workflow) |
 | `workflow` | multi-step governed procedure | 10 (lessons, product, provision, supply-chain, ticket-workflow) |
 | `investigate` | diagnoses to a root cause, never applies the fix | 4 (k8s, linux, obs, supply-chain) |
@@ -180,8 +180,8 @@ A value exists only while a component uses it. To add one:
 |---|---|---|
 | `declaration` | returns early when the repository's .harness.toml owns its id or domain | 35 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, stack, supply-chain, ticket-workflow) |
 | `name` | the provider shadows it with a repository component of the same name | 13 (core, k8s, linux, obs, provision, supply-chain) |
-| `text` | concatenated with the repository's instructions, which come last and win | 16 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, stack, supply-chain, ticket-workflow) |
-| `config` | merged by the provider's permission system; a repository can add rules, never lift a deny | 14 (gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, stack, supply-chain, ticket-workflow) |
+| `text` | concatenated with the repository's instructions, which come last and win | 17 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, supply-chain, ticket-workflow) |
+| `config` | merged by the provider's permission system; a repository can add rules, never lift a deny | 15 (gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, supply-chain, ticket-workflow) |
 | `never` | the developer's own credentials: no repository setting lifts it | 2 (core) |
 | `n/a` | no repository-level equivalent | 119 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, stack, supply-chain, ticket-workflow) |
 

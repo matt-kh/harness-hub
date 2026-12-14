@@ -1,0 +1,15 @@
+# Claude Code permission rules contributed by bundle `skill-router` (merged into settings.json
+# `permissions` by the claude provider; other providers translate what they can).
+# The router only reads: the catalog, the repository declaration and whether the repository
+# owns a component. Never `Bash(harness repo:*)`: it would also match `harness repo init
+# --write`, which the guard's 30-git section asks on. Permissions are not templated, so rules
+# for the route-task scripts (added with the skill) name the claude path only.
+
+[permissions]
+allow = [
+  "Bash(harness catalog:*)",
+  "Bash(harness repo owns:*)",
+  "Bash(harness repo show:*)",
+]
+ask = []
+deny = []

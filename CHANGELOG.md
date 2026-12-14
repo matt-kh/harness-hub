@@ -10,6 +10,17 @@ prints every one between your applied version and the new one.
 
 ### Added
 
+- **`skill-router` bundle skeleton** (#149, experimental). Routes a task to the installed
+  skills. This part ships the rule `05-routing`: run `/route-task` instead of improvising
+  when no skill clearly fits, two or more fit or the task crosses domains; suggest
+  `/map-strategy` (bundle `strategy`, named when it is not installed) when the end is clear
+  but the path is not; a route is a recommendation and its first skill runs only after the
+  user's yes. It also ships read-only permissions (`harness catalog`, `harness repo owns`,
+  `harness repo show`; never `harness repo:*`, which would match `harness repo init --write`).
+  The `/route-task` skill arrives in a later part. Band `05` holds the rule only, with no
+  guard section (nothing it wraps mutates). The rule yields by its closing sentence. Docs:
+  [skill-router](docs/bundles/skill-router.md). No Migration: the bundle adds no config
+  keys and changes no guard decision.
 - **`product` bundle skeleton** (#124, experimental). A workflow layer over `jira`, `github`,
   `gitlab` and `gdoc` for engineers doing product work: PRDs, epic breakdown and roadmap,
   prioritisation and release notes. This part ships three things:

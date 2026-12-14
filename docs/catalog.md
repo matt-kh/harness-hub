@@ -23,6 +23,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`product`](bundles/product.md#components) | product | label-gated | govern, workflow, setup | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide |
 | [`provision`](bundles/provision.md#components) | infrastructure | local | govern, workflow, plan, setup | experimental | Provisioning Ubuntu, NixOS, Proxmox VE and Talos hosts with the external prov renderer (kind/backend specs): workflow skill, design-only planner agent, and guards that hand every apply step (VM create, disk or USB write, talosctl apply, nixos-anywhere) to the human |
 | [`repo-bootstrap`](bundles/repo-bootstrap.md#components) | scm | label-gated | govern, client, setup | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) |
+| [`skill-router`](bundles/skill-router.md#components) | base | read-only | govern | experimental | Routes a task to the installed skills: a rule that has the agent ask /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; a route runs only after the user's yes |
 | [`stack`](bundles/stack.md#components) | scm | label-gated | govern, client, setup | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed |
 | [`supply-chain`](bundles/supply-chain.md#components) | security | local | govern, client, workflow, investigate, plan, review, setup | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) |
 | [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, client, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
@@ -79,6 +80,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | id | control | domain | yields | summary |
 |---|---|---|---|---|
 | `core/rules/00-conventions` | guide | base | text | Global conventions |
+| `skill-router/rules/05-routing` | guide | base | text | Choosing skills |
 | `k8s/rules/10-k8s` | guide | kubernetes | text | Kubernetes |
 | `lessons/rules/15-lessons` | guide | base | text | Lessons (lessons loop) |
 | `obs/rules/32-obs` | guide | operations | text | Observability |
@@ -149,6 +151,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `product/permissions` |  | product | empty (no rules) | config |  |
 | `provision/permissions` | guide | infrastructure | deny 2 · ask 15 · allow 12 | config | prov, uv run --frozen prov and the read forms allowed, apply steps ask, kubeconfig and talosconfig edits denied |
 | `repo-bootstrap/permissions` | guide | scm | allow 5 | config | repoboot questions\|answer\|plan\|render\|check allowed; apply is not (the guard asks); never Bash(repoboot:*) |
+| `skill-router/permissions` | guide | base | allow 3 | config | allows only the read-only harness prefixes the router uses (catalog, repo owns, repo show); never harness repo:* (it would match harness repo init --write) |
 | `stack/permissions` | guide | scm | allow 4 | config | stk plan\|status\|check\|sync allowed; never Bash(stk:*) |
 | `supply-chain/permissions` | guide | security | deny 4 · ask 6 · allow 21 | config | verification and audit tools allowed, cosign signing asks, verification-off config and cosign keys denied |
 | `ticket-workflow/permissions` |  | delivery | empty (no rules) | config |  |
