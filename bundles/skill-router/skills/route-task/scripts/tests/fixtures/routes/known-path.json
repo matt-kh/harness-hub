@@ -1,0 +1,16 @@
+{
+  "route_model": 1,
+  "goal": "Fix the rounding bug in invoice totals and deliver it as a reviewed pull request",
+  "clarity": {"start": "known", "end": "known", "path": "known"},
+  "chain": [
+    {"skill": "create-ticket", "why": "The bug has no ticket yet; the delivery flow starts from one.",
+     "input": "the bug report from the user", "hands_off": "issue #12 labelled agent-drafted", "confidence": "high"},
+    {"skill": "ticket-workflow/skills/work-ticket", "source": "hub", "why": "Implements the ticket on a branch and opens the PR.",
+     "hands_off": "an open PR that mentions #12", "confidence": "high"},
+    {"skill": "Plan", "why": "Only if the change turns out large: decompose it before stacking.",
+     "hands_off": "a task list for the stack", "confidence": "low"},
+    {"skill": "stk", "why": "Keeps the stacked parts in sync after each merge | if the work is stacked.",
+     "hands_off": "a stack ready for the human to merge bottom-up", "confidence": "medium"}
+  ],
+  "strategy": {"recommend": false}
+}

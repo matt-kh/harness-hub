@@ -1,0 +1,11 @@
+{
+  "route_model": 1,
+  "goal": "Deliver the parser fix and then its follow-up ticket",
+  "clarity": {"start": "known", "end": "known", "path": "known"},
+  "chain": [
+    {"skill": "work-ticket", "why": "Delivers the parser fix.", "input": "issue #12", "hands_off": "an open PR for #12", "confidence": "high"},
+    {"skill": "create-ticket", "why": "The review asked for a follow-up.", "hands_off": "issue #13 labelled agent-drafted", "confidence": "high"},
+    {"skill": "work-ticket", "why": "Delivers the follow-up.", "hands_off": "an open PR for #13", "confidence": "medium",
+     "repeat_reason": "a second ticket, worked after the first is in review"}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+ "chain": [
+  {
+   "active": null,
+   "bundle": null,
+   "confidence": "high",
+   "hands_off": "a summary of the errors",
+   "id": null,
+   "input": "the log directory the user named",
+   "input_from": "route",
+   "kind": "skill",
+   "skill": "plain-skill",
+   "source": "provider",
+   "step": 1,
+   "why": "Reads the log files and summarises them."
+  },
+  {
+   "active": null,
+   "bundle": null,
+   "confidence": "medium",
+   "hands_off": "a status note draft",
+   "id": null,
+   "input": "a summary of the errors",
+   "input_from": "previous step",
+   "kind": "skill",
+   "skill": "example-plugin:status-note",
+   "source": "session",
+   "step": 2,
+   "why": "Turns the summary into the team's status note format."
+  }
+ ],
+ "clarity": {
+  "end": "known",
+  "path": "known",
+  "start": "known"
+ },
+ "gaps": [],
+ "goal": "Summarise last night's logs into a short status note",
+ "notes": [
+  "`/example-plugin:status-note` is a session skill, unverified: not in the hub catalog, the repository or the provider skills directory; check that this session lists it before the step runs."
+ ],
+ "questions": [],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": false,
+  "recommend": false,
+  "skill": "map-strategy"
+ }
+}

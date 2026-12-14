@@ -1,0 +1,8 @@
+{
+  "route_model": 1,
+  "goal": "Make the billing service cheaper to run",
+  "clarity": {"start": "known", "end": "vague", "path": "vague"},
+  "chain": [],
+  "gaps": [{"what": "No installed skill measures what the service costs today.", "suggestion": "ask the user for the current bill"}],
+  "strategy": {"recommend": true, "why": "The end is a direction, not a result, and no path is agreed yet."}
+}

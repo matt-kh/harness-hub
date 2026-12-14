@@ -1,0 +1,9 @@
+{
+  "route_model": 1,
+  "goal": "Plan and deliver the export feature",
+  "clarity": {"start": "known", "end": "known", "path": "known"},
+  "chain": [
+    {"skill": "Plan", "why": "Breaks the feature into parts.", "input": "the feature request", "hands_off": "a task list", "confidence": "high"},
+    {"skill": "work-ticket", "why": "Delivers the parts.", "hands_off": "open PRs", "confidence": "high"}
+  ]
+}

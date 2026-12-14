@@ -1,0 +1,25 @@
+{
+ "chain": [],
+ "clarity": {
+  "end": "vague",
+  "path": "vague",
+  "start": "known"
+ },
+ "gaps": [
+  {
+   "suggestion": "ask the user for the current bill",
+   "what": "No installed skill measures what the service costs today."
+  }
+ ],
+ "goal": "Make the billing service cheaper to run",
+ "notes": [],
+ "questions": [],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": true,
+  "recommend": true,
+  "skill": "map-strategy",
+  "why": "The end is a direction, not a result, and no path is agreed yet."
+ }
+}
