@@ -1,0 +1,40 @@
+{
+  "declaration": {
+    "root": "/home/u/src/collision",
+    "file": null,
+    "repo": {},
+    "owns": {
+      "domains": [],
+      "components": []
+    },
+    "overrides": {},
+    "problems": []
+  },
+  "yielding": [],
+  "never": [
+    "core/guard.d/20-credentials",
+    "core/permissions"
+  ],
+  "collisions": [
+    {
+      "provider": "claude",
+      "kind": "skill",
+      "name": "work-ticket",
+      "hub": "ticket-workflow/skills/work-ticket",
+      "repo": ".claude/skills/work-ticket",
+      "effect": "the hub's personal skill shadows the repository's (claude: user level wins on a name collision)",
+      "fix": "give the repository's skill a distinct name"
+    },
+    {
+      "provider": "codex",
+      "kind": "skill",
+      "name": "work-ticket",
+      "hub": "ticket-workflow/skills/work-ticket",
+      "repo": ".agents/skills/work-ticket",
+      "effect": "the repository's skill replaces the hub's (codex resolves by name, project wins)",
+      "fix": ""
+    }
+  ],
+  "overrides": [],
+  "warnings": []
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "core/agents/Plan",
+    "kind": "agent",
+    "bundle": "core",
+    "ref": "agents/Plan.md",
+    "control": "guide",
+    "domain": "base",
+    "function": "plan",
+    "posture": "read-only",
+    "model": "plan",
+    "decisions": null,
+    "yields": "name",
+    "stability": "stable",
+    "summary": "Software architect agent for designing implementation plans.",
+    "note": "planning agent on the plan model; design only, never edits"
+  },
+  {
+    "id": "k8s/agents/k8s-triage",
+    "kind": "agent",
+    "bundle": "k8s",
+    "ref": "agents/k8s-triage.md",
+    "control": "guide",
+    "domain": "kubernetes",
+    "function": "investigate",
+    "posture": "read-only",
+    "model": "execute",
+    "decisions": null,
+    "yields": "name",
+    "stability": "stable",
+    "summary": "Read-only Kubernetes incident triage.",
+    "note": "read-only incident triage that hands remediations to the human"
+  }
+]
