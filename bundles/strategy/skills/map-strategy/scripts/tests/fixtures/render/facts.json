@@ -1,0 +1,19 @@
+{
+  "schema": "strategy_facts",
+  "version": 1,
+  "config": {"dir": "/home/u/.local/state/harness/strategy", "max_options": 3},
+  "skills": [
+    {"id": "ticket-workflow/skills/create-ticket", "name": "create-ticket", "bundle": "ticket-workflow", "domain": "tickets", "function": "workflow", "posture": "label-gated", "description": "Create one ticket or issue."},
+    {"id": "ticket-workflow/skills/work-ticket", "name": "work-ticket", "bundle": "ticket-workflow", "domain": "tickets", "function": "workflow", "posture": "label-gated", "description": "Work a ticket into an MR or PR."},
+    {"id": "product/skills/write-prd", "name": "write-prd", "bundle": "product", "domain": "product", "function": "workflow", "posture": "label-gated", "description": "Draft a PRD."},
+    {"id": "product/skills/plan-epic", "name": "plan-epic", "bundle": "product", "domain": "product", "function": "workflow", "posture": "label-gated", "description": "Break a PRD into an epic."}
+  ],
+  "agents": [],
+  "skills_source": "catalog",
+  "next_skills": ["create-ticket", "plan-epic", "work-ticket", "write-prd", "manual"],
+  "repo": {},
+  "maps": [],
+  "lessons": {},
+  "publish": {},
+  "problems": []
+}

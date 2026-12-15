@@ -1,0 +1,99 @@
+{
+  "assumptions": [],
+  "constraints": [],
+  "current_state": "Finance copies invoice totals by hand from the web view.",
+  "decisions": [],
+  "end_state": {
+    "success_criteria": [
+      {
+        "id": "SC1",
+        "measure": "finance confirms the export replaces the manual copy",
+        "text": "A month's invoices download as one CSV"
+      }
+    ],
+    "summary": "Finance downloads a CSV of any month's invoices from the web view."
+  },
+  "goal": "Let finance export invoices as CSV",
+  "non_goals": [],
+  "options": [
+    {
+      "effort": "S",
+      "id": "O1",
+      "recommended": true,
+      "risk": "low",
+      "summary": "Add an export button that streams CSV.",
+      "title": "CSV button in the web view",
+      "trade_offs": {
+        "cons": [
+          "no scheduling"
+        ],
+        "pros": [
+          "small change"
+        ]
+      }
+    },
+    {
+      "effort": "M",
+      "id": "O2",
+      "recommended": false,
+      "risk": "medium",
+      "summary": "Write a CSV to shared storage every night.",
+      "title": "Nightly export job",
+      "trade_offs": {
+        "cons": [
+          "new job to run"
+        ],
+        "pros": [
+          "no clicks"
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "horizon": "now",
+      "id": "P1",
+      "steps": [
+        {
+          "covers": [],
+          "deliverable": "an issue labelled agent-drafted",
+          "depends_on": [],
+          "exit_criteria": [
+            "the issue states the CSV columns"
+          ],
+          "horizon": "now",
+          "id": "S1",
+          "next_skill": "create-ticket",
+          "rationale": "The work has no ticket yet.",
+          "relies_on": [],
+          "title": "Ticket the export"
+        },
+        {
+          "covers": [
+            "SC1"
+          ],
+          "deliverable": "a PR with the export button",
+          "depends_on": [
+            "S1"
+          ],
+          "exit_criteria": [
+            "finance downloads a test month"
+          ],
+          "horizon": "now",
+          "id": "S2",
+          "next_skill": "work-ticket",
+          "rationale": "Implements the recommended option.",
+          "relies_on": [],
+          "title": "Build the button"
+        }
+      ],
+      "title": "Ship the export"
+    }
+  ],
+  "questions": [],
+  "risks": [],
+  "schema": "strategy_model",
+  "slug": "invoice-export",
+  "sources": [],
+  "version": 1
+}

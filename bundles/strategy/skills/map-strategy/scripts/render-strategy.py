@@ -1,0 +1,778 @@
+#!/usr/bin/env python3
+"""Validate a strategy map deterministically against the strategy facts and render it.
+
+Usage: render-strategy.py --facts facts.json --model map.json [--check] [--date YYYY-MM-DD]
+                          [--out-dir DIR] [--save --store STORE --slug SLUG]
+(DIR must be under the system temp directory; anything else exits 2 and writes nothing)
+
+facts.json   the output of strategy-facts.sh ("schema": "strategy_facts", "version": 1); the
+             renderer reads config.max_options and next_skills, the rest is for the skill
+map.json     the map the planner wrote (references/strategy-model.md, "schema": "strategy_model",
+             "version": 1): goal, current and end state with success criteria, constraints,
+             non-goals, assumptions, 2 to max_options options with one recommended, phases of
+             steps on the now / next / later horizons, risks, decisions for the human, sources
+             and open questions
+
+Writes (into DIR with --out-dir, into STORE/SLUG/ with --save; --check alone writes nothing):
+  strategy.json      the normalised map: keys sorted, defaults filled (a step's horizon is its
+                     phase's, missing lists are []), id lists sorted, 2-space indent; it is a valid
+                     map again, so rendering it a second time gives the same bytes
+  strategy.md        title, goal, current -> end state, success criteria, constraints and
+                     non-goals, the options with the recommended one marked, phases and steps,
+                     risks, assumptions, decisions for the human, open questions, sources and the
+                     Hand-off table of now-horizon steps (commands printed, never run)
+  strategy.vN.json   --save only: a copy of strategy.json, N one above the highest kept version;
+                     a version file is never overwritten
+
+--save writes only below realpath(STORE)/SLUG/: SLUG is [a-z0-9][a-z0-9-]{0,62} and equals
+map.slug, a symlinked SLUG directory or a written file that resolves outside it exits 2.
+--date is the only way a date reaches the output (a "Drafted" line in strategy.md); without it
+both files carry no date or timestamp.
+
+Refused (exit 1, every line prefixed `strategy:`, nothing written): facts that are not
+strategy_facts 1 or whose config.max_options / next_skills are malformed; a map that is not
+strategy_model 1, or carries a renderer-owned key (layout), a Priority, Rank, due, deadline,
+milestone or date key at any depth, a date in any text, or the wrong shape; duplicate ids (ids
+are unique across the whole map); an unknown or self dependency, a dependency cycle; a covers,
+relies_on, test or risk step that names no such id; a success criterion no step covers; a
+low-confidence assumption that a step relies on without a test step that comes before (is a
+transitive dependency of) every step relying on it; a next_skill not in facts.next_skills; not
+exactly one recommended option; fewer than 2 or more than config.max_options options; with
+--check, a closing keyword in the map's text. Without --check a closing keyword is rewritten to
+the bare reference and reported on stderr and in the Notes. @mentions are written as code.
+The renderer reads two files and writes at most three; it runs no command.
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+import tempfile
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+# >>> shape_check
+_SHAPE_SCALARS = ("str", "line", "text", "int", "bool", "any")
+
+
+def _shape_kind(value: object) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "list"
+    if isinstance(value, dict):
+        return "object"
+    return type(value).__name__
+
+
+def shape_errors(value: object, shape: object, path: str = "$") -> list:
+    """Problems of VALUE against SHAPE, one "PATH: problem" string each; [] when it fits."""
+    if isinstance(shape, str):
+        if shape not in _SHAPE_SCALARS:
+            raise ValueError("shape_check: unknown scalar shape %r at %s" % (shape, path))
+        if shape == "any":
+            return []
+        if shape == "int":
+            ok = isinstance(value, int) and not isinstance(value, bool)
+            return [] if ok else ["%s: expected an integer, got %s" % (path, _shape_kind(value))]
+        if shape == "bool":
+            return [] if isinstance(value, bool) else ["%s: expected true or false, got %s" % (path, _shape_kind(value))]
+        if not isinstance(value, str):
+            return ["%s: expected a string, got %s" % (path, _shape_kind(value))]
+        if shape != "text" and not value.strip():
+            return ["%s: is empty or blank; write the text" % path]
+        if shape == "line" and ("\n" in value or "\r" in value):
+            return ["%s: has a line break; write one line" % path]
+        return []
+    if isinstance(shape, tuple):
+        if len(shape) != 2 or shape[0] != "enum" or not isinstance(shape[1], (list, tuple)) or any(
+                isinstance(m, bool) or not isinstance(m, (str, int, float)) for m in shape[1]):
+            raise ValueError("shape_check: malformed enum shape at %s (members are strings or numbers)" % path)
+        if any(type(value) is type(m) and value == m for m in shape[1]):
+            return []
+        return ["%s: %s is not one of %s" % (path, json.dumps(value), ", ".join(json.dumps(x) for x in shape[1]))]
+    if isinstance(shape, list):
+        if len(shape) != 1:
+            raise ValueError("shape_check: a list shape holds exactly one element shape at %s" % path)
+        if not isinstance(value, list):
+            return ["%s: expected a list, got %s" % (path, _shape_kind(value))]
+        out = []
+        for i, item in enumerate(value):
+            out.extend(shape_errors(item, shape[0], "%s[%d]" % (path, i)))
+        return out
+    if isinstance(shape, dict):
+        known = set()
+        for key in shape:
+            name = key[:-1] if key.endswith("?") else key
+            if name in known:
+                raise ValueError("shape_check: key %r is both required and optional at %s" % (name, path))
+            known.add(name)
+        if not isinstance(value, dict):
+            return ["%s: expected an object, got %s" % (path, _shape_kind(value))]
+        out = []
+        for key in shape:
+            name = key[:-1] if key.endswith("?") else key
+            if name in value:
+                out.extend(shape_errors(value[name], shape[key], "%s.%s" % (path, name)))
+            elif not key.endswith("?"):
+                out.append("%s: %s is missing" % (path, name))
+        extra = sorted(str(k) for k in value if k not in known)
+        if extra:
+            out.append("%s: unknown key(s) %s; keep only %s" % (path, ", ".join(extra), ", ".join(sorted(known))))
+        return out
+    raise ValueError("shape_check: unsupported shape %r at %s" % (shape, path))
+# <<< shape_check
+
+# >>> closing_rewrite
+# The closing keywords, written exactly as the keyword alternation of CLOSE_RE in
+# bundles/gitlab/guard.d/40-gitlab-closing.sh (tests/unit/test_closing_rewrite.py compares the
+# two texts); matched in any case, then an optional colon and an optional "issue(s)" word.
+CLOSING_KEYWORDS = r"[Cc]los(e|es|ed|ing)|[Ff]ix(es|ed|ing)?|[Rr]esolv(e|es|ed|ing)|[Ii]mplement(s|ed|ing)?"
+_CLOSING_REF = (r"(?:https?://[^\s)\]>]+/(?:issues|pull|merge_requests|work_items)/\d+"
+                r"|[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*#\d+"
+                r"|#\d+"
+                r"|[A-Z][A-Z0-9_]*-\d+)")
+CLOSING_RE = re.compile(r"\b(?i:" + CLOSING_KEYWORDS + r")\b:?\s+(?i:issues?\s+)?(?P<ref>" + _CLOSING_REF + r")(?![\w-])")
+# @login / @group/team mentions notify people when the text lands in an issue, a PR/MR, a
+# release or a document: written as code (`@login`), never as a live mention. An e-mail
+# address is no mention.
+MENTION_RE = re.compile(r"(?<![\w.`@/])@([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?(?:/[A-Za-z0-9_.-]+)?)(?![\w`@])")
+
+
+class Rewriter:
+    """Rewrite closing keyword + reference to the bare reference, remembering each rewrite."""
+
+    def __init__(self):
+        self.done = []
+
+    def __call__(self, where, text):
+        def sub(m):
+            self.done.append((where, m.group(0), m.group("ref")))
+            return m.group("ref")
+        # repeat until stable: removing one keyword can bring the next in front of a reference
+        # ("Fix fixes #1" -> "Fix #1" -> "#1"); five rounds cover any real text
+        for _ in range(5):
+            new = CLOSING_RE.sub(sub, text)
+            if new == text:
+                break
+            text = new
+        return MENTION_RE.sub(r"`@\1`", text)
+# <<< closing_rewrite
+
+
+SCHEMA = "strategy_model"
+VERSION = 1
+FACTS_SCHEMA = "strategy_facts"
+HORIZONS = ("now", "next", "later")
+LEVELS = ("low", "medium", "high")
+EFFORTS = ("S", "M", "L", "XL")
+MAX_QUESTIONS = 5
+MAX_OPTIONS = (2, 4)   # the bounds of strategy.max_options (defaults.toml, check-config.sh)
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,39}$")
+DATE_ARG_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+VERSION_FILE_RE = re.compile(r"^strategy\.v([1-9][0-9]*)\.json$")
+# keys that name a human decision or a calendar (rule 78-strategy), compared lower-case without _ - and spaces
+FORBIDDEN_KEYS = ("priority", "rank", "due", "duedate", "deadline", "date", "dates", "milestone",
+                  "fixversion", "fixversions", "eta", "targetdate", "startdate", "enddate")
+# keys the renderer owns: the planner never writes them
+RENDERER_KEYS = ("layout",)
+RULE78 = ("rule 78-strategy: horizons are now, next and later; dates, Priority and Rank stay human decisions")
+_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
+          r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
+# a calendar date in text: ISO and numeric forms, a month with a day or a year, a quarter or half with a year
+DATE_RE = re.compile(
+    r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{4}/\d{1,2}/\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b"
+    r"|\b\d{4}-\d{2}\b(?!-?\d)|\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH
+    + r"(?![a-z])|\b" + _MONTH + r",?\s+\d{4}\b|\b[QH][1-4]\s*(?:FY\s*)?(?:'\d{2}|\d{4})\b|\b(?:FY\s*)?\d{4}\s*-?\s*[QH][1-4]\b")
+FOOTER = ("A strategy map is a draft written by an agent (map-strategy): the human chooses the option and decides "
+          "priorities, dates and commitments; no hand-off command runs without your yes.")
+
+STEP_SHAPE = {
+    "id": "line", "title": "line", "deliverable": "line", "exit_criteria": ["line"], "depends_on?": ["line"],
+    "horizon?": ("enum", list(HORIZONS)), "covers?": ["line"], "relies_on?": ["line"], "next_skill": "line",
+    "rationale": "line",
+}
+MODEL_SHAPE = {
+    "schema": ("enum", [SCHEMA]),
+    "version": ("enum", [VERSION]),
+    "slug": "line",
+    "goal": "line",
+    "current_state": "str",
+    "end_state": {"summary": "str", "success_criteria": [{"id": "line", "text": "line", "measure": "line"}]},
+    "constraints?": ["line"],
+    "non_goals?": ["line"],
+    "assumptions?": [{"id": "line", "text": "line", "confidence": ("enum", list(LEVELS)), "test?": "any"}],
+    "options": [{"id": "line", "title": "line", "summary": "line",
+                 "trade_offs": {"pros": ["line"], "cons": ["line"]},
+                 "effort": ("enum", list(EFFORTS)), "risk": ("enum", list(LEVELS)), "recommended": "bool"}],
+    "phases": [{"id": "line", "title": "line", "horizon": ("enum", list(HORIZONS)), "steps": [STEP_SHAPE]}],
+    "risks?": [{"id": "line", "text": "line", "likelihood": ("enum", list(LEVELS)),
+                "impact": ("enum", list(LEVELS)), "mitigation": "line", "step": "line"}],
+    "decisions?": [{"id": "line", "question": "line", "owner": ("enum", ["human"]), "options": ["line"]}],
+    "sources?": ["line"],
+    "questions?": ["line"],
+}
+LIST_KEYS = ("constraints", "non_goals", "assumptions", "risks", "decisions", "sources", "questions")
+
+
+def die(msg: str) -> None:
+    print("strategy: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def usage(msg: str) -> int:
+    print("strategy: " + msg, file=sys.stderr)
+    return 2
+
+
+def refuse(problems: List[str]) -> None:
+    """Print every problem and exit 1 when there is one."""
+    for p in problems:
+        print("strategy: " + p, file=sys.stderr)
+    if problems:
+        sys.exit(1)
+
+
+def _no_constant(name: str) -> None:
+    raise ValueError("%s is not a JSON number; write a finite number" % name)
+
+
+def load(path: str, what: str) -> Any:
+    try:
+        with open(path) as fh:
+            return json.load(fh, parse_constant=_no_constant)
+    except OSError as exc:
+        die("cannot read the %s %s: %s" % (what, path, exc.strerror))
+    except ValueError as exc:
+        die("the %s %s is not JSON: %s" % (what, path, exc))
+    return None
+
+
+def check_facts(facts: Any, path: str) -> List[str]:
+    """Problems with the facts file; only config.max_options and next_skills are read."""
+    hint = "; re-run strategy-facts.sh, never edit the facts"
+    if not isinstance(facts, dict):
+        return ["the facts %s are not a strategy-facts.sh object%s" % (path, hint)]
+    if facts.get("schema") != FACTS_SCHEMA:
+        return ["the facts %s: facts.schema %s is not %s%s" % (path, json.dumps(facts.get("schema")),
+                                                              json.dumps(FACTS_SCHEMA), hint)]
+    v = facts.get("version")
+    if v != 1 or isinstance(v, bool):
+        return ["the facts %s: facts.version %s is not 1%s" % (path, json.dumps(v), hint)]
+    problems = []
+    cfg = facts.get("config")
+    mo = cfg.get("max_options") if isinstance(cfg, dict) else None
+    if not isinstance(mo, int) or isinstance(mo, bool) or not MAX_OPTIONS[0] <= mo <= MAX_OPTIONS[1]:
+        problems.append("the facts %s: facts.config.max_options %s is not a whole number from %d to %d; set "
+                        "strategy.max_options in the harness config%s" % (path, json.dumps(mo), MAX_OPTIONS[0],
+                                                                          MAX_OPTIONS[1], hint))
+    ns = facts.get("next_skills")
+    if not isinstance(ns, list) or not ns or any(not isinstance(s, str) or not s.strip() for s in ns):
+        problems.append("the facts %s: facts.next_skills is not a non-empty list of skill names%s" % (path, hint))
+    return problems
+
+
+def walk_forbidden(value: Any, path: str, out: List[str]) -> None:
+    """Rule-78 keys, renderer-owned keys and dates anywhere in the map."""
+    if isinstance(value, dict):
+        for key in sorted(value, key=str):
+            norm = re.sub(r"[\s_-]", "", str(key)).lower()
+            where = "%s.%s" % (path, key)
+            if path == "map" and key in RENDERER_KEYS:
+                out.append("%s: is written by the renderer, never by the planner; drop the key" % where)
+                continue
+            if norm in FORBIDDEN_KEYS:
+                out.append("%s: a %s key is a human decision (%s); drop the key, use the step's horizon"
+                           % (where, key, RULE78))
+                continue
+            walk_forbidden(value[key], where, out)
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            walk_forbidden(item, "%s[%d]" % (path, i), out)
+    elif isinstance(value, str):
+        m = DATE_RE.search(value)
+        if m:
+            out.append("%s: %s is a calendar date (%s); write a horizon (now, next, later) or a dependency instead"
+                       % (path, json.dumps(m.group(0)), RULE78))
+
+
+def check_shape(model: Any) -> List[str]:
+    """Version first and alone, then renderer-owned and rule-78 keys and dates, then the shape."""
+    if not isinstance(model, dict):
+        return ["map: expected an object, got %s (references/strategy-model.md)" % _shape_kind(model)]
+    for key, want in (("schema", SCHEMA), ("version", VERSION)):
+        got = model.get(key)
+        if key not in model or type(got) is not type(want) or got != want:
+            return ["map.%s: %s is not %s; write \"schema\": \"%s\", \"version\": %d (references/strategy-model.md)"
+                    % (key, json.dumps(got) if key in model else "missing", json.dumps(want), SCHEMA, VERSION)]
+    problems: List[str] = []
+    walk_forbidden(model, "map", problems)
+    if problems:
+        return problems
+    problems = shape_errors(model, MODEL_SHAPE, "map")
+    if problems:
+        return problems
+    if not SLUG_RE.match(model["slug"]):
+        problems.append("map.slug: %s is not a slug; write lower-case letters, digits and dashes (at most 63, "
+                        "starting with a letter or digit)" % json.dumps(model["slug"]))
+    if not model["end_state"]["success_criteria"]:
+        problems.append("map.end_state.success_criteria: empty; write at least one measurable criterion, or ask the "
+                        "user for one")
+    if not model["phases"]:
+        problems.append("map.phases: empty; write at least one phase with a step")
+    for p, ph in enumerate(model["phases"]):
+        if not ph["steps"]:
+            problems.append("map.phases[%d].steps: empty; give the phase a step or drop it" % p)
+        for s, st in enumerate(ph["steps"]):
+            if not st["exit_criteria"]:
+                problems.append("map.phases[%d].steps[%d].exit_criteria: empty; say how the step is known to be done"
+                                % (p, s))
+    for n, a in enumerate(model.get("assumptions") or []):
+        if a.get("test") is not None and not isinstance(a.get("test"), str):
+            problems.append("map.assumptions[%d].test: expected a step id or null, got %s" % (n, _shape_kind(a["test"])))
+    q = model.get("questions") or []
+    if len(q) > MAX_QUESTIONS:
+        problems.append("map.questions: %d questions; ask at most %d (move the rest to decisions)" % (len(q), MAX_QUESTIONS))
+    return problems
+
+
+def steps_of(model: Dict[str, Any]) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
+    """(path, step, phase) for every step, in model order."""
+    return [("map.phases[%d].steps[%d]" % (p, s), st, ph)
+            for p, ph in enumerate(model["phases"]) for s, st in enumerate(ph["steps"])]
+
+
+def check_ids(model: Dict[str, Any]) -> List[str]:
+    """Every id well formed and unique across the whole map; no id twice in a reference list."""
+    entries: List[Tuple[str, str]] = []
+    entries += [("map.end_state.success_criteria[%d].id" % n, c["id"])
+                for n, c in enumerate(model["end_state"]["success_criteria"])]
+    for key in ("assumptions", "options", "risks", "decisions"):
+        entries += [("map.%s[%d].id" % (key, n), e["id"]) for n, e in enumerate(model.get(key) or [])]
+    entries += [("map.phases[%d].id" % p, ph["id"]) for p, ph in enumerate(model["phases"])]
+    entries += [(w + ".id", st["id"]) for w, st, _ in steps_of(model)]
+    problems = []
+    seen: Dict[str, str] = {}
+    for where, i in entries:
+        if not ID_RE.match(i):
+            problems.append("%s: %s is not an id; write a letter then letters, digits or _.- (at most 40)"
+                            % (where, json.dumps(i)))
+        elif i in seen:
+            problems.append("%s: duplicate id %s (also %s); ids are unique across the map, rename one"
+                            % (where, json.dumps(i), seen[i]))
+        else:
+            seen[i] = where
+    for w, st, _ in steps_of(model):
+        for key in ("depends_on", "covers", "relies_on"):
+            vals = st.get(key) or []
+            for n, v in enumerate(vals):
+                if v in vals[:n]:
+                    problems.append("%s.%s[%d]: duplicate id %s in the list; name it once" % (w, key, n, json.dumps(v)))
+    return problems
+
+
+def find_cycle(deps: Dict[str, List[str]], order: List[str]) -> Optional[List[str]]:
+    """One dependency cycle as a list of ids (first id repeated at the end), or None; deterministic."""
+    state: Dict[str, int] = {}
+    stack: List[str] = []
+
+    def visit(n: str) -> Optional[List[str]]:
+        state[n] = 1
+        stack.append(n)
+        for d in deps[n]:
+            if state.get(d) == 1:
+                return stack[stack.index(d):] + [d]
+            if d not in state:
+                found = visit(d)
+                if found:
+                    return found
+        stack.pop()
+        state[n] = 2
+        return None
+
+    for n in order:
+        if n not in state:
+            found = visit(n)
+            if found:
+                return found
+    return None
+
+
+def ancestors(deps: Dict[str, List[str]], order: List[str]) -> Dict[str, Set[str]]:
+    """Every step's transitive dependencies (the graph is acyclic here)."""
+    memo: Dict[str, Set[str]] = {}
+
+    def anc(n: str) -> Set[str]:
+        if n not in memo:
+            out: Set[str] = set()
+            for d in deps[n]:
+                out.add(d)
+                out |= anc(d)
+            memo[n] = out
+        return memo[n]
+
+    for n in order:
+        anc(n)
+    return memo
+
+
+def check_graph(model: Dict[str, Any], facts: Dict[str, Any]) -> List[str]:
+    """References, the dependency graph and the coverage, assumption, skill and option rules."""
+    steps = steps_of(model)
+    order = [st["id"] for _, st, _ in steps]
+    step_ids = set(order)
+    crit = [c["id"] for c in model["end_state"]["success_criteria"]]
+    assume = {a["id"]: a for a in model.get("assumptions") or []}
+    known = ", ".join(order)
+    problems = []
+    for w, st, _ in steps:
+        for n, d in enumerate(st.get("depends_on") or []):
+            if d == st["id"]:
+                problems.append("%s.depends_on[%d]: step %s depends on itself; drop the entry" % (w, n, d))
+            elif d not in step_ids:
+                problems.append("%s.depends_on[%d]: %s is not a step id; depend on one of %s, or drop it"
+                                % (w, n, json.dumps(d), known))
+        for n, c in enumerate(st.get("covers") or []):
+            if c not in crit:
+                problems.append("%s.covers[%d]: %s is not a success criterion id; cover one of %s, or drop it"
+                                % (w, n, json.dumps(c), ", ".join(crit)))
+        for n, a in enumerate(st.get("relies_on") or []):
+            if a not in assume:
+                problems.append("%s.relies_on[%d]: %s is not an assumption id; add it to map.assumptions, or drop it"
+                                % (w, n, json.dumps(a)))
+    for n, a in enumerate(model.get("assumptions") or []):
+        t = a.get("test")
+        if t is not None and t not in step_ids:
+            problems.append("map.assumptions[%d].test: %s is not a step id; name the step that tests it (one of %s), "
+                            "or null" % (n, json.dumps(t), known))
+    for n, r in enumerate(model.get("risks") or []):
+        if r["step"] not in step_ids:
+            problems.append("map.risks[%d].step: %s is not a step id; link the risk to one of %s"
+                            % (n, json.dumps(r["step"]), known))
+    if problems:
+        return problems
+    deps = {st["id"]: list(st.get("depends_on") or []) for _, st, _ in steps}
+    cycle = find_cycle(deps, order)
+    if cycle:
+        return ["map.phases: the dependencies form a cycle (%s); break it by dropping one depends_on entry"
+                % " -> ".join(cycle)]
+    anc = ancestors(deps, order)
+    for n, c in enumerate(crit):
+        if not any(c in (st.get("covers") or []) for _, st, _ in steps):
+            problems.append("map.end_state.success_criteria[%d]: %s is covered by no step; add it to the covers of the "
+                            "step that achieves it, or add a step" % (n, c))
+    for n, a in enumerate(model.get("assumptions") or []):
+        if a["confidence"] != "low":
+            continue
+        relying = [st["id"] for _, st, _ in steps if a["id"] in (st.get("relies_on") or [])]
+        if not relying:
+            continue
+        t = a.get("test")
+        if t is None:
+            problems.append("map.assumptions[%d].test: %s has low confidence and steps %s rely on it, but no step "
+                            "tests it; add a spike step, name it in test and make the relying steps depend on it"
+                            % (n, a["id"], ", ".join(relying)))
+            continue
+        early = [s for s in relying if t not in anc[s]]
+        if early:
+            problems.append("map.assumptions[%d].test: the test step %s does not come before %s, which rel%s on the "
+                            "low-confidence %s; make %s depend on %s (directly or through another step)"
+                            % (n, t, ", ".join(early), "ies" if len(early) == 1 else "y", a["id"],
+                               ", ".join(early), t))
+    allowed = facts["next_skills"]
+    for w, st, _ in steps:
+        if st["next_skill"] not in allowed:
+            problems.append("%s.next_skill: %s is not in facts.next_skills; use one of %s (manual when no skill fits)"
+                            % (w, json.dumps(st["next_skill"]), ", ".join(allowed)))
+    opts = model["options"]
+    mo = facts["config"]["max_options"]
+    if not MAX_OPTIONS[0] <= len(opts) <= mo:
+        problems.append("map.options: %d option%s; compare from %d to %d paths (strategy.max_options is %d)"
+                        % (len(opts), "" if len(opts) == 1 else "s", MAX_OPTIONS[0], mo, mo))
+    rec = [o["id"] for o in opts if o["recommended"]]
+    if len(rec) != 1:
+        problems.append("map.options: %d recommended (%s); mark exactly one option recommended: true (the human "
+                        "chooses, the map recommends)" % (len(rec), ", ".join(rec) or "none"))
+    return problems
+
+
+def build(model: Dict[str, Any], rw: Any) -> Dict[str, Any]:
+    """The normalised map: texts stripped and rewritten, defaults filled, id lists sorted."""
+    def t(where: str, text: str) -> str:
+        return str(rw(where, text.strip()))
+
+    def tl(where: str, items: List[str]) -> List[str]:
+        return [t("%s[%d]" % (where, n), s) for n, s in enumerate(items)]
+
+    out: Dict[str, Any] = {"schema": SCHEMA, "version": VERSION, "slug": model["slug"],
+                           "goal": t("goal", model["goal"]), "current_state": t("current_state", model["current_state"])}
+    es = model["end_state"]
+    out["end_state"] = {"summary": t("end_state.summary", es["summary"]), "success_criteria": [
+        {"id": c["id"], "text": t("end_state.success_criteria[%d].text" % n, c["text"]),
+         "measure": t("end_state.success_criteria[%d].measure" % n, c["measure"])}
+        for n, c in enumerate(es["success_criteria"])]}
+    for key in ("constraints", "non_goals", "sources", "questions"):
+        out[key] = tl(key, model.get(key) or [])
+    out["assumptions"] = [{"id": a["id"], "text": t("assumptions[%d].text" % n, a["text"]),
+                           "confidence": a["confidence"], "test": a.get("test")}
+                          for n, a in enumerate(model.get("assumptions") or [])]
+    out["options"] = [{"id": o["id"], "title": t("options[%d].title" % n, o["title"]),
+                       "summary": t("options[%d].summary" % n, o["summary"]),
+                       "trade_offs": {k: tl("options[%d].trade_offs.%s" % (n, k), o["trade_offs"][k])
+                                      for k in ("pros", "cons")},
+                       "effort": o["effort"], "risk": o["risk"], "recommended": o["recommended"]}
+                      for n, o in enumerate(model["options"])]
+    phases = []
+    for p, ph in enumerate(model["phases"]):
+        steps = []
+        for s, st in enumerate(ph["steps"]):
+            w = "phases[%d].steps[%d]" % (p, s)
+            steps.append({"id": st["id"], "title": t(w + ".title", st["title"]),
+                          "deliverable": t(w + ".deliverable", st["deliverable"]),
+                          "exit_criteria": tl(w + ".exit_criteria", st["exit_criteria"]),
+                          "depends_on": sorted(st.get("depends_on") or []), "horizon": st.get("horizon", ph["horizon"]),
+                          "covers": sorted(st.get("covers") or []), "relies_on": sorted(st.get("relies_on") or []),
+                          "next_skill": st["next_skill"], "rationale": t(w + ".rationale", st["rationale"])})
+        phases.append({"id": ph["id"], "title": t("phases[%d].title" % p, ph["title"]), "horizon": ph["horizon"],
+                       "steps": steps})
+    out["phases"] = phases
+    out["risks"] = [{"id": r["id"], "text": t("risks[%d].text" % n, r["text"]), "likelihood": r["likelihood"],
+                     "impact": r["impact"], "mitigation": t("risks[%d].mitigation" % n, r["mitigation"]),
+                     "step": r["step"]} for n, r in enumerate(model.get("risks") or [])]
+    out["decisions"] = [{"id": d["id"], "question": t("decisions[%d].question" % n, d["question"]), "owner": "human",
+                         "options": tl("decisions[%d].options" % n, d["options"])}
+                        for n, d in enumerate(model.get("decisions") or [])]
+    return out
+
+
+def cell(text: Any) -> str:
+    """One Markdown table cell: one line, backslashes and pipes escaped (so `\\|` cannot end the cell)."""
+    return " ".join(str(text).split()).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def ids(items: List[str]) -> str:
+    return ", ".join(items) if items else "-"
+
+
+def skill_cell(name: str) -> str:
+    return "manual" if name == "manual" else "`/%s`" % name
+
+
+def path_map_section(result: Dict[str, Any]) -> List[str]:
+    """Hook for the layout and the Mermaid fallback of the path map (computed by the renderer); empty for now."""
+    return []
+
+
+def render_md(m: Dict[str, Any], date: Optional[str], rewrites: List[Tuple[str, str, str]]) -> Tuple[str, str]:
+    """strategy.md, and the same text without the rewrite list (the part checked for closing keywords)."""
+    steps = [(st, ph) for ph in m["phases"] for st in ph["steps"]]
+    lines = ["# Strategy map: %s" % m["slug"], ""]
+    lines += ["A draft: the human chooses the option and decides priorities, dates and commitments."]
+    if date:
+        lines += ["Drafted %s." % date]
+    lines += ["", "## Goal", "", m["goal"], "", "## Current state", "", m["current_state"], "",
+              "## End state", "", m["end_state"]["summary"], "", "### Success criteria", "",
+              "| id | criterion | measure | covered by |", "|---|---|---|---|"]
+    for c in m["end_state"]["success_criteria"]:
+        cov = [st["id"] for st, _ in steps if c["id"] in st["covers"]]
+        lines.append("| %s | %s | %s | %s |" % (c["id"], cell(c["text"]), cell(c["measure"]), ids(cov)))
+    lines.append("")
+    for key, head in (("constraints", "Constraints"), ("non_goals", "Non-goals")):
+        if m[key]:
+            lines += ["## %s" % head, ""] + ["- %s" % cell(x) for x in m[key]] + [""]
+    rec = [o for o in m["options"] if o["recommended"]][0]
+    lines += ["## Options", "", "| option | summary | effort | risk | pros | cons |", "|---|---|---|---|---|---|"]
+    for o in m["options"]:
+        name = "%s %s%s" % (o["id"], o["title"], " (recommended)" if o["recommended"] else "")
+        lines.append("| %s | %s | %s | %s | %s | %s |" % (
+            "**%s**" % cell(name) if o["recommended"] else cell(name), cell(o["summary"]), o["effort"], o["risk"],
+            cell("; ".join(o["trade_offs"]["pros"]) or "-"), cell("; ".join(o["trade_offs"]["cons"]) or "-")))
+    lines += ["", "Recommended: %s %s. The recommendation is the agent's; the choice is yours." % (
+        rec["id"], cell(rec["title"])), "", "## Phases and steps", ""]
+    for ph in m["phases"]:
+        lines += ["### %s %s (%s)" % (ph["id"], cell(ph["title"]), ph["horizon"]), "",
+                  "| step | title | deliverable | horizon | depends on | covers | relies on | exit criteria | next skill "
+                  "| rationale |", "|---|---|---|---|---|---|---|---|---|---|"]
+        for st in ph["steps"]:
+            lines.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                st["id"], cell(st["title"]), cell(st["deliverable"]), st["horizon"], ids(st["depends_on"]),
+                ids(st["covers"]), ids(st["relies_on"]), cell("; ".join(st["exit_criteria"])),
+                skill_cell(st["next_skill"]), cell(st["rationale"])))
+        lines.append("")
+    lines += path_map_section(m)
+    if m["risks"]:
+        lines += ["## Risks", "", "| id | risk | likelihood | impact | mitigation | step |", "|---|---|---|---|---|---|"]
+        lines += ["| %s | %s | %s | %s | %s | %s |" % (r["id"], cell(r["text"]), r["likelihood"], r["impact"],
+                                                       cell(r["mitigation"]), r["step"]) for r in m["risks"]]
+        lines.append("")
+    if m["assumptions"]:
+        lines += ["## Assumptions", "", "| id | assumption | confidence | test step | relied on by |",
+                  "|---|---|---|---|---|"]
+        for a in m["assumptions"]:
+            by = [st["id"] for st, _ in steps if a["id"] in st["relies_on"]]
+            lines.append("| %s | %s | %s | %s | %s |" % (a["id"], cell(a["text"]), a["confidence"],
+                                                         a["test"] or "-", ids(by)))
+        lines.append("")
+    if m["decisions"]:
+        lines += ["## Decisions for the human", "", "| id | question | options | owner |", "|---|---|---|---|"]
+        lines += ["| %s | %s | %s | human |" % (d["id"], cell(d["question"]), cell("; ".join(d["options"]) or "-"))
+                  for d in m["decisions"]]
+        lines.append("")
+    if m["questions"]:
+        lines += ["## Open questions", ""] + ["%d. %s" % (n, cell(q)) for n, q in enumerate(m["questions"], 1)] + [""]
+    if m["sources"]:
+        lines += ["## Sources", ""] + ["- %s" % cell(s) for s in m["sources"]] + [""]
+    now = [st for st, _ in steps if st["horizon"] == "now"]
+    lines += ["## Hand-off", ""]
+    if now:
+        lines += ["| step | deliverable | next skill |", "|---|---|---|"]
+        lines += ["| %s %s | %s | %s |" % (st["id"], cell(st["title"]), cell(st["deliverable"]),
+                                          skill_cell(st["next_skill"])) for st in now]
+        lines += ["", "These commands are printed, not run: each starts only after your yes, and each skill keeps "
+                  "its own gates.", ""]
+    else:
+        lines += ["No step is on the now horizon yet.", ""]
+    plain = list(lines)
+    if rewrites:
+        lines += ["## Notes", ""] + ["- Closing keyword rewritten in %s: `%s` -> `%s`." % r for r in rewrites] + [""]
+    tail = ["---", "", FOOTER, ""]
+    return "\n".join(lines + tail), "\n".join(plain + tail)
+
+
+def dump(result: Dict[str, Any]) -> str:
+    return json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def write_file(path: str, text: str) -> None:
+    """Write through a temporary file and a rename, so a symlink at PATH is replaced, never followed."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".strategy-")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def plan_save(store: str, slug: str, names: List[str]) -> Tuple[Optional[str], str]:
+    """(error, target directory) for --save; nothing is created here."""
+    if not SLUG_RE.match(slug):
+        return ("--slug %s is not a slug; pass lower-case letters, digits and dashes (at most 63, starting with a "
+                "letter or digit)" % json.dumps(slug)), ""
+    root = os.path.realpath(os.path.expanduser(store))
+    target = os.path.join(root, slug)
+    if os.path.islink(target):
+        return ("%s is a symlink; the map directory must be a real directory under the store %s: remove the link "
+                "or pass another --store" % (target, root)), ""
+    if os.path.exists(target) and not os.path.isdir(target):
+        return "%s exists and is not a directory; move it away or pass another --slug" % target, ""
+    if os.path.commonpath([root, os.path.realpath(target)]) != root:
+        return "%s resolves outside the store %s; pass another --store" % (target, root), ""
+    for name in names:
+        p = os.path.join(target, name)
+        if os.path.islink(p) or (os.path.exists(p) and os.path.dirname(os.path.realpath(p)) != target):
+            return ("%s is a symlink, so the write would leave the store %s; remove the link (the map files are "
+                    "regular files)" % (p, root)), ""
+        if os.path.exists(p) and not os.path.isfile(p):
+            return "%s exists and is not a file; move it away" % p, ""
+    return None, target
+
+
+def save(target: str, files: Dict[str, str]) -> str:
+    """Write the files into TARGET and keep the JSON as strategy.v<N>.json; returns the version file's path."""
+    os.makedirs(target, exist_ok=True)
+    for name, text in files.items():
+        write_file(os.path.join(target, name), text)
+    have = [int(m.group(1)) for m in (VERSION_FILE_RE.match(f) for f in os.listdir(target)) if m]
+    n = max(have) + 1 if have else 1
+    vpath = os.path.join(target, "strategy.v%d.json" % n)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(vpath, flags, 0o644)   # O_EXCL: a version file is never overwritten
+    with os.fdopen(fd, "w") as fh:
+        fh.write(files["strategy.json"])
+    return vpath
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="Validate a strategy map against the strategy facts and render it.")
+    ap.add_argument("--facts", required=True)
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--out-dir", help="write strategy.json and strategy.md here (under the system temp directory)")
+    ap.add_argument("--check", action="store_true",
+                    help="refuse a closing keyword in the map's text instead of rewriting it; alone, write nothing")
+    ap.add_argument("--date", help="YYYY-MM-DD: the only way a date reaches the output")
+    ap.add_argument("--save", action="store_true", help="write into STORE/SLUG/ and keep strategy.v<N>.json")
+    ap.add_argument("--store", help="the strategy directory (strategy.dir) for --save")
+    ap.add_argument("--slug", help="the map's slug for --save (equals map.slug)")
+    a = ap.parse_args(argv)
+    if not (a.check or a.out_dir or a.save):
+        return usage("nothing to do; pass --check, --out-dir DIR or --save --store STORE --slug SLUG")
+    if a.date is not None:
+        try:
+            ok = bool(DATE_ARG_RE.match(a.date)) and bool(datetime.date.fromisoformat(a.date))
+        except ValueError:
+            ok = False
+        if not ok:
+            return usage("--date %s is not a calendar date YYYY-MM-DD" % json.dumps(a.date))
+    if a.out_dir:
+        tmp_root = os.path.realpath(tempfile.gettempdir())
+        out_real = os.path.realpath(a.out_dir)
+        if os.path.commonpath([tmp_root, out_real]) != tmp_root or out_real == tmp_root:
+            return usage("--out-dir %s is not under the system temp directory %s; pass a scratch directory "
+                         "(SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % (a.out_dir, tmp_root))
+    names = ["strategy.json", "strategy.md"]
+    target = ""
+    if a.save:
+        if not a.store or not a.slug:
+            return usage("--save needs --store STORE (strategy.dir) and --slug SLUG")
+        err, target = plan_save(a.store, a.slug, names)
+        if err:
+            return usage(err)
+    elif a.store or a.slug:
+        return usage("--store and --slug go with --save")
+    facts = load(a.facts, "facts")
+    model = load(a.model, "map")
+    refuse(check_facts(facts, a.facts))
+    refuse(check_shape(model))
+    refuse(check_ids(model))
+    refuse(check_graph(model, facts))
+    if a.save and a.slug != model["slug"]:
+        return usage("--slug %s is not map.slug %s; pass --slug %s" % (a.slug, model["slug"], model["slug"]))
+    rw = Rewriter()
+    result = build(model, rw)
+    md, checked = render_md(result, a.date, rw.done)
+    left = CLOSING_RE.search(checked) or CLOSING_RE.search(json.dumps(result))
+    if left:
+        die("a closing keyword survived the rewrite (%s); report this as a renderer bug" % left.group(0))
+    if rw.done and a.check:
+        refuse(["%s: closing keyword %r; write the bare %s" % (w, old, new) for w, old, new in rw.done])
+    for w, old, new in rw.done:
+        print("strategy: rewritten: %s: closing keyword %r -> %s" % (w, old, new), file=sys.stderr)
+    # the files the renderer writes; the interactive strategy.html joins them here
+    files = {"strategy.json": dump(result), "strategy.md": md}
+    if a.out_dir:
+        os.makedirs(a.out_dir, exist_ok=True)
+        for name, text in files.items():
+            with open(os.path.join(a.out_dir, name), "w") as fh:
+                fh.write(text)
+        print(os.path.join(a.out_dir, "strategy.md"))
+    if a.save:
+        vpath = save(target, files)
+        print(os.path.join(target, "strategy.md"))
+        print(vpath)
+    if not (a.out_dir or a.save):
+        print("strategy: %s passes the checks (nothing written)" % model["slug"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
