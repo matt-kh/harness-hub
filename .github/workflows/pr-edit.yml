@@ -1,0 +1,65 @@
+name: pr-edit
+
+# Pull-request edits (title, description, base) land here instead of in ci.yml. A ci run started
+# by an edit would skip its test job, and the main ruleset reads a commit's newest ci run, so the
+# required test checks would go missing and the PR would turn unmergeable (#152). This workflow
+# has its own check suite, so it never hides ci's results.
+on:
+  pull_request:
+    types: [edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-edit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-body:
+    # The companion gate again, with the edited body (its markers and the issue reference). Not a
+    # required check: ci's required `gate` checked the body the PR had when its commits were pushed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Companion-file gate on the edited body
+        env:
+          # The body reaches the script through a file, never interpolated into this script.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          RANGE_BASE: ${{ github.event.pull_request.base.sha }}
+          RANGE_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_IS_DEFAULT: ${{ github.base_ref == github.event.repository.default_branch }}
+        run: |
+          printf '%s\n' "$PR_BODY" >"$RUNNER_TEMP/pr-body.txt"
+          args=(--ci --range "$RANGE_BASE..$RANGE_HEAD" --markers-file "$RUNNER_TEMP/pr-body.txt")
+          if [ "$BASE_IS_DEFAULT" = true ]; then args+=(--base-is-default); fi
+          tools/gate/companions.sh "${args[@]}"
+
+  retarget:
+    # A stack part retargeted to the default branch needs the full suite on its head commit: its
+    # earlier ci runs targeted a ticket branch and skipped the test job. Dispatch ci.yml on the
+    # head branch (workflow_dispatch runs every job, and its checks land on the head commit).
+    if: github.event.changes.base && github.base_ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch ci on the head branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$IS_FORK" = true ]; then
+            echo "::notice::fork pull request: ci cannot be dispatched on a fork branch; push a commit to run the full suite"
+            exit 0
+          fi
+          gh workflow run ci.yml --repo "$REPO" --ref "$HEAD_REF"
+          echo "dispatched ci.yml on $HEAD_REF"

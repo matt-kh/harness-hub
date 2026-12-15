@@ -205,13 +205,14 @@ ticket refs out of commit subjects; the `## Issue` mention carries the link). Su
   [<default>]` or `branches-ignore: ['**-sub-*']`."
 - `ci.mr_heavy_jobs` non-empty (stacked): "`<jobs>` run on every PR regardless of base, and
   every `stk sync` lease push re-runs them on each part. Recommended, **not implemented here**:
-  `if: (github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch) && (github.event.action != 'edited' || github.event.changes.base)`
+  `if: github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch`
   on them (`base_ref` is empty on `push` and `workflow_dispatch`, so the bare comparison would
-  skip them on the default branch too), plus `edited` in `on.pull_request.types` so a part
-  retargeted to the default branch runs them without a push. With `edited` as a trigger, give
-  body-only edits their own `concurrency` group (suffix
-  `${{ (github.event.action == 'edited' && !github.event.changes.base) && 'edit' || 'run' }}`),
-  or every PR-body rewrite cancels an in-progress full run. The stack's main PR then tests the
+  skip them on the default branch too). Do not add `edited` to that workflow's
+  `on.pull_request.types`: a description edit (every `stk sync` rewrites the main PR's Stack
+  table) would start a run that skips them, and a ruleset or branch protection reads the
+  commit's newest run, so required checks go missing. For a part retargeted to the default
+  branch, a separate workflow on `edited` that runs `gh workflow run <file> --ref <head branch>`
+  when `github.event.changes.base` is set gives it the full run. The stack's main PR then tests the
   integrated branch; `gh workflow run <file> --ref <sub branch>` runs a part on demand."
 - `ci.paths_filters` present: note which parts will skip which workflows.
 Never edit `.github/workflows/*` from this skill.
