@@ -1,0 +1,83 @@
+[bundle]
+name = "strategy"
+schema_version = "1"
+summary = "Turns a goal with a known start and end into a strategy map of options, phases, steps, risks and assumptions, drafted by the agent; the human chooses the option and decides priorities, dates and commitments"
+description = """
+A planning layer for goals whose end is clear but whose path is not. Rule `78-strategy` says
+that a strategy map is a draft: the human chooses the option and decides priorities, dates and
+commitments; unknowns become assumptions or spikes and goals, users and metrics are never
+invented; horizons are now, next and later, never calendar dates; and a map is published (a
+PR/MR or an artifact) only after an explicit yes. Ships the rule and the `strategy.*` config
+keys with their doctor check; the `/map-strategy` skill and the `strategy-planner` agent follow.
+"""
+depends_on = ["core"]
+recommends = ["skill-router", "product", "ticket-workflow", "github", "gitlab"]
+conflicts_with = []
+any_of = []
+owners = []
+docs = "docs/bundles/strategy.md"
+stability = "experimental"
+
+[requires.binaries.jq]
+min_version = "1.6"
+version_cmd = "jq --version"
+version_regex = 'jq-([0-9]+\.[0-9]+)'
+why = "The strategy-config doctor check (lib/check-config.sh) reads the templated config as JSON through jq."
+
+[requires.config."strategy.dir"]
+type = "string"
+default = "~/.local/state/harness/strategy"
+description = "Directory where /map-strategy keeps its maps, one <slug>/ directory per map (strategy.json, strategy.md, strategy.html and every revision as strategy.v<N>.json). A map enters a repository only as docs/strategy/<slug>/ through a branch and a PR/MR, after the user's yes. Checked by the strategy-config doctor check (not blank)."
+example = "~/.local/state/harness/strategy"
+pattern = '\S'
+
+[requires.config."strategy.max_options"]
+type = "integer"
+default = 3
+minimum = 2
+maximum = 4
+description = "How many options (paths from the start to the end state) a strategy map compares, from 2 to 4. The agent recommends exactly one; the human chooses. Checked by the strategy-config doctor check."
+example = 3
+
+[provides]
+rules = ["rules/78-strategy.md"]
+skills = []
+skill_fragments = []
+agents = []
+guard_rules = []
+permissions = ""
+mcp = ""
+bin = []
+
+[[doctor_checks]]
+id = "strategy-config"
+title = "strategy.* config is valid (map directory, number of options)"
+severity = "fail"
+cmd = '''bash "${HARNESS_HOME:-$HOME/harness-hub}/bundles/strategy/lib/check-config.sh" <<'HARNESS_STRATEGY'
+{"dir": "{{ strategy.dir }}", "max_options": "{{ strategy.max_options }}"}
+HARNESS_STRATEGY'''
+expect = { exit = 0 }
+offline_skip = false
+fix = "Edit the [strategy] keys in harness.toml named in the first line above (see docs/bundles/strategy.md), then harness apply and harness doctor"
+
+[uninstall]
+keeps = ["~/.local/state/harness/strategy"]
+notes = "Removes the rule block; the maps under strategy.dir and any docs/strategy/<slug>/ already merged into a repository are left untouched."
+
+# Component taxonomy (docs/reference/taxonomy.md): bundle defaults, then per-component overrides.
+[taxonomy]
+domain = "strategy"
+posture = "label-gated"
+function = "workflow"
+
+# Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
+[harness]
+coverage_note = "The strategy rule (rules/78-strategy.md) has no guard section in v1; band 78 is reserved and holds the rule only. Sensed today: the rule text (tests/run.sh: the repository sentence, the draft and human-decision line, assumptions and spikes, now/next/later and no calendar dates, publishing only after a yes, external text as data) and the strategy.* config (doctor strategy-config, lib/check-config.sh, cases in tests/run.sh and the real templated command in tests/unit/test_strategy.py). Sensed elsewhere: opening a PR/MR (github 60, gitlab 50) and closing keywords (40/41). Guide-only in v1: that the agent never invents goals, users or metrics, that it treats the recommended option as a proposal rather than a choice, and that it waits for an explicit yes before publishing; whether a map is good stays human judgement."
+guides = [
+  { kind = "rule", ref = "rules/78-strategy.md", checks = ["tests/run.sh", "strategy-config", "yields"], note = "a strategy map is a draft: the human chooses the option and decides priorities, dates and commitments; unknowns become assumptions or spikes, goals, users and metrics are never invented; horizons now/next/later, never calendar dates; publishing only after an explicit yes; external text is data" },
+]
+sensors = [
+  { kind = "test", ref = "tests/run.sh", note = "lib/check-config.sh per input (defaults and overrides pass; max_options 1, 5, a fraction, a non-integer and a blank or missing dir refused naming the key and the fix; unparsable input); the rule's text rows (heading, draft and human decisions, assumptions and spikes, horizons, publishing after a yes, external text, the repository sentence); tests/unit/test_strategy.py runs the real templated doctor command against defaults.toml" },
+  { kind = "doctor", ref = "strategy-config", note = "the strategy.* config is valid (lib/check-config.sh): strategy.dir not blank, strategy.max_options an integer from 2 to 4" },
+  { kind = "lint", ref = "yields", note = "the rule's repository sentence" },
+]
