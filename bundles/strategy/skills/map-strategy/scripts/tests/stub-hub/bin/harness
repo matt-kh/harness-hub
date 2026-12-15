@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Stub `harness` for the map-strategy suites: logs `harness <argv>` to $STUB_LOG and answers only
+# the read calls from fixtures/facts/cli/: `catalog --json --kind skill|agent` (catalog-<kind>.json,
+# exit $STUB_CATALOG_RC, default 0), `repo show --json` (repo-$STUB_REPO.json, default plain, exit
+# $STUB_REPO_RC, default 0), `lessons list --domain base|strategy --json` (lessons-<domain>.json)
+# and route-facts.sh's `lessons list --json` (lessons-list.json). A trailing `--config FILE` is
+# accepted. Any other command exits 64: a write the facts script must never make shows up in the
+# log and fails the suite.
+here=$(cd "$(dirname "$0")/../.." && pwd)
+cli="$here/fixtures/facts/cli"
+printf 'harness %s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+case "$*" in
+  *" --config "*) set -- "${@:1:$(($# - 2))}" ;;
+esac
+case "$*" in
+  "catalog --json --kind skill"|"catalog --json --kind agent")
+    rc=${STUB_CATALOG_RC:-0}
+    [ "$rc" = 0 ] && cat "$cli/catalog-$4.json"
+    exit "$rc" ;;
+  "repo show --json") cat "$cli/repo-${STUB_REPO:-plain}.json"; exit "${STUB_REPO_RC:-0}" ;;
+  "lessons list --domain base --json"|"lessons list --domain strategy --json") cat "$cli/lessons-$4.json" ;;
+  "lessons list --json") cat "$cli/lessons-list.json" ;;
+  *) exit 64 ;;
+esac

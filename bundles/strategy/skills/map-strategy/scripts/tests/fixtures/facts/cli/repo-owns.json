@@ -1,0 +1,30 @@
+{
+  "declaration": {
+    "root": "/home/u/src/owns",
+    "file": "/home/u/src/owns/.harness.toml",
+    "repo": {
+      "tracker": "jira"
+    },
+    "owns": {
+      "domains": [
+        "strategy"
+      ],
+      "components": []
+    },
+    "overrides": {},
+    "problems": []
+  },
+  "yielding": [
+    {
+      "id": "strategy/skills/map-strategy",
+      "reason": "domain strategy"
+    }
+  ],
+  "never": [
+    "core/guard.d/20-credentials",
+    "core/permissions"
+  ],
+  "collisions": [],
+  "overrides": [],
+  "warnings": []
+}

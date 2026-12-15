@@ -1,0 +1,28 @@
+[
+ {
+  "id": "base-001",
+  "status": "confirmed",
+  "scope": "domain",
+  "domain": "base",
+  "bundles": [],
+  "guide_ref": "",
+  "sensor_ref": "",
+  "source": "manual",
+  "created": "2026-10-01",
+  "updated": "2026-10-02",
+  "uses": 1,
+  "helped": 1,
+  "recurred": 0,
+  "recurred_objective": 0,
+  "candidate_edit": "",
+  "validation": "none",
+  "validated_at": "",
+  "validated_guard_id": "",
+  "situation": "choosing between two options that both fit",
+  "lesson": "ask which outcome the user wants first",
+  "evidence": [
+   "manual"
+  ],
+  "stale": false
+ }
+]

@@ -1,0 +1,2 @@
+{"_harness": {"bundles": ["core", "strategy"]},
+ "strategy": {"dir": "~/strategy", "max_options": 9}}
