@@ -60,6 +60,40 @@ Recommended: O1 Template plus bootstrap. The recommendation is the agent's; the 
 | S4 | Build the template | a template repository and its GitOps opt-in | next | S3 | SC1, SC3 | A1, A2 | a fresh repository passes the standard check; a sample service deploys | `/work-ticket` | Implements the recommended option. |
 | S5 | Onboard a pilot team | one team deployed through the template | later | S4 | SC1 | - | the pilot team deployed without a ticket | manual | Proves the end state with a real team. |
 
+## Path map
+
+Layers run left to right: goal, phases, steps by dependency, success criteria. Thick links are the critical path; dotted links show which criteria a step covers.
+
+```mermaid
+flowchart LR
+  _goal["Goal: Cut the time a new team needs to deploy its first s..."]
+  P1["P1 Prove the template (now)"]
+  P2["P2 Build and adopt (next)"]
+  S1["S1 Spike: interview two new teams"]
+  S2["S2 Write the PRD"]
+  S3["S3 Plan the epic"]
+  S4["S4 Build the template"]
+  S5["S5 Onboard a pilot team"]
+  SC1["SC1 A team deploys its first service without a ticket"]
+  SC2["SC2 The onboarding steps are documented in one place"]
+  SC3["SC3 Template repositories pass the standard checks"]
+  _goal --> P1
+  _goal --> P2
+  P1 --> S1
+  S1 ==> S2
+  S2 ==> S3
+  S2 -.-> SC2
+  S3 ==> S4
+  S4 ==> S5
+  S4 -.-> SC1
+  S4 -.-> SC3
+  S5 -.-> SC1
+  classDef critical stroke-width:3px
+  class S1,S2,S3,S4,S5 critical
+```
+
+Critical path: S1 → S2 → S3 → S4 → S5
+
 ## Risks
 
 | id | risk | likelihood | impact | mitigation | step |

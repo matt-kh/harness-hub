@@ -62,6 +62,175 @@
     "summary": "A new team creates a repository from a template and deploys a sample service without a platform-team ticket."
   },
   "goal": "Cut the time a new team needs to deploy its first service",
+  "layout": {
+    "critical_path": [
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5"
+    ],
+    "edges": [
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P1"
+      },
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P2"
+      },
+      {
+        "critical": false,
+        "from": "P1",
+        "kind": "phase",
+        "to": "S1"
+      },
+      {
+        "critical": true,
+        "from": "S1",
+        "kind": "depends",
+        "to": "S2"
+      },
+      {
+        "critical": true,
+        "from": "S2",
+        "kind": "depends",
+        "to": "S3"
+      },
+      {
+        "critical": false,
+        "from": "S2",
+        "kind": "covers",
+        "to": "SC2"
+      },
+      {
+        "critical": true,
+        "from": "S3",
+        "kind": "depends",
+        "to": "S4"
+      },
+      {
+        "critical": true,
+        "from": "S4",
+        "kind": "depends",
+        "to": "S5"
+      },
+      {
+        "critical": false,
+        "from": "S4",
+        "kind": "covers",
+        "to": "SC1"
+      },
+      {
+        "critical": false,
+        "from": "S4",
+        "kind": "covers",
+        "to": "SC3"
+      },
+      {
+        "critical": false,
+        "from": "S5",
+        "kind": "covers",
+        "to": "SC1"
+      }
+    ],
+    "height": 3,
+    "nodes": [
+      {
+        "id": "_goal",
+        "kind": "goal",
+        "layer": 0,
+        "order": 0,
+        "x": 0,
+        "y": 1
+      },
+      {
+        "id": "P1",
+        "kind": "phase",
+        "layer": 1,
+        "order": 0,
+        "x": 1,
+        "y": 0
+      },
+      {
+        "id": "P2",
+        "kind": "phase",
+        "layer": 1,
+        "order": 1,
+        "x": 1,
+        "y": 1
+      },
+      {
+        "id": "S1",
+        "kind": "step",
+        "layer": 2,
+        "order": 0,
+        "x": 2,
+        "y": 1
+      },
+      {
+        "id": "S2",
+        "kind": "step",
+        "layer": 3,
+        "order": 0,
+        "x": 3,
+        "y": 1
+      },
+      {
+        "id": "S3",
+        "kind": "step",
+        "layer": 4,
+        "order": 0,
+        "x": 4,
+        "y": 1
+      },
+      {
+        "id": "S4",
+        "kind": "step",
+        "layer": 5,
+        "order": 0,
+        "x": 5,
+        "y": 1
+      },
+      {
+        "id": "S5",
+        "kind": "step",
+        "layer": 6,
+        "order": 0,
+        "x": 6,
+        "y": 1
+      },
+      {
+        "id": "SC1",
+        "kind": "criterion",
+        "layer": 7,
+        "order": 0,
+        "x": 7,
+        "y": 0
+      },
+      {
+        "id": "SC2",
+        "kind": "criterion",
+        "layer": 7,
+        "order": 1,
+        "x": 7,
+        "y": 1
+      },
+      {
+        "id": "SC3",
+        "kind": "criterion",
+        "layer": 7,
+        "order": 2,
+        "x": 7,
+        "y": 2
+      }
+    ],
+    "width": 8
+  },
   "non_goals": [
     "Migrating existing services",
     "Multi-region deploys"

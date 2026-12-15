@@ -15,10 +15,13 @@ map.json     the map the planner wrote (references/strategy-model.md, "schema": 
 
 Writes (into DIR with --out-dir, into STORE/SLUG/ with --save; --check alone writes nothing):
   strategy.json      the normalised map: keys sorted, defaults filled (a step's horizon is its
-                     phase's, missing lists are []), id lists sorted, 2-space indent; it is a valid
-                     map again, so rendering it a second time gives the same bytes
+                     phase's, missing lists are []), id lists sorted, 2-space indent, plus the
+                     renderer's `layout` (the path map: layered nodes on an integer grid, edges and
+                     the critical path); it is a valid map again, so rendering it a second time
+                     gives the same bytes
   strategy.md        title, goal, current -> end state, success criteria, constraints and
                      non-goals, the options with the recommended one marked, phases and steps,
+                     the path map as a Mermaid flowchart with the critical path,
                      risks, assumptions, decisions for the human, open questions, sources and the
                      Hand-off table of now-horizon steps (commands printed, never run)
   strategy.vN.json   --save only: a copy of strategy.json, N one above the highest kept version;
@@ -31,7 +34,7 @@ both files carry no date or timestamp.
 
 Refused (exit 1, every line prefixed `strategy:`, nothing written): facts that are not
 strategy_facts 1 or whose config.max_options / next_skills are malformed; a map that is not
-strategy_model 1, or carries a renderer-owned key (layout), a Priority, Rank, due, deadline,
+strategy_model 1, or carries a layout that differs from the one the renderer computes, a Priority, Rank, due, deadline,
 milestone or date key at any depth, a date in any text, or the wrong shape; duplicate ids (ids
 are unique across the whole map); an unknown or self dependency, a dependency cycle; a covers,
 relies_on, test or risk step that names no such id; a success criterion no step covers; a
@@ -44,6 +47,7 @@ The renderer reads two files and writes at most three; it runs no command.
 """
 import argparse
 import datetime
+import fractions
 import json
 import os
 import re
@@ -181,7 +185,8 @@ VERSION_FILE_RE = re.compile(r"^strategy\.v([1-9][0-9]*)\.json$")
 # keys that name a human decision or a calendar (rule 78-strategy), compared lower-case without _ - and spaces
 FORBIDDEN_KEYS = ("priority", "rank", "due", "duedate", "deadline", "date", "dates", "milestone",
                   "fixversion", "fixversions", "eta", "targetdate", "startdate", "enddate")
-# keys the renderer owns: the planner never writes them
+# keys the renderer owns: the planner never writes them; a copy equal to what the renderer computes
+# (the normalised strategy.json read back) passes and is recomputed, anything else is refused
 RENDERER_KEYS = ("layout",)
 RULE78 = ("rule 78-strategy: horizons are now, next and later; dates, Priority and Rank stay human decisions")
 _MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
@@ -218,6 +223,7 @@ MODEL_SHAPE = {
     "decisions?": [{"id": "line", "question": "line", "owner": ("enum", ["human"]), "options": ["line"]}],
     "sources?": ["line"],
     "questions?": ["line"],
+    "layout?": "any",   # renderer output: accepted only when it equals the recomputed layout (check_layout)
 }
 LIST_KEYS = ("constraints", "non_goals", "assumptions", "risks", "decisions", "sources", "questions")
 
@@ -246,7 +252,7 @@ def _no_constant(name: str) -> None:
 
 def load(path: str, what: str) -> Any:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             return json.load(fh, parse_constant=_no_constant)
     except OSError as exc:
         die("cannot read the %s %s: %s" % (what, path, exc.strerror))
@@ -286,8 +292,7 @@ def walk_forbidden(value: Any, path: str, out: List[str]) -> None:
             norm = re.sub(r"[\s_-]", "", str(key)).lower()
             where = "%s.%s" % (path, key)
             if path == "map" and key in RENDERER_KEYS:
-                out.append("%s: is written by the renderer, never by the planner; drop the key" % where)
-                continue
+                continue   # renderer output, compared with the recomputed value in check_layout
             if norm in FORBIDDEN_KEYS:
                 out.append("%s: a %s key is a human decision (%s); drop the key, use the step's horizon"
                            % (where, key, RULE78))
@@ -565,9 +570,176 @@ def skill_cell(name: str) -> str:
     return "manual" if name == "manual" else "`/%s`" % name
 
 
+# ------------------------------------------------------------------ path map: layout and critical path
+# Pure functions over sorted inputs: every order below comes from id_key, never from a dict or a set.
+GOAL_ID = "_goal"   # never a planner id (ids start with a letter), so it cannot clash
+KINDS = ("goal", "phase", "step", "criterion")
+EDGE_KINDS = ("phase", "depends", "covers")
+SWEEPS = 4          # rounds of one down sweep and one up sweep of the barycentre ordering
+LABEL_MAX = 60      # characters of text in a Mermaid node label (the tables carry the full text)
+
+
+def id_key(i: str) -> Tuple[Tuple[Tuple[int, Any], ...], str]:
+    """Natural order of ids (digit runs compare as numbers: S2 < S10), then the id itself: a total order."""
+    return tuple((0, int(c)) if c.isdigit() else (1, c) for c in re.findall(r"\d+|\D+", i)), i
+
+
+def critical_path(steps: List[Tuple[str, List[str]]]) -> List[str]:
+    """The longest depends_on chain (most steps), first step first; among equally long chains the one
+    whose ids are smallest, compared id by id from the first step in id_key order."""
+    deps = dict(steps)
+    best: Dict[str, List[str]] = {}
+    for sid in topo_order([s for s, _ in steps], deps):
+        chain = [sid]
+        for d in sorted(deps[sid], key=id_key):
+            cand = best[d] + [sid]
+            if len(cand) > len(chain) or (len(cand) == len(chain) and seq_key(cand) < seq_key(chain)):
+                chain = cand
+        best[sid] = chain
+    out: List[str] = []
+    for sid in sorted(best, key=id_key):
+        c = best[sid]
+        if len(c) > len(out) or (len(c) == len(out) and seq_key(c) < seq_key(out)):
+            out = c
+    return out
+
+
+def seq_key(seq: List[str]) -> List[Tuple[Tuple[Tuple[int, Any], ...], str]]:
+    return [id_key(i) for i in seq]
+
+
+def topo_order(ids_: List[str], deps: Dict[str, List[str]]) -> List[str]:
+    """Kahn's order of an acyclic graph, the smallest ready id first (no recursion, deterministic)."""
+    users: Dict[str, List[str]] = {i: [] for i in ids_}
+    left = {i: len(deps[i]) for i in ids_}
+    for i in ids_:
+        for d in deps[i]:
+            users[d].append(i)
+    ready = sorted((i for i in ids_ if not left[i]), key=id_key)
+    out: List[str] = []
+    while ready:
+        n = ready.pop(0)
+        out.append(n)
+        for u in users[n]:
+            left[u] -= 1
+            if not left[u]:
+                ready.append(u)
+        ready.sort(key=id_key)
+    return out
+
+
+def compute_layout(m: Dict[str, Any]) -> Dict[str, Any]:
+    """The path map of a validated map: goal -> phases -> steps -> success criteria, layered and ordered."""
+    phases = sorted(m["phases"], key=lambda ph: id_key(ph["id"]))
+    steps = sorted(((st, ph["id"]) for ph in phases for st in ph["steps"]), key=lambda x: id_key(x[0]["id"]))
+    crits = sorted((c["id"] for c in m["end_state"]["success_criteria"]), key=id_key)
+    deps = {st["id"]: sorted(st.get("depends_on") or [], key=id_key) for st, _ in steps}
+    kind: Dict[str, str] = {GOAL_ID: "goal"}
+    edges: List[Tuple[str, str, str]] = []
+    for ph in phases:
+        kind[ph["id"]] = "phase"
+        edges.append((GOAL_ID, ph["id"], "phase"))
+    for st, pid in steps:
+        kind[st["id"]] = "step"
+        if not deps[st["id"]]:
+            edges.append((pid, st["id"], "phase"))
+        edges += [(d, st["id"], "depends") for d in deps[st["id"]]]
+        edges += [(st["id"], c, "covers") for c in sorted(st.get("covers") or [], key=id_key)]
+    for c in crits:
+        kind[c] = "criterion"
+    # layers: longest path from the goal; the criteria share the last layer (the end state)
+    layer: Dict[str, int] = {GOAL_ID: 0}
+    for ph in phases:
+        layer[ph["id"]] = 1
+    phase_of = {st["id"]: pid for st, pid in steps}
+    for sid in topo_order(sorted(deps, key=id_key), deps):
+        layer[sid] = max([layer[d] + 1 for d in deps[sid]] or [layer[phase_of[sid]] + 1])
+    last = max(layer.values()) + 1
+    for c in crits:
+        layer[c] = last
+    edges.sort(key=lambda e: (layer[e[0]], EDGE_KINDS.index(e[2]), id_key(e[0]), id_key(e[1])))
+    preds: Dict[str, List[str]] = {n: [] for n in kind}
+    succs: Dict[str, List[str]] = {n: [] for n in kind}
+    for a, b, _ in edges:
+        succs[a].append(b)
+        preds[b].append(a)
+    layers: List[List[str]] = [sorted((n for n in kind if layer[n] == L), key=id_key) for L in range(last + 1)]
+    order = {n: i for row in layers for i, n in enumerate(row)}
+
+    def sweep(rows: List[int], nbrs: Dict[str, List[str]]) -> None:
+        for L in rows:
+            def bary(n: str) -> fractions.Fraction:
+                near = [order[x] for x in nbrs[n]]
+                return fractions.Fraction(sum(near), len(near)) if near else fractions.Fraction(order[n])
+            keyed = sorted(((bary(n), id_key(n), n) for n in layers[L]), key=lambda t: (t[0], t[1]))
+            layers[L] = [n for _, _, n in keyed]
+            for i, n in enumerate(layers[L]):
+                order[n] = i
+
+    for _ in range(SWEEPS):
+        sweep(list(range(1, last + 1)), preds)
+        sweep(list(range(last - 1, -1, -1)), succs)
+    height = max(len(row) for row in layers)
+    crit = critical_path([(st["id"], deps[st["id"]]) for st, _ in steps])
+    on_path = set(zip(crit, crit[1:]))
+    nodes = [{"id": n, "kind": kind[n], "layer": L, "order": i, "x": L, "y": (height - len(row)) // 2 + i}
+             for L, row in enumerate(layers) for i, n in enumerate(row)]
+    return {"nodes": nodes,
+            "edges": [{"from": a, "to": b, "kind": k, "critical": k == "depends" and (a, b) in on_path}
+                      for a, b, k in edges],
+            "critical_path": crit, "width": last + 1, "height": height}
+
+
+def check_layout(model: Dict[str, Any], layout: Dict[str, Any]) -> List[str]:
+    """A layout in the input is renderer output read back: it passes only when it equals the recomputed one."""
+    if "layout" not in model or dump(model["layout"]) == dump(layout):
+        return []
+    return ["map.layout: differs from the layout the renderer computes; the layout is renderer output, never "
+            "planner input: drop the key (the renderer writes it)"]
+
+
+def mermaid_id(i: str) -> str:
+    """The node id as a Mermaid id: letters and digits kept, any other character as _XX (hex), and a
+    leading e escaped when the id would read as the keyword end; injective, so ids never merge (the
+    goal's _goal stays as it is: no planner id starts with _, nor does its Mermaid id but for _65nd)."""
+    if i == GOAL_ID:
+        return i   # the only id with a leading _; a planner id never starts with one once written
+    out = "".join(c if c.isascii() and c.isalnum() else "_%02X" % ord(c) for c in i)
+    return "_%02X%s" % (ord(out[0]), out[1:]) if out.lower() == "end" else out
+
+
+def mermaid_label(text: str) -> str:
+    """One quoted Mermaid label: shortened to LABEL_MAX characters, then every character that could end
+    the label or start markup written as a #NN; entity code (quotes, #, backticks, <, >, &)."""
+    text = " ".join(text.split())
+    if len(text) > LABEL_MAX:
+        text = text[:LABEL_MAX - 3].rstrip() + "..."
+    return '"%s"' % "".join("#%d;" % ord(c) if c in '"#`<>&' else c for c in text)
+
+
 def path_map_section(result: Dict[str, Any]) -> List[str]:
-    """Hook for the layout and the Mermaid fallback of the path map (computed by the renderer); empty for now."""
-    return []
+    """The path map as a Mermaid flowchart from the layout (critical edges thick), and the critical path."""
+    lay = result["layout"]
+    text: Dict[str, str] = {GOAL_ID: "Goal: " + result["goal"]}
+    for ph in result["phases"]:
+        text[ph["id"]] = "%s %s (%s)" % (ph["id"], ph["title"], ph["horizon"])
+        for st in ph["steps"]:
+            text[st["id"]] = "%s %s" % (st["id"], st["title"])
+    for c in result["end_state"]["success_criteria"]:
+        text[c["id"]] = "%s %s" % (c["id"], c["text"])
+    lines = ["## Path map", "", "Layers run left to right: goal, phases, steps by dependency, success criteria. "
+             "Thick links are the critical path; dotted links show which criteria a step covers.", "",
+             "```mermaid", "flowchart LR"]
+    for n in lay["nodes"]:
+        lines.append("  %s[%s]" % (mermaid_id(n["id"]), mermaid_label(text[n["id"]])))
+    arrow = {"phase": "-->", "depends": "-->", "covers": "-.->"}
+    for e in lay["edges"]:
+        lines.append("  %s %s %s" % (mermaid_id(e["from"]), "==>" if e["critical"] else arrow[e["kind"]],
+                                     mermaid_id(e["to"])))
+    lines += ["  classDef critical stroke-width:3px",
+              "  class %s critical" % ",".join(mermaid_id(i) for i in lay["critical_path"]), "```", "",
+              "Critical path: %s" % " → ".join(lay["critical_path"]), ""]
+    return lines
 
 
 def render_md(m: Dict[str, Any], date: Optional[str], rewrites: List[Tuple[str, str, str]]) -> Tuple[str, str]:
@@ -654,7 +826,7 @@ def write_file(path: str, text: str) -> None:
     """Write through a temporary file and a rename, so a symlink at PATH is replaced, never followed."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".strategy-")
     try:
-        with os.fdopen(fd, "w") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
         os.replace(tmp, path)
     except BaseException:
@@ -697,7 +869,7 @@ def save(target: str, files: Dict[str, str]) -> str:
     vpath = os.path.join(target, "strategy.v%d.json" % n)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(vpath, flags, 0o644)   # O_EXCL: a version file is never overwritten
-    with os.fdopen(fd, "w") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(files["strategy.json"])
     return vpath
 
@@ -749,6 +921,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return usage("--slug %s is not map.slug %s; pass --slug %s" % (a.slug, model["slug"], model["slug"]))
     rw = Rewriter()
     result = build(model, rw)
+    result["layout"] = compute_layout(result)
+    refuse(check_layout(model, result["layout"]))
     md, checked = render_md(result, a.date, rw.done)
     left = CLOSING_RE.search(checked) or CLOSING_RE.search(json.dumps(result))
     if left:
@@ -762,7 +936,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.out_dir:
         os.makedirs(a.out_dir, exist_ok=True)
         for name, text in files.items():
-            with open(os.path.join(a.out_dir, name), "w") as fh:
+            with open(os.path.join(a.out_dir, name), "w", encoding="utf-8") as fh:
                 fh.write(text)
         print(os.path.join(a.out_dir, "strategy.md"))
     if a.save:

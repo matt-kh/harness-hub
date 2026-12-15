@@ -1,0 +1,113 @@
+{
+  "schema": "strategy_model",
+  "version": 1,
+  "slug": "layout-diamond",
+  "goal": "Let finance export invoices as CSV",
+  "current_state": "Finance copies invoice totals by hand from the web view.",
+  "end_state": {
+    "summary": "Finance downloads a CSV of any month's invoices from the web view.",
+    "success_criteria": [
+      {
+        "id": "SC1",
+        "text": "Criterion SC1 holds",
+        "measure": "checked by hand"
+      }
+    ]
+  },
+  "options": [
+    {
+      "id": "O1",
+      "title": "CSV button in the web view",
+      "summary": "Add an export button that streams CSV.",
+      "trade_offs": {
+        "pros": [
+          "small change"
+        ],
+        "cons": [
+          "no scheduling"
+        ]
+      },
+      "effort": "S",
+      "risk": "low",
+      "recommended": true
+    },
+    {
+      "id": "O2",
+      "title": "Nightly export job",
+      "summary": "Write a CSV to shared storage every night.",
+      "trade_offs": {
+        "pros": [
+          "no clicks"
+        ],
+        "cons": [
+          "new job to run"
+        ]
+      },
+      "effort": "M",
+      "risk": "medium",
+      "recommended": false
+    }
+  ],
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Phase P1",
+      "horizon": "now",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Step S1",
+          "deliverable": "the S1 deliverable",
+          "exit_criteria": [
+            "S1 done"
+          ],
+          "next_skill": "manual",
+          "rationale": "Part of the path."
+        },
+        {
+          "id": "S2",
+          "title": "Step S2",
+          "deliverable": "the S2 deliverable",
+          "exit_criteria": [
+            "S2 done"
+          ],
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "depends_on": [
+            "S1"
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "Step S3",
+          "deliverable": "the S3 deliverable",
+          "exit_criteria": [
+            "S3 done"
+          ],
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "depends_on": [
+            "S1"
+          ]
+        },
+        {
+          "id": "S4",
+          "title": "Step S4",
+          "deliverable": "the S4 deliverable",
+          "exit_criteria": [
+            "S4 done"
+          ],
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "depends_on": [
+            "S3",
+            "S2"
+          ],
+          "covers": [
+            "SC1"
+          ]
+        }
+      ]
+    }
+  ]
+}

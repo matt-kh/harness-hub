@@ -51,6 +51,35 @@ Recommended: O3 Button plus monthly mail. The recommendation is the agent's; the
 | S3 | Spike: mail a test CSV | a test mail with a month's CSV attached | next | S2 | - | - | the relay delivered the attachment | manual | A1 has low confidence. |
 | S4 | Schedule the monthly mail | a PR with the monthly job | next | S3 | SC2 | A1 | finance received a test month | `/work-ticket` | Delivers the scheduled half of the option. |
 
+## Path map
+
+Layers run left to right: goal, phases, steps by dependency, success criteria. Thick links are the critical path; dotted links show which criteria a step covers.
+
+```mermaid
+flowchart LR
+  _goal["Goal: Let finance export invoices as CSV"]
+  P1["P1 Ship the export (now)"]
+  P2["P2 Monthly mail (next)"]
+  S1["S1 Ticket the export"]
+  S2["S2 Build the button"]
+  S3["S3 Spike: mail a test CSV"]
+  S4["S4 Schedule the monthly mail"]
+  SC1["SC1 A month's invoices download as one CSV"]
+  SC2["SC2 The monthly CSV arrives without a click"]
+  _goal --> P1
+  _goal --> P2
+  P1 --> S1
+  S1 ==> S2
+  S2 ==> S3
+  S2 -.-> SC1
+  S3 ==> S4
+  S4 -.-> SC2
+  classDef critical stroke-width:3px
+  class S1,S2,S3,S4 critical
+```
+
+Critical path: S1 → S2 → S3 → S4
+
 ## Risks
 
 | id | risk | likelihood | impact | mitigation | step |

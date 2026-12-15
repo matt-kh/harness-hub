@@ -68,6 +68,7 @@ srun minimal  "$SMIN"
 srun full     "$SFULL"
 srun revision "$SREV"
 srun dated    "$SMIN" --date 2026-01-31
+for n in linear diamond disconnected fanout tie; do srun "layout-$n" "$SF/layout-$n.json"; done
 D="$tmp/srender"
 grep -qF '| **O1 Template plus bootstrap (recommended)** |' "$D/full/strategy.md" && grep -qF 'Recommended: O1 Template plus bootstrap.' "$D/full/strategy.md"
 ok $? "render: the recommended option is marked"
@@ -88,7 +89,7 @@ ok $? "render: an @mention is written as code"
 srender --facts "$SFACTS" --model "$SFULL" --out-dir "$tmp/srender/full-2" --check > /dev/null 2>&1
 cmp -s "$D/full/strategy.md" "$tmp/srender/full-2/strategy.md" && cmp -s "$D/full/strategy.json" "$tmp/srender/full-2/strategy.json"
 ok $? "render: two runs give identical bytes"
-for m in minimal full revision; do
+for m in minimal full revision layout-linear layout-diamond layout-disconnected layout-fanout layout-tie; do
   srender --facts "$SFACTS" --model "$D/$m/strategy.json" --out-dir "$tmp/srender/$m-again" --check > /dev/null 2>&1 \
     && cmp -s "$D/$m/strategy.json" "$tmp/srender/$m-again/strategy.json" && cmp -s "$D/$m/strategy.md" "$tmp/srender/$m-again/strategy.md"
   ok $? "render: the normalised $m strategy.json is a valid map and renders to the same bytes"
@@ -106,6 +107,125 @@ ok $? "render: four options pass when strategy.max_options is 4"
 srender --facts "$SFACTS" --model "$(smk '.assumptions = [{"id": "A1", "text": "Finance reads CSV", "confidence": "low", "test": null}]' unrelied)" --check > /dev/null 2>&1
 ok $? "render: a low-confidence assumption no step relies on needs no test step"
 
+# ------------------------------------------------------------------ path map: layout, critical path, Mermaid
+# slay NAME CRITICAL-PATH: the layout of render NAME has integer coordinates, one node per cell inside
+# width x height, every edge from a lower to a higher layer, the hand-computed critical path, its
+# consecutive depends edges (and only those) critical, and the matching line in strategy.md
+slay() {
+  local j="$D/$1/strategy.json" want=$2
+  jq -e --argjson want "$want" '.layout as $l | ($l.nodes | map({key: .id, value: .layer}) | from_entries) as $L
+    | all($l.nodes[]; [.x, .y, .layer, .order] | all(type == "number" and . == floor and . >= 0))
+    and ([$l.nodes[] | [.x, .y]] | unique | length) == ($l.nodes | length)
+    and all($l.nodes[]; .x < $l.width and .y < $l.height and .x == .layer)
+    and all($l.edges[]; $L[.from] < $L[.to])
+    and $l.critical_path == $want
+    and [$l.edges[] | select(.critical) | [.from, .to]] == [range(0; ($want | length) - 1) as $i | [$want[$i], $want[$i + 1]]]
+    and all($l.edges[] | select(.critical); .kind == "depends")' "$j" > /dev/null \
+    && grep -qxF "Critical path: $(jq -r '.layout.critical_path | join(" → ")' "$j")" "$D/$1/strategy.md"
+  ok $? "render: $1 layout has integer unique cells, forward edges and the critical path $want"
+}
+slay full                '["S1","S2","S3","S4","S5"]'
+slay layout-linear       '["S1","S2","S3","S4"]'
+slay layout-diamond      '["S1","S2","S4"]'
+slay layout-disconnected '["S3","S4","S5"]'
+slay layout-fanout       '["S1","S2"]'
+slay layout-tie          '["S9","S13","S14"]'
+jq -e '[.layout.nodes[] | select(.id == "S2" or .id == "S3") | .layer] == [3, 3] and (.layout.nodes[] | select(.id == "S4") | .layer) == 4' "$D/layout-diamond/strategy.json" > /dev/null
+ok $? "render: the diamond's two branches share a layer and the join comes after both"
+jq -e '([.layout.nodes[] | select(.kind == "step" and .layer == 3)] | length) == 8 and .layout.height == 8' "$D/layout-fanout/strategy.json" > /dev/null
+ok $? "render: the fan-out's eight dependents share one layer and set the height"
+jq -e '[.layout.edges[] | select(.kind == "phase" and (.from == "P1" or .from == "P2")) | [.from, .to]] == [["P1","S1"],["P2","S3"]]' "$D/layout-disconnected/strategy.json" > /dev/null
+ok $? "render: each phase's root steps hang off the phase"
+jq -e '[.layout.nodes[] | select(.kind == "criterion") | .layer] | unique == [5]' "$D/layout-disconnected/strategy.json" > /dev/null
+ok $? "render: the success criteria share the last layer"
+grep -qxF '  S9 ==> S13' "$D/layout-tie/strategy.md" && grep -qxF '  S10 --> S11' "$D/layout-tie/strategy.md" && grep -qxF '  S14 -.-> SC2' "$D/layout-tie/strategy.md" \
+  && grep -qxF '  class S9,S13,S14 critical' "$D/layout-tie/strategy.md" && grep -qxF '```mermaid' "$D/layout-tie/strategy.md"
+ok $? "render: the Mermaid fallback marks the critical edges thick, covers dotted, critical nodes classed"
+# determinism: shuffled keys and lists, two hash seeds
+cat > "$tmp/shuffle.py" <<'PY'
+import json, random, sys
+mode, seed, src = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+rnd = random.Random(seed)
+def keys(v):
+    if isinstance(v, dict):
+        ks = list(v); rnd.shuffle(ks)
+        return {k: keys(v[k]) for k in ks}
+    if isinstance(v, list):
+        return [keys(x) for x in v]
+    return v
+m = json.load(open(src))
+m.pop("layout", None)
+for ph in m["phases"]:
+    for st in ph["steps"]:
+        for k in ("depends_on", "covers", "relies_on"):
+            if st.get(k):
+                rnd.shuffle(st[k])
+if mode == "all":
+    rnd.shuffle(m["phases"])
+    for ph in m["phases"]:
+        rnd.shuffle(ph["steps"])
+    rnd.shuffle(m["end_state"]["success_criteria"])
+json.dump(keys(m), sys.stdout, indent=1)
+PY
+for m in full layout-tie layout-fanout; do
+  python3 "$tmp/shuffle.py" keys 7 "$SF/$m.json" > "$tmp/shk-$m.json"
+  python3 "$tmp/shuffle.py" all 11 "$SF/$m.json" > "$tmp/sha-$m.json"
+  srender --facts "$SFACTS" --model "$tmp/shk-$m.json" --out-dir "$tmp/srender/shk-$m" --check > /dev/null 2>&1 \
+    && cmp -s "$D/$m/strategy.json" "$tmp/srender/shk-$m/strategy.json" && cmp -s "$D/$m/strategy.md" "$tmp/srender/shk-$m/strategy.md"
+  ok $? "render: $m with dict keys and reference lists shuffled gives byte-identical strategy.json and strategy.md"
+  srender --facts "$SFACTS" --model "$tmp/sha-$m.json" --out-dir "$tmp/srender/sha-$m" --check > /dev/null 2>&1 \
+    && ! cmp -s "$tmp/shk-$m.json" "$tmp/sha-$m.json" \
+    && cmp -s <(jq .layout "$D/$m/strategy.json") <(jq .layout "$tmp/srender/sha-$m/strategy.json") \
+    && cmp -s <(sed -n '/^## Path map/,/^Critical path:/p' "$D/$m/strategy.md") <(sed -n '/^## Path map/,/^Critical path:/p' "$tmp/srender/sha-$m/strategy.md")
+  ok $? "render: $m with phases, steps and criteria shuffled too gives a byte-identical layout and path map"
+  PYTHONHASHSEED=1 srender --facts "$SFACTS" --model "$SF/$m.json" --out-dir "$tmp/srender/seed1-$m" --check > /dev/null 2>&1 \
+    && PYTHONHASHSEED=4242 srender --facts "$SFACTS" --model "$SF/$m.json" --out-dir "$tmp/srender/seed2-$m" --check > /dev/null 2>&1 \
+    && cmp -s "$tmp/srender/seed1-$m/strategy.json" "$tmp/srender/seed2-$m/strategy.json" \
+    && cmp -s "$tmp/srender/seed1-$m/strategy.md" "$tmp/srender/seed2-$m/strategy.md" && cmp -s "$D/$m/strategy.json" "$tmp/srender/seed1-$m/strategy.json"
+  ok $? "render: $m renders to identical bytes under PYTHONHASHSEED 1 and 4242"
+done
+# Mermaid labels and ids: quotes, brackets, pipes, backticks and # stay inside one label; ids that are
+# not plain letters and digits, or read as the keyword end, are escaped
+SML=$(smk '.phases[0].steps[0].title = "Say \"hi\" [now] | a|b `code` #1 <b>&" | .phases[0].steps[0].id = "end" | .phases[0].steps[1].id = "S.2-x" | .phases[0].steps[1].depends_on = ["end"]' mlabel)
+srender --facts "$SFACTS" --model "$SML" --out-dir "$tmp/srender/mlabel" --check > /dev/null 2>&1
+ok $? "render: a map with Mermaid-hostile labels and ids renders"
+ML="$tmp/srender/mlabel/strategy.md"
+grep -qxF '  _65nd["end Say #34;hi#34; [now] | a|b #96;code#96; #35;1 #60;b#62;#38;"]' "$ML" \
+  && [ "$(sed -n '/^```mermaid$/,/^```$/p' "$ML" | grep -c 'Say')" = 1 ] \
+  && [ "$(sed -n '/^```mermaid$/,/^```$/p' "$ML" | grep '^  [A-Za-z0-9_]*\[' | grep -vc '^  [A-Za-z0-9_]*\["[^"]*"\]$')" = 0 ] \
+  && grep -qxF '  S_2E2_2Dx["S.2-x Build the button"]' "$ML" && grep -qxF '  _65nd ==> S_2E2_2Dx' "$ML" \
+  && grep -qxF 'Critical path: end → S.2-x' "$ML"
+ok $? "render: a Mermaid label with quotes, brackets, a pipe, backticks and # stays one node; odd ids are escaped"
+# a 200-step synthetic map renders in about two seconds
+cat > "$tmp/big.py" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+phases = []
+for p in range(4):
+    steps = []
+    for k in range(50):
+        n = p * 50 + k + 1
+        deps = ["S%d" % (n - 1)] if n > 1 and n % 10 != 1 else []
+        deps += ["S%d" % (n - 7)] if n > 7 and n % 3 == 0 else []
+        steps.append({"id": "S%d" % n, "title": "Step %d" % n, "deliverable": "d", "exit_criteria": ["done"],
+                      "depends_on": deps, "covers": ["SC1"] if n == 200 else [], "next_skill": "manual",
+                      "rationale": "r"})
+    phases.append({"id": "P%d" % (p + 1), "title": "Phase %d" % (p + 1), "horizon": "later", "steps": steps})
+m["phases"] = phases
+json.dump(m, sys.stdout)
+PY
+python3 "$tmp/big.py" "$SMIN" > "$tmp/big.json"
+python3 - "$SPY" "$SR" "$SFACTS" "$tmp/big.json" "$tmp/srender/big" <<'PY'
+import subprocess, sys, time
+t = time.time()
+r = subprocess.run([sys.argv[1], sys.argv[2], "--facts", sys.argv[3], "--model", sys.argv[4], "--out-dir", sys.argv[5],
+                    "--check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+sys.exit(0 if r.returncode == 0 and time.time() - t < 2.0 else 1)
+PY
+ok $? "render: a 200-step map renders in under 2 s"
+jq -e '(.layout.nodes | length) == 206 and ([.layout.nodes[] | [.x, .y]] | unique | length) == 206' "$tmp/srender/big/strategy.json" > /dev/null
+ok $? "render: the 200-step map places 206 nodes in distinct cells"
+
 # ------------------------------------------------------------------ refusals (exit 1, nothing written)
 # version
 snok schema-wrong     'map\.schema: "strategy" is not "strategy_model"' "$(smk '.schema = "strategy"' sch)"
@@ -114,7 +234,10 @@ snok version-2        'map\.version: 2 is not 1; write "schema": "strategy_model
 snok version-string   'map\.version: "1" is not 1' "$(smk '.version = "1"' vs)"
 snok not-object       'map: expected an object, got list' "$(smk '[.]' arr)"
 # renderer-owned keys
-snok layout           'map\.layout: is written by the renderer, never by the planner; drop the key' "$(smk '.layout = {"nodes": []}' lay)"
+snok layout           'map\.layout: differs from the layout the renderer computes; the layout is renderer output, never planner input: drop the key' "$(smk '.layout = {"nodes": []}' lay)"
+snok layout-moved     'map\.layout: differs from the layout the renderer computes' "$(smk '.layout.nodes[1].y = 7' laym "$D/full/strategy.json")"
+snok layout-critical  'map\.layout: differs from the layout the renderer computes' "$(smk '.layout.critical_path = ["S1"]' layc "$D/full/strategy.json")"
+snok layout-int       'map\.layout: differs from the layout the renderer computes' "$(smk '.layout.edges[0].critical = 0' layi "$D/full/strategy.json")"
 # rule 78: Priority / Rank / due keys at any depth, dates in text
 snok priority-deep    'map\.phases\[0\]\.steps\[1\]\.priority: a priority key is a human decision \(rule 78-strategy' "$(smk '.phases[0].steps[1].priority = "high"' pri)"
 snok rank-top         'map\.Rank: a Rank key is a human decision' "$(smk '.Rank = 1' rank)"

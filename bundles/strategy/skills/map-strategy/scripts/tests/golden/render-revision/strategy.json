@@ -36,6 +36,140 @@
     "summary": "Finance downloads a CSV of any month's invoices from the web view, and receives one by mail each month."
   },
   "goal": "Let finance export invoices as CSV",
+  "layout": {
+    "critical_path": [
+      "S1",
+      "S2",
+      "S3",
+      "S4"
+    ],
+    "edges": [
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P1"
+      },
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P2"
+      },
+      {
+        "critical": false,
+        "from": "P1",
+        "kind": "phase",
+        "to": "S1"
+      },
+      {
+        "critical": true,
+        "from": "S1",
+        "kind": "depends",
+        "to": "S2"
+      },
+      {
+        "critical": true,
+        "from": "S2",
+        "kind": "depends",
+        "to": "S3"
+      },
+      {
+        "critical": false,
+        "from": "S2",
+        "kind": "covers",
+        "to": "SC1"
+      },
+      {
+        "critical": true,
+        "from": "S3",
+        "kind": "depends",
+        "to": "S4"
+      },
+      {
+        "critical": false,
+        "from": "S4",
+        "kind": "covers",
+        "to": "SC2"
+      }
+    ],
+    "height": 2,
+    "nodes": [
+      {
+        "id": "_goal",
+        "kind": "goal",
+        "layer": 0,
+        "order": 0,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "P1",
+        "kind": "phase",
+        "layer": 1,
+        "order": 0,
+        "x": 1,
+        "y": 0
+      },
+      {
+        "id": "P2",
+        "kind": "phase",
+        "layer": 1,
+        "order": 1,
+        "x": 1,
+        "y": 1
+      },
+      {
+        "id": "S1",
+        "kind": "step",
+        "layer": 2,
+        "order": 0,
+        "x": 2,
+        "y": 0
+      },
+      {
+        "id": "S2",
+        "kind": "step",
+        "layer": 3,
+        "order": 0,
+        "x": 3,
+        "y": 0
+      },
+      {
+        "id": "S3",
+        "kind": "step",
+        "layer": 4,
+        "order": 0,
+        "x": 4,
+        "y": 0
+      },
+      {
+        "id": "S4",
+        "kind": "step",
+        "layer": 5,
+        "order": 0,
+        "x": 5,
+        "y": 0
+      },
+      {
+        "id": "SC1",
+        "kind": "criterion",
+        "layer": 6,
+        "order": 0,
+        "x": 6,
+        "y": 0
+      },
+      {
+        "id": "SC2",
+        "kind": "criterion",
+        "layer": 6,
+        "order": 1,
+        "x": 6,
+        "y": 1
+      }
+    ],
+    "width": 7
+  },
   "non_goals": [
     "PDF exports"
   ],
