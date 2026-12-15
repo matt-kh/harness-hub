@@ -244,10 +244,17 @@ prints every one between your applied version and the new one.
     redactor plus an AWS layer that masks Secrets Manager `SecretString`/`SecretBinary`, SSM
     `Value` (unless `Type` is `String`/`StringList`; a missing `Type` is masked), KMS
     `Plaintext`/`PrivateKeyPlaintext`, EC2 `PasswordData` and `UserData`, CloudFormation
-    `ParameterValue`/`ResolvedValue` and the Lambda, ECS/Batch, App Runner and CodeBuild
-    environment variables, keeping keys and structure. It fails closed: anything but a JSON
-    object or an array of objects prints only `<N bytes redacted: …>`. `--text` is the core
-    free-text redactor for logs and is never accepted by the guard as a secret gate.
+    `ParameterValue`/`ResolvedValue`/`OutputValue`, the Lambda, ECS/Batch (also on EKS),
+    App Runner, CodeBuild (also exported) and Amplify environment variables, VPN
+    `PreSharedKey` and `CustomerGatewayConfiguration`, CloudFront origin `HeaderValue`, Cloud
+    Control `Properties`, MSK Connect worker and connector configuration, EventBridge
+    connection parameter values, Proton output values, IVS stream keys, IAM virtual MFA seeds
+    and a few bearer URLs, keeping keys and structure; then it masks token shapes (access key
+    ids `AKIA`/`ASIA`, JWTs, PEM keys, URL credentials, presigned-URL signatures) in every
+    string left. It fails closed: anything but a JSON object or an array of objects, or a
+    document it cannot handle (too deep, an odd shape), prints only `<N bytes redacted: …>`.
+    `--text` is the core free-text redactor for logs and is never accepted by the guard as a
+    secret gate.
     `references/secrets.md` lists the credential-printing commands, the secret-value and
     env-carrying reads and the secret-minting changes the guard section will quote.
   - Guard section `27-aws` and the rule `27-aws.md` (first piece). A quote-aware walker reads
@@ -333,7 +340,16 @@ prints every one between your applied version and the new one.
       dynamic, which also makes a glob service, operation or command word unreadable), jq
       filters naming `ENV` or a `$` before a blank, and a generated list of secret-bearing
       reads (sensitive members in the AWS CLI models) unless piped as JSON into bare
-      `awsx redact`. The allow is
+      `awsx redact` **and** on the redact-proven list `aws_redok`. The redactor masks by key
+      and shape, not by meaning, so piping alone proved nothing (358 of the 480 reads still
+      printed a sensitive field through it, among them VPN pre-shared keys). The dev-only
+      `bundles/aws/tools/redact-proof.py` builds each read's output from the models' secret
+      leaves (`tools/redact-leaves.txt`, generated), runs it through the redactor and grants
+      the fast path only when no secret leaf survives; identity data (names, e-mail
+      addresses, phone numbers, addresses) and public ids and keys may stay, by the reviewed
+      `tools/redact-nonsecret.txt`. 219 of 480 are proven; a secret-bearing read piped into
+      `awsx redact` but not proven **asks**, and the list fails closed (a new read is
+      unproven). The bundle suite runs the proof on every run, without the models. The allow is
       emitted after every later section (`pending_allow`), so shell hygiene and supply chain,
       and any ask of section 27, still win; it yields with the section. New config key
       `aws.read_extra_re` (rendered to `guard.env` as `HARNESS_AWS_READ_EXTRA_RE`; the guard
@@ -369,7 +385,7 @@ prints every one between your applied version and the new one.
     recipes per service (`references/services.md`: EC2, S3, IAM, CloudWatch Logs and metrics,
     ECS, EKS, RDS, Lambda, CloudFormation, CloudTrail, Cost Explorer with its per-call cost)
     and how to propose a change. The dev-only `bundles/aws/tools/gen-read-lists.py`
-    regenerates the guard's secret-bearing and outfile read lists from the AWS CLI models
+    regenerates the guard's secret-bearing and outfile read lists and the secret leaves from the AWS CLI models
     (`--check` against section 27; the bundle suite runs it when `AWSX_BOTOCORE_DATA` is
     set). The `platform-engineer` profile now includes `aws`; the docs page gains its
     troubleshooting rows. The roadmap reserves `28-gcp` and `29-azure`.
@@ -380,6 +396,9 @@ prints every one between your applied version and the new one.
   `HARNESS_AWS_DEFAULT_PROFILE` and `HARNESS_AWS_REDACT_EXTRA_RE`. With the `aws` bundle
   enabled, raw `aws` commands get the new guard decisions above. Pipe secret reads through
   `awsx redact`, and hand credential, secret-minting and local-config commands to the human.
+  The pipe makes a secret-bearing read promptless only when the redactor is proven to mask it
+  (`aws_redok`); the others now ask even when piped: approve them, or select the fields you
+  need with `--query` and approve that.
   Every AWS change (any `aws` operation that is not a read, a deployment tool's deploy or
   delete, `awscurl -X POST`, `curl --aws-sigv4`, and an `aws` call, SDK use or code the guard
   cannot read inside an interpreter, `ssh`, `docker` or a pipe into a shell) now asks, one
@@ -422,6 +441,13 @@ prints every one between your applied version and the new one.
   configuration or default decision changes.
 
 ### Fixed
+
+- **Redactor: secret-looking keys keep only a real byte size, and STS key ids are masked.** The
+  shared core redactor (`bundles/core/lib/redact.py`, inlined into `k8s`, `obs`, `lx`, `supply`
+  and `awsx`) kept any value under a secret-looking key that merely started with `<` and ended
+  with `bytes>` (`"password": "<hunter2 bytes>"` stayed); it now keeps only an exact
+  `<N bytes>` size. Free text masks temporary `ASIA…` access key ids as well as `AKIA…`. No
+  configuration changes.
 
 - **Guard: literal text that a command only writes is no longer read as a command in sections
   20 and 25** (#123). A note, issue comment or commit message that only mentions a credential

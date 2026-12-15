@@ -21,18 +21,24 @@ Commands (run with no args, or -h, to print this text):
                         flagged default and prod (rule below). No AWS API call.
   redact [--text]       stdin -> stdout filter, no AWS call. JSON in (an object, or an array
                         of objects) -> the same JSON with secret values masked: the core
-                        key-name and token-shape redactor plus AWS secret shapes (Secrets
-                        Manager SecretString/SecretBinary, SSM Value unless Type is String or
+                        key-name redactor plus AWS secret shapes (Secrets Manager
+                        SecretString/SecretBinary, SSM Value unless Type is String or
                         StringList, KMS Plaintext/PrivateKeyPlaintext, EC2 PasswordData and
-                        UserData, CloudFormation ParameterValue/ResolvedValue, Lambda
-                        Environment.Variables, ECS/Batch environment[].value, CodeBuild
-                        environmentVariables[].value, App Runner RuntimeEnvironment*). Keys and
-                        structure stay; text becomes ***REDACTED***, base64 blobs `<N bytes>`.
+                        UserData, CloudFormation ParameterValue/ResolvedValue/OutputValue,
+                        environment variable maps and lists, VPN PreSharedKey, CloudFront
+                        HeaderValue, Cloud Control Properties, … — the awsx skill's
+                        references/secrets.md lists them all), then the token shapes (access
+                        key ids, JWTs, PEM keys, URL credentials, presigned-URL signatures) in
+                        every string left. Keys and structure stay; text becomes
+                        ***REDACTED***, base64 blobs `<N bytes>`. It masks by key and shape,
+                        so the guard trusts the pipe only for the reads the redactor is
+                        proven to mask (bundles/aws/tools/redact-proof.py).
                         Fails closed: anything else (text, a scalar, an array of scalars,
-                        --query or --output text output) prints only `<N bytes redacted: ...>`
-                        and exits 0. --text: free-text mode for logs (key=value, access key
-                        ids, JWTs, PEM keys, URL credentials); the guard never accepts it as
-                        the pipe that makes a secret read safe.
+                        --query or --output text output, a document it cannot handle) prints
+                        only `<N bytes redacted: ...>` and exits 0. --text: free-text mode
+                        for logs (key=value, access key ids AKIA/ASIA, JWTs, PEM keys, URL
+                        credentials); the guard never accepts it as the pipe that makes a
+                        secret read safe.
   classify 'COMMAND' [--subagent] [--cwd DIR] [--json]
                         Ask the installed guard how it would decide COMMAND, without running
                         it: a PreToolUse Bash envelope ({cwd, tool_name, tool_input.command};
@@ -132,11 +138,13 @@ _AUTH_SCHEME = r"(?:bearer|basic|token|digest|negotiate|api-?key|ssws|oauth)"
 _TEXT_KEY_INLINE_RE = re.compile(
     r"(?P<key>[\w.-]*" + KEY_BODY + r"[\w.-]*)(?P<sep>\s*[:=]\s*)"
     r"(?P<val>\"[^\"]*\"|'[^']*'|" + _AUTH_SCHEME + r"\s+\S+|\S+)", re.I)
-_AKIA_RE = re.compile(r"AKIA[0-9A-Z]{16}")
+_AKIA_RE = re.compile(r"(?:AKIA|ASIA)[0-9A-Z]{16}")  # long-term and STS temporary key ids
 _JWT_RE = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
 _PEM_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
                      re.S)
 _URLCRED_RE = re.compile(r"://[^/:@\s]+:[^@\s]+@")
+# the only value a secret-looking key keeps: a byte size this walk (or the caller) wrote
+_SIZE_RE = re.compile(r"<[0-9]+ bytes>")
 
 
 def _secret_sizes(obj):
@@ -193,7 +201,7 @@ def _redact_walk(obj, extra_re):
             elif isinstance(v, (dict, list)):
                 out[k] = _redact_walk(v, extra_re)
             elif SECRET_KEY_RE.search(str(k)) and v is not None and not (
-                    isinstance(v, str) and v.startswith("<") and v.endswith("bytes>")):
+                    isinstance(v, str) and _SIZE_RE.fullmatch(v)):
                 out[k] = REDACTED
             else:
                 out[k] = _redact_walk(v, extra_re)
@@ -236,33 +244,75 @@ def redact_text(text, extra_re=None):
 # cannot see because their key names are generic (`Value`, `Plaintext`, `ParameterValue`,
 # environment variable names). Applied to the parsed JSON before the core walk; it keeps every
 # key and the structure and replaces values with the core placeholders: REDACTED for text,
-# `<N bytes>` (decoded size, like a Kubernetes Secret's data) for base64 blobs.
+# `<N bytes>` (decoded size, like a Kubernetes Secret's data) for base64 blobs. After the core
+# walk every remaining string value goes through the token shapes (aws_token_shapes).
+# references/secrets.md lists each shape; tools/redact-proof.py proves which secret-bearing
+# reads they cover (the guard's redact-proven list).
 AWS_BLOB_KEYS = frozenset([
     "SecretBinary",          # secretsmanager get-secret-value
     "Plaintext",             # kms decrypt / generate-data-key* / generate-random
     "PrivateKeyPlaintext",   # kms generate-data-key-pair*
     "PasswordData",          # ec2 get-password-data
     "UserData",              # ec2 describe-instance-attribute, launch templates and configurations
+    "Base32StringSeed",      # iam virtual MFA device seed
+    "QRCodePNG",             # iam virtual MFA device seed as a QR code
 ])
 AWS_TEXT_KEYS = frozenset([
     "SecretString",          # secretsmanager get-secret-value / batch-get-secret-value
     "ParameterValue",        # cloudformation Parameters[] (NoEcho shows ****; the rest do not)
     "ResolvedValue",         # cloudformation Parameters[] resolved from SSM
+    "OutputValue",           # cloudformation Outputs[]: stacks export endpoints, and some export secrets
+    "PreSharedKey",          # ec2 describe-vpn-connections Options.TunnelOptions[]
+    "CustomerGatewayConfiguration",               # ec2 describe-vpn-connections: XML with the tunnel keys
+    "VpnConnectionDeviceSampleConfiguration",     # ec2 get-vpn-connection-device-sample-configuration
+    "HeaderValue",           # cloudfront Origins.Items[].CustomHeaders.Items[] (origin shared secrets)
+    "propertiesFileContent",  # kafkaconnect describe-worker-configuration
+    "connectorConfiguration",  # kafkaconnect describe-connector (connector properties, credentials)
+    "valueString",           # proton list-*-outputs
+    "buildSpec",             # amplify apps and branches (build commands, inline variables)
+    "BuildCommand",          # apprunner CodeConfigurationValues
+    "StartCommand",          # apprunner code and image configuration
+    "UploadPolicySignature",  # ec2 describe-bundle-tasks
+    "EmbedUrl",              # quicksight get-*-embed-url (a bearer URL)
+    "PreSignedUrl",          # mailmanager import jobs (a bearer URL)
+    "attachmentPresignedUrl",  # security-ir case attachments (a bearer URL)
+    "uploadUrl",             # auditmanager get-evidence-file-upload-url (a bearer URL)
 ])
-# Maps whose every value is masked (the variable names stay).
+# Text masked whole only when it is a string (elsewhere the same name is a structure)
+AWS_STRING_KEYS = frozenset([
+    "Properties",            # cloudcontrol ResourceDescription(s).Properties: the resource as JSON text
+    "ResourceModel",         # cloudcontrol ProgressEvent.ResourceModel: the same
+    "streamKey",             # ivs-realtime ingest configuration
+])
+# Environment variables. Maps whose every value is masked (the variable names stay):
 AWS_ENV_MAPS = frozenset([
     "Variables",                     # lambda Environment.Variables (only under Environment)
     "RuntimeEnvironmentVariables",   # apprunner
     "RuntimeEnvironmentSecrets",     # apprunner
+    "environmentVariables",          # amplify apps and branches
 ])
-# Lists of {name, value} whose `value` is masked.
+# Lists of {name, value} whose `value` is masked (an element of another shape is masked whole):
 AWS_ENV_LISTS = frozenset([
-    "environment",           # ecs containerDefinitions[] / containerOverrides[], batch
-    "environmentVariables",  # codebuild projects / builds
+    "environment",                   # ecs containerDefinitions[] / containerOverrides[], batch
+    "environmentVariables",          # codebuild projects / builds
+    "exportedEnvironmentVariables",  # codebuild batch-get-builds
+    "env",                           # batch eksProperties.podProperties.containers[]
+])
+# Holders of key/value pairs: elements' `value`/`Value` masked (names stay), a plain map masked
+# whole, a string masked whole.
+AWS_VALUE_HOLDERS = frozenset([
+    "HeaderParameters",       # events describe-connection, events/pipes targets
+    "QueryStringParameters",  # the same
+    "BodyParameters",         # events describe-connection
+    "streamKey",              # ivs get-stream-key {value}
+    "streamKeys",             # ivs batch-get-stream-key [{value}]
 ])
 SSM_PLAIN_TYPES = frozenset(["String", "StringList"])
 REDACT_NEEDS_JSON = ("<%d bytes redacted: awsx redact needs JSON — rerun with --output json "
                      "and without --query>")
+# a presigned URL's signing parameters (S3, CloudFront signed URLs): the URL works for anyone
+_PRESIGNED_RE = re.compile(r"(?i)([?&](?:X-Amz-(?:Signature|Credential|Security-Token)|Signature|Key-Pair-Id"
+                           r"|AWSAccessKeyId|Policy)=)[^&\s\"'<>]+")
 
 
 def _blob_size(v: Any) -> Any:
@@ -285,9 +335,34 @@ def _mask_all(v: Any) -> Any:
     return None if v is None else REDACTED
 
 
+def _mask_pairs(v: Any, field: str) -> Any:
+    """A list of {name, value}-style records: `field` masked in each dict, anything else whole."""
+    if not isinstance(v, list):
+        return _mask_all(v)
+    out: List[Any] = []
+    for e in v:
+        if isinstance(e, dict):
+            e = aws_redact(e, "")
+            out.append(dict(e, **{field: _mask_all(e[field])}) if field in e else e)
+        else:
+            out.append(_mask_all(e))
+    return out
+
+
+def _mask_holder(v: Any) -> Any:
+    """AWS_VALUE_HOLDERS: {value}/[{Value}] records keep their other keys; a plain map or text is masked whole."""
+    if isinstance(v, list):
+        return [_mask_holder(e) for e in v]
+    if isinstance(v, dict):
+        hit = [f for f in ("value", "Value") if f in v]
+        return dict(v, **{f: _mask_all(v[f]) for f in hit}) if hit else _mask_all(v)
+    return _mask_all(v)
+
+
 def _ssm_param(d: Dict[str, Any]) -> Dict[str, Any]:
-    """An SSM parameter: Value masked unless Type says String/StringList (a missing Type fails safe)."""
-    if "Value" in d and d.get("Type") not in SSM_PLAIN_TYPES:
+    """An SSM parameter: Value masked unless Type says String/StringList (a missing or odd Type fails safe)."""
+    t = d.get("Type")
+    if "Value" in d and not (isinstance(t, str) and t in SSM_PLAIN_TYPES):
         d = dict(d)
         d["Value"] = _mask_all(d["Value"])
     return d
@@ -311,17 +386,37 @@ def aws_redact(obj: Any, parent: Optional[str] = None) -> Any:
                 out[k] = _mask_all(v)
             else:
                 out[k] = _blob_size(v)
-        elif k in AWS_TEXT_KEYS:
+        elif k in AWS_TEXT_KEYS or (k in AWS_STRING_KEYS and isinstance(v, str)):
             out[k] = _mask_all(v)
+        elif k in AWS_VALUE_HOLDERS:
+            out[k] = _mask_holder(v)
         elif k in AWS_ENV_MAPS and isinstance(v, dict) and (
                 k != "Variables" or parent in ("Environment", None)):
             out[k] = _mask_all(v)
         elif k in AWS_ENV_LISTS and isinstance(v, list):
-            out[k] = [dict(e, value=_mask_all(e["value"])) if isinstance(e, dict) and "value" in e
-                      else aws_redact(e, k) for e in v]
+            out[k] = _mask_pairs(v, "value")
         else:
             out[k] = aws_redact(v, k)
     return out
+
+
+def _token_shapes(s: str) -> str:
+    """The core token shapes (PEM private keys, AKIA/ASIA key ids, JWTs, URL userinfo) plus
+    presigned-URL signatures, applied to one string value."""
+    s = _PEM_RE.sub(REDACTED, s)
+    s = _AKIA_RE.sub(REDACTED, s)
+    s = _JWT_RE.sub(REDACTED, s)
+    s = _URLCRED_RE.sub("://***:***@", s)
+    return _PRESIGNED_RE.sub(lambda m: m.group(1) + REDACTED, s)
+
+
+def aws_token_shapes(obj: Any) -> Any:
+    """Every string value (never a key) of a redacted document through _token_shapes."""
+    if isinstance(obj, dict):
+        return {k: aws_token_shapes(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [aws_token_shapes(x) for x in obj]
+    return _token_shapes(obj) if isinstance(obj, str) else obj
 
 
 def _redact_extra_re() -> "Optional[re.Pattern[str]]":
@@ -336,15 +431,17 @@ def _redact_extra_re() -> "Optional[re.Pattern[str]]":
 
 def redact_document(raw: str, extra: "Optional[re.Pattern[str]]") -> str:
     """JSON in -> redacted JSON out. Fails closed: anything that is not a JSON object, or a JSON
-    array of objects, becomes one line with its byte count and none of its content."""
+    array of objects, or that the walk cannot handle, becomes one line with its byte count and
+    none of its content."""
+    failed = REDACT_NEEDS_JSON % len(raw.encode("utf-8", "replace")) + "\n"
     try:
         obj = json.loads(raw)
-    except ValueError:
-        obj = None
-    ok = isinstance(obj, dict) or (isinstance(obj, list) and all(isinstance(x, dict) for x in obj))
-    if not ok:
-        return REDACT_NEEDS_JSON % len(raw.encode("utf-8", "replace")) + "\n"
-    return json.dumps(redact_obj(aws_redact(obj), extra), indent=2) + "\n"
+        ok = isinstance(obj, dict) or (isinstance(obj, list) and all(isinstance(x, dict) for x in obj))
+        if not ok:
+            return failed
+        return json.dumps(aws_token_shapes(redact_obj(aws_redact(obj), extra)), indent=2) + "\n"
+    except Exception:  # bad JSON, too deep, an odd shape: fail closed, never a partial document
+        return failed
 
 
 DEFAULT_PROD_RE = r"(^|[-_.])(prod|production)($|[-_.])"

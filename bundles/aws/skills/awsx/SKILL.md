@@ -85,16 +85,24 @@ aws lambda get-function-configuration --function-name api --profile P --region R
 ```
 
 - **JSON only.** `awsx redact` keeps every key and the structure and masks the values: the
-  core redactor (secret-looking key names, token shapes, `aws.redact_extra_re`) plus the AWS
-  shapes listed in `references/secrets.md`. Text becomes `***REDACTED***`, base64 blobs
-  (`SecretBinary`, `Plaintext`, `PasswordData`, `UserData`) become `<N bytes>`.
-- **It fails closed.** Anything that is not a JSON object, or an array of objects, prints one
-  line, `<N bytes redacted: awsx redact needs JSON — rerun with --output json and without
+  core redactor (secret-looking key names, `aws.redact_extra_re`), the AWS shapes listed in
+  `references/secrets.md` ("What `awsx redact` masks"), then the token shapes (access key ids,
+  JWTs, PEM keys, URL credentials, presigned-URL signatures) in every string left. Text becomes
+  `***REDACTED***`, base64 blobs (`SecretBinary`, `Plaintext`, `PasswordData`, `UserData`)
+  become `<N bytes>`.
+- **Proven reads only.** It masks by key and shape, not by meaning, so a field it does not
+  know passes. Of the secret-bearing reads the guard lists, only those whose every secret
+  field the redactor is proven to mask run without a prompt when piped
+  (`references/secrets.md` "Which reads the redactor proves"); for the rest the pipe asks:
+  the user approves the read, or a `--query` selecting fields without secrets keeps it out of
+  the transcript (it then prompts as usual).
+- **It fails closed.** Anything that is not a JSON object, or an array of objects, or that it
+  cannot handle (too deeply nested, an odd shape), prints one line, `<N bytes redacted: awsx redact needs JSON — rerun with --output json and without
   --query>`, and exits 0. That is why `--query` and `--output text|table|yaml` are refused:
   they drop or rename the keys the redactor masks by, so it could not tell a secret from a
   name. Narrow the redacted JSON with `jq` *after* the pipe instead.
-- **`--text` is for logs only** (`key=value`, access key ids, JWTs, PEM keys, URL
-  credentials). It cannot see a secret without a key, so the guard never accepts
+- **`--text` is for logs only** (`key=value`, access key ids `AKIA…`/`ASIA…`, JWTs, PEM keys,
+  URL credentials). It cannot see a secret without a key, so the guard never accepts
   `awsx redact --text` as the pipe that makes a secret read safe.
 - A missing SSM `Type` masks the `Value` (fail safe); `String` and `StringList` values stay.
 - Credential-printing commands (`configure export-credentials`, `sts get-session-token`,

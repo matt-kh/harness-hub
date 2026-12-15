@@ -1,0 +1,17 @@
+{
+    "VpnConnections": [
+        {
+            "VpnConnectionId": "vpn-0123456789abcdef0",
+            "State": "available",
+            "CustomerGatewayConfiguration": "<vpn_connection id=\"vpn-0123456789abcdef0\"><ipsec_tunnel><ike><pre_shared_key>FIXTURE-SECRET-30</pre_shared_key></ike></ipsec_tunnel></vpn_connection>",
+            "Options": {
+                "TunnelOptions": [
+                    {
+                        "OutsideIpAddress": "192.0.2.10",
+                        "PreSharedKey": "FIXTURE-SECRET-31"
+                    }
+                ]
+            }
+        }
+    ]
+}

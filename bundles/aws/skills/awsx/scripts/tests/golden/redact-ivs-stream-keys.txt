@@ -1,0 +1,14 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "streamKeys": [
+    {
+      "arn": "example-stream-key-arn",
+      "channelArn": "example-channel-arn",
+      "value": "***REDACTED***"
+    }
+  ],
+  "errors": []
+}
+# calls:

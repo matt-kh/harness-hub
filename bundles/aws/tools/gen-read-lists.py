@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Regenerate the two generated lists of guard section 27 (bundle aws) from the AWS CLI's models.
+"""Regenerate the lists of guard section 27 (bundle aws) that come from the AWS CLI's models.
 
 Dev-only: never rendered, installed or run by the guard. Stdlib only, python 3.9+.
 
   gen-read-lists.py BOTOCORE_DATA_DIR              print both lists in the form section 27 embeds
-  gen-read-lists.py BOTOCORE_DATA_DIR --check FILE diff them against the guard section FILE
+  gen-read-lists.py BOTOCORE_DATA_DIR --leaves     print the secret leaves (tools/redact-leaves.txt)
+  gen-read-lists.py BOTOCORE_DATA_DIR --check FILE diff both lists against the guard section FILE
+                                                   and the leaves against tools/redact-leaves.txt
   gen-read-lists.py --check FILE                   no models given: says so and exits 0 (skipped)
 
 BOTOCORE_DATA_DIR is the AWS CLI v2's model directory, e.g.
@@ -17,6 +19,11 @@ references/read-verbs.md ("Secret-bearing reads" and "The read fast path"):
    string/blob/map member named like a secret (unless it names a reference or a setting).
    Kept off: operations whose every hit is a tag, or the API-masked
    PendingModifiedValues.MasterUserPassword (rds, docdb, neptune, redshift show ****).
+3. Secret leaves (tools/redact-leaves.txt): for every `aws_sensre` operation, the text leaves
+   (string, blob, document) at or below each hit, as `SVC:OP PATH` lines; PATH is dotted member
+   names with `[]` for a list element and `{}` for a map value. Numbers, booleans and timestamps
+   are left out: they cannot carry a credential. tools/redact-proof.py builds each operation's
+   output from these paths and proves which ones `awsx redact` masks (the guard's aws_redok).
 2. Outfile operations: read-named operations whose output payload is a blob or an event
    stream; the CLI takes an `outfile` positional argument for them and writes the payload there.
    A few services are written as one glob (OUTFILE_GLOBS).
@@ -117,6 +124,62 @@ def kept_off(hits: List[str]) -> bool:
     return all(TAG_HIT.search(h) or MASKED_HIT.search(h) for h in hits)
 
 
+TEXT_TYPES = ("string", "blob")
+
+
+def _text_leaves(shapes: Shapes, name: str, path: str, plain: str, depth: int,
+                 seen: AbstractSet[str], out: List[Tuple[str, str]]) -> None:
+    """Every text leaf (string, blob, document) at or below shape `name`: (path, plain dotted path)."""
+    if name in seen or depth > MAX_DEPTH:
+        return
+    s = shapes[name]
+    t = s.get("type")
+    seen = seen | {name}
+    if t in TEXT_TYPES or s.get("document") or (t == "structure" and not s.get("members")):
+        out.append((path, plain))
+    elif t == "structure":
+        for k, v in s.get("members", {}).items():
+            _text_leaves(shapes, v["shape"], path + "." + k if path else k, plain + "." + k if plain else k,
+                         depth + 1, seen, out)
+    elif t == "list":
+        _text_leaves(shapes, s["member"]["shape"], path + "[]", plain, depth + 1, seen, out)
+    elif t == "map":
+        _text_leaves(shapes, s["value"]["shape"], path + "{}", plain, depth + 1, seen, out)
+
+
+def secret_leaves(shapes: Shapes, root: str) -> List[str]:
+    """The text leaf paths at or below every secret hit of `root` (the walk of secret_hits, with
+    `[]`/`{}` marking list elements and map values), kept-off hits (tags, the masked pending
+    password) left out."""
+    found: List[Tuple[str, str]] = []
+
+    def walk(name: str, path: str, plain: str, seen: AbstractSet[str], depth: int) -> None:
+        if name in seen or depth > MAX_DEPTH:
+            return
+        s = shapes[name]
+        seen = seen | {name}
+        t = s.get("type")
+        if s.get("sensitive") and not DESC.search(plain.rsplit(".", 1)[-1]):
+            _text_leaves(shapes, name, path, plain, depth, frozenset(), found)
+            return
+        if t == "structure":
+            for k, v in s.get("members", {}).items():
+                sh = shapes[v["shape"]]
+                p, pl = (path + "." + k if path else k), (plain + "." + k if plain else k)
+                if (v.get("sensitive") and not DESC.search(k)) or (
+                        sh.get("type") in ("string", "blob", "map") and SECRET.search(k) and not NOTSECRET.search(k)):
+                    _text_leaves(shapes, v["shape"], p, pl, depth + 1, frozenset(), found)
+                    continue
+                walk(v["shape"], p, pl, seen, depth + 1)
+        elif t == "list":
+            walk(s["member"]["shape"], path + "[]", plain, seen, depth + 1)
+        elif t == "map":
+            walk(s["value"]["shape"], path + "{}", plain, seen, depth + 1)
+
+    walk(root, "", "", frozenset(), 0)
+    return sorted({p for p, pl in found if not (TAG_HIT.search(pl) or MASKED_HIT.search(pl))})
+
+
 def outfile_payload(shapes: Shapes, root: str) -> bool:
     out = shapes[root]
     payload = out.get("payload")
@@ -126,10 +189,11 @@ def outfile_payload(shapes: Shapes, root: str) -> bool:
     return sh.get("type") == "blob" or bool(sh.get("eventstream"))
 
 
-def generate(data_dir: str) -> Tuple[List[str], List[Tuple[str, str]]]:
-    """(sorted SVC:OP secret-bearing reads, outfile (service, operation) pairs)."""
+def generate(data_dir: str) -> Tuple[List[str], List[Tuple[str, str]], List[str]]:
+    """(sorted SVC:OP secret-bearing reads, outfile (service, operation) pairs, `SVC:OP PATH` leaves)."""
     sens: List[str] = []
     outfile: List[Tuple[str, str]] = []
+    leaves: List[str] = []
     for svc, model in load_models(data_dir):
         shapes = model["shapes"]
         for op, d in model["operations"].items():
@@ -140,9 +204,11 @@ def generate(data_dir: str) -> Tuple[List[str], List[Tuple[str, str]]]:
             hits = secret_hits(shapes, root)
             if hits and not kept_off(hits):
                 sens.append("%s:%s" % (svc, name))
+                leaves.append("%s:%s" % (svc, name))
+                leaves.extend("%s:%s %s" % (svc, name, p) for p in secret_leaves(shapes, root))
             if outfile_payload(shapes, root):
                 outfile.append((svc, name))
-    return sorted(sens), outfile
+    return sorted(sens), outfile, sorted(leaves)
 
 
 def sensre_block(tokens: List[str]) -> str:
@@ -191,7 +257,25 @@ def guard_outfile(text: str) -> List[str]:
     return sorted(a.strip() for a in body.split("|") if a.strip())
 
 
-def check(path: str, sens: List[str], pairs: List[Tuple[str, str]]) -> int:
+LEAVES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redact-leaves.txt")
+LEAVES_HEAD = ("# generated by tools/gen-read-lists.py --leaves from the AWS CLI 2.24 service models: do not edit\n"
+               "# SVC:OP on its own line, then one indented PATH per text leaf at or below a secret hit\n"
+               "# of that secret-bearing read (aws_sensre); an operation without text leaves has no PATH\n")
+
+
+def leaves_text(leaves: List[str]) -> str:
+    out, cur = [LEAVES_HEAD], ""
+    for x in leaves:
+        op, _, path = x.partition(" ")
+        if op != cur:
+            out.append(op + "\n")
+            cur = op
+        if path:
+            out.append(" " + path + "\n")
+    return "".join(out)
+
+
+def check(path: str, sens: List[str], pairs: List[Tuple[str, str]], leaves: List[str]) -> int:
     try:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -216,8 +300,18 @@ def check(path: str, sens: List[str], pairs: List[Tuple[str, str]]) -> int:
     if missed:
         rc = 1
         print("outfile operations no guard pattern matches: %s" % ", ".join(missed))
-    print("%s: aws_sensre %d entries, outfile %d operations (%d alternatives): %s"
-          % (path, len(sens), len(pairs), len(gen_alts), "in sync" if rc == 0 else "DIFFERENT"))
+    try:
+        with open(LEAVES_FILE, encoding="utf-8") as fh:
+            have_leaves = fh.read()
+    except OSError:
+        have_leaves = ""
+    if have_leaves != leaves_text(leaves):
+        rc = 1
+        sys.stdout.writelines(difflib.unified_diff(have_leaves.splitlines(True), leaves_text(leaves).splitlines(True),
+                                                   LEAVES_FILE, "generated (--leaves)"))
+    print("%s: aws_sensre %d entries, outfile %d operations (%d alternatives), %d secret leaves: %s"
+          % (path, len(sens), len(pairs), len(gen_alts), sum(" " in x for x in leaves),
+             "in sync" if rc == 0 else "DIFFERENT"))
     return rc
 
 
@@ -226,6 +320,7 @@ def main(argv: List[str]) -> int:
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("data_dir", nargs="?", help="the AWS CLI's botocore data directory")
     p.add_argument("--check", metavar="FILE", help="diff the lists against this guard section (27-aws.sh)")
+    p.add_argument("--leaves", action="store_true", help="print the secret leaves (tools/redact-leaves.txt)")
     a = p.parse_args(argv)
     if not a.data_dir:
         if a.check:
@@ -236,9 +331,12 @@ def main(argv: List[str]) -> int:
     if not os.path.isdir(a.data_dir):
         print("gen-read-lists: %s is not a directory" % a.data_dir, file=sys.stderr)
         return 2
-    sens, pairs = generate(a.data_dir)
+    sens, pairs, leaves = generate(a.data_dir)
     if a.check:
-        return check(a.check, sens, pairs)
+        return check(a.check, sens, pairs, leaves)
+    if a.leaves:
+        sys.stdout.write(leaves_text(leaves))
+        return 0
     sys.stdout.write(sensre_block(sens))
     sys.stdout.write('\ncase "$1 $2" in  # the CLI writes the output payload to an outfile argument\n')
     sys.stdout.write(outfile_block(outfile_alternatives(pairs)))

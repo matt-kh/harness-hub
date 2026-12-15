@@ -60,7 +60,10 @@ wrong `--profile` reads the wrong account for the whole run.
   `get-session-token`, `get-login-password`, no files under `~/.aws`. Secret-bearing reads
   (Secrets Manager, SSM parameters, Lambda and ECS environments, CloudFormation parameters,
   EC2 user data) only as `--output json` without `--query`, piped straight into bare
-  `awsx redact`; narrow with `jq` after the pipe.
+  `awsx redact`; narrow with `jq` after the pipe. When the guard asks for such a piped read,
+  the redactor is not proven to mask that operation's secrets (`references/secrets.md` "Which
+  reads the redactor proves"): skip it, or select only the fields you need with `--query` and
+  let the human approve it — never route around the ask.
 - **Bounded reads.** `--max-items` on lists, a time window on logs, metrics and CloudTrail.
   Cost Explorer (`ce get-cost-and-usage`) is billed per call: one or two calls with a
   monthly or daily granularity, never in a loop.

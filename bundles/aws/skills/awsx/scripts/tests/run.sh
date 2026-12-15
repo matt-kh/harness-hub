@@ -26,7 +26,7 @@ chmod 600 "$tmp/hm/.aws/credentials"
 SECRETS_RE='FAKEKEYID0001NOTREAL|fakeSecretValue0002|FAKE-SECRET-should-never-be-asked-0001'  # pragma: allowlist secret
 # redact fixtures: every secret is FIXTURE-SECRET-NN; base64 blobs start with the base64 of
 # `FIXTURE-SECRET-` or of `#!/bin/bash` (UserData), so an unmasked blob is caught too.
-SECRETS_RE="$SECRETS_RE"'|FIXTURE-SECRET-|RklYVFVSRS1TRUNSRVQt|IyEvYmluL2Jhc2gK|internal-4711'
+SECRETS_RE="$SECRETS_RE"'|FIXTURE-SECRET-|FIXTURE0SECRET|RklYVFVSRS1TRUNSRVQt|IyEvYmluL2Jhc2gK|internal-4711'
 FIX="$here/fixtures/redact"
 AUDIT_LOG="$tmp/aws-dir-access.log"; : > "$AUDIT_LOG"
 fail=0; cases=0
@@ -103,6 +103,39 @@ r redact-apprunner-env           0 apprunner-describe-service.json
 r redact-codebuild-env           0 codebuild-batch-get-projects.json
 r redact-ec2-userdata            0 ec2-describe-instance-attribute-userdata.json
 r redact-launch-template-userdata 0 ec2-describe-launch-template-versions.json
+r redact-vpn-connections         0 ec2-describe-vpn-connections.json       # PreSharedKey, the gateway config
+r redact-amplify-app             0 amplify-get-app.json                    # an environment map, buildSpec
+r redact-codebuild-builds        0 codebuild-batch-get-builds.json         # exportedEnvironmentVariables
+r redact-cloudfront-headers      0 cloudfront-get-distribution-config.json # origin custom HeaderValue
+r redact-cloudcontrol-properties 0 cloudcontrol-get-resource.json          # Properties: the resource as JSON text
+r redact-kafkaconnect-worker     0 kafkaconnect-describe-worker-configuration.json
+r redact-events-connection       0 events-describe-connection.json         # header, query and body values
+r redact-proton-outputs          0 proton-list-environment-outputs.json    # valueString
+r redact-batch-eks-env           0 batch-describe-jobs-eks.json            # eks containers[].env[]
+r redact-ivs-stream-keys         0 ivs-batch-get-stream-key.json           # streamKeys[].value
+# Token shapes in every remaining string, a size-looking value under a secret key, an odd SSM
+# Type and a too-deep document. The inputs are built here, not kept as fixtures, so no secret
+# scanner flags a key-shaped test string.
+python3 - "$tmp" <<'PY'
+import json, sys
+t = sys.argv[1]
+ak, asia = "AKIA" + "FIXTURE0SECRET47", "ASIA" + "FIXTURE0SECRET48"
+jwt = ".".join(["eyJGSVhUVVJFLVNFQ1JFVC00OQ", "eyJzdWIiOiJ4In0", "FIXTURE-SECRET-49"])
+pem = ("-----BEGIN RSA " + "PRIVATE KEY-----\nFIXTURE-SECRET-50\n-----END RSA " + "PRIVATE KEY-----")
+doc = {"Items": [{"Description": "rotate " + ak + " and " + asia, "Note": "token " + jwt,
+                  "Blob": pem, "Endpoint": "https://admin:FIXTURE-SECRET-51@db.example.com/x",  # pragma: allowlist secret
+                  "Link": "https://b.s3.amazonaws.com/k?X-Amz-Credential=FIXTURE-SECRET-52&X-Amz-Signature=FIXTURE-SECRET-53&x=1",
+                  "password": "<FIXTURE-SECRET-54 bytes>", "Name": "example"}]}
+open(t + "/token-shapes.json", "w").write(json.dumps(doc))
+open(t + "/ssm-odd-type.json", "w").write(json.dumps(
+    {"Parameter": {"Name": "/x", "Type": {"odd": ["SecureString"]}, "Value": "FIXTURE-SECRET-55"}}))
+open(t + "/too-deep.json", "w").write('{"a":' * 5000 + '{"SecretString":"FIXTURE-SECRET-56"}' + '}' * 5000)  # pragma: allowlist secret
+open(t + "/asia.log", "w").write("ts INFO assumed role key " + asia + " ok\n")
+PY
+CIN="$tmp/token-shapes.json" c redact-token-shapes 0 redact
+CIN="$tmp/ssm-odd-type.json" c redact-ssm-odd-type 0 redact      # an unhashable Type: masked, no crash
+CIN="$tmp/too-deep.json"     c redact-too-deep     0 redact      # any failure prints the fail-closed line
+CIN="$tmp/asia.log"          c redact-text-asia    0 redact --text  # STS temporary key ids too
 HARNESS_AWS_REDACT_EXTRA_RE='internal-[0-9]+' r redact-extra-re 0 extra-re.json
 HARNESS_AWS_REDACT_EXTRA_RE='(' r redact-extra-re-invalid 1 extra-re.json
 # fail closed: never echo anything that is not a JSON object or an array of objects

@@ -122,10 +122,10 @@ argument; it also requires `--output json` (or no `--output`) and no `--query`:
 | `lambda get-function`, `lambda get-function-configuration`, `lambda list-functions` | `Environment.Variables.*` |
 | `ecs describe-task-definition` | `containerDefinitions[].environment[].value` |
 | `ecs describe-tasks` | `overrides.containerOverrides[].environment[].value` |
-| `batch describe-job-definitions`, `batch describe-jobs` | `environment[].value` |
+| `batch describe-job-definitions`, `batch describe-jobs` | `environment[].value`, `eksProperties.podProperties.containers[].env[].value` |
 | `apprunner describe-service` | `RuntimeEnvironmentVariables.*`, `RuntimeEnvironmentSecrets.*` |
-| `codebuild batch-get-projects`, `codebuild batch-get-builds` | `environmentVariables[].value` |
-| `cloudformation describe-stacks`, `cloudformation describe-change-set`, `cloudformation describe-stack-instance` | `Parameters[].ParameterValue`, `Parameters[].ResolvedValue` (NoEcho shows `****`; every other value is shown, and template parameters often carry secrets) |
+| `codebuild batch-get-projects`, `codebuild batch-get-builds` | `environmentVariables[].value`, `exportedEnvironmentVariables[].value` |
+| `cloudformation describe-stacks`, `cloudformation describe-change-set`, `cloudformation describe-stack-instance` | `Parameters[].ParameterValue`, `Parameters[].ResolvedValue` (NoEcho shows `****`; every other value is shown, and template parameters often carry secrets), `Outputs[].OutputValue` (masked too: most outputs are endpoints and ids, but nothing stops a stack exporting a secret, and the redactor cannot tell which; the `OutputKey` names stay, read one value with the human's approval) |
 | `ec2 describe-instance-attribute --attribute userData` | `UserData.Value` (base64; shown as `<N bytes>`) |
 | `ec2 describe-launch-template-versions` | `LaunchTemplateData.UserData` (base64; `<N bytes>`) |
 | `autoscaling describe-launch-configurations` | `UserData` (base64; `<N bytes>`) |
@@ -146,14 +146,79 @@ selects only fields without secrets keeps them out of the transcript):
 | `mwaa get-environment` | `AirflowConfigurationOptions` |
 | `cloudfront-keyvaluestore get-key`, `list-keys` | the store's values (`Value`) |
 
-Beyond these lists, the read fast path keeps a generated list of secret-bearing reads (every
-read-named operation whose output has a member marked sensitive in the AWS CLI's service models
-or named like a secret; `references/read-verbs.md` "Secret-bearing reads"): they run without a
-prompt only as JSON piped straight into bare `awsx redact`.
-
 Other values under secret-looking key names (`password`, `token`, `secret`, `api_key`,
 `credential`, `auth`, `cert`, `dsn`, `connection_string`, …) are masked anywhere by the core
 redactor, and `aws.redact_extra_re` adds token shapes of your own.
+
+## What `awsx redact` masks
+
+By key name (the core redactor), anywhere: values under secret-looking keys, as above.
+
+By AWS shape (the AWS layer of `awsx.py`), keys and structure kept:
+
+| shape | where it comes from |
+|---|---|
+| `SecretString`, `SecretBinary`; SSM `Value` unless `Type` is `String` or `StringList` | Secrets Manager, SSM (a missing or odd `Type` masks) <!-- pragma: allowlist secret --> |
+| `Plaintext`, `PrivateKeyPlaintext`, `PasswordData`, `UserData`, `Base32StringSeed`, `QRCodePNG` (blobs shown as `<N bytes>`) | KMS, EC2, launch templates, IAM virtual MFA devices |
+| `ParameterValue`, `ResolvedValue`, `OutputValue` | CloudFormation |
+| `PreSharedKey`, `CustomerGatewayConfiguration`, `VpnConnectionDeviceSampleConfiguration` (whole) | EC2 Site-to-Site VPN |
+| `HeaderValue` | CloudFront origin custom headers (origin shared secrets) |
+| maps `Variables` (under `Environment`), `RuntimeEnvironmentVariables`, `RuntimeEnvironmentSecrets`, `environmentVariables` | Lambda, App Runner, Amplify |
+| lists `environment[]`, `environmentVariables[]`, `exportedEnvironmentVariables[]`, `env[]` (each `value`) | ECS, Batch, CodeBuild, Batch on EKS |
+| `value` / `Value` under `HeaderParameters`, `QueryStringParameters`, `BodyParameters`, `streamKey`, `streamKeys` | EventBridge connections and targets, IVS stream keys |
+| `Properties` and `ResourceModel` when text (the resource as JSON), `streamKey` when text | Cloud Control, IVS real-time |
+| `propertiesFileContent`, `connectorConfiguration`, `valueString`, `buildSpec`, `BuildCommand`, `StartCommand`, `UploadPolicySignature` | MSK Connect, Proton outputs, Amplify, App Runner, EC2 bundle tasks |
+| `EmbedUrl`, `PreSignedUrl`, `attachmentPresignedUrl`, `uploadUrl` (whole) | bearer URLs: QuickSight, Mail Manager, Security Incident Response, Audit Manager |
+
+By token shape, in every string value left after both: AWS access key ids (`AKIA…`, and the
+temporary `ASIA…`), JWTs, PEM private-key blocks, URL userinfo (`scheme://user:pw@host`) and <!-- pragma: allowlist secret -->
+the signing parameters of presigned URLs (`X-Amz-Signature`, `X-Amz-Credential`,
+`X-Amz-Security-Token`, `Signature`, `Policy`, `Key-Pair-Id`, `AWSAccessKeyId`). A value under
+a secret-looking key keeps only an exact `<N bytes>` size; any other text there is masked.
+Anything the redactor cannot handle (not JSON, too deeply nested, an odd shape) prints only
+`<N bytes redacted: …>`.
+
+## Which reads the redactor proves
+
+Beyond these lists, the read fast path keeps a generated list of secret-bearing reads
+(`aws_sensre`: every read-named operation whose output has a member marked sensitive in the AWS
+CLI's service models or named like a secret; `references/read-verbs.md` "Secret-bearing
+reads"). The redactor masks by key and shape, so piping one of them into it is only safe when
+it masks that operation's secrets. The guard therefore keeps a second, proven list
+(`aws_redok`): a secret-bearing read runs without a prompt only as JSON piped straight into
+bare `awsx redact` **and** when it is on that list. Piped into the redactor but not proven, it
+**asks**; not piped, it passes to the provider's prompt as before.
+
+The proof (`bundles/aws/tools/redact-proof.py`, run by the bundle's tests without the AWS CLI):
+for every secret-bearing read it builds a JSON document from the text leaves under each secret
+field of the models (`tools/redact-leaves.txt`, generated with the lists), each leaf its own
+marker, runs it through the redactor and looks for surviving markers. Markers carry no token
+shape, so only the key and shape rules above count. A surviving leaf is a **secret leaf**
+unless the reviewed list `tools/redact-nonsecret.txt` names it as one of two kinds:
+
+- **identity** — personal or organisation data: user and player names and ids, e-mail
+  addresses, phone numbers, postal and network addresses, coordinates, locale, web sites, tax
+  registration numbers. Sensitive, but it grants no access, and reading an account's users or
+  contacts is what the agent was asked to do;
+- **public** — identifiers and public material: account and OAuth client ids (the client
+  secret is masked separately), key and team ids, issuers, public keys and fingerprints,
+  algorithm names, enumerated codes and units.
+
+Never on that list, whatever the field is called: free text (descriptions, comments, messages,
+prompts, instructions, metadata), content and configuration (files, specs, schemas, templates,
+code, queries, expressions, payloads, parameters), values of key-value data and URLs other than
+a public web or profile page. One limit comes before the proof: the leaves it checks are the
+secret hits of `tools/gen-read-lists.py` ([read-verbs.md](read-verbs.md#secret-bearing-reads)),
+which never counts a member marked sensitive whose name is descriptive (a description, name,
+title, message, comment, summary, label, note, reason, e-mail, address, phone). Such a member,
+for example an Identity Store group's `Description` or a Lambda environment error `Message`,
+stays visible after `awsx redact` even on a proven read: a secret someone typed into a
+description is not caught. An operation with no surviving secret leaf is proven. With the
+AWS CLI 2.24 models: 480 secret-bearing reads, 219 proven, 261 unproven (for example
+`stepfunctions describe-execution` input and output, `opsworkscm describe-servers` engine
+attributes, `appconfig` configuration content, `bedrock-agent` prompts). The list fails closed:
+a read the models add later is unproven until the proof runs, and the test fails when the guard
+grants a read whose secret leaf survives or when the list is not exactly the proven set.
 
 ## (d) Secret-minting mutations — denied: the human runs them in their own terminal
 

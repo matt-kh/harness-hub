@@ -63,7 +63,8 @@ Pick the bundles you need; each one is a capability with its own docs page.
   what is installed; the first skill runs only after your yes. When the path itself is unclear
   it points at `/map-strategy` and names the `strategy` bundle.
 - Cloud accounts start with AWS (bundle `aws`): agents read freely, production included, with
-  an explicit profile and region; credentials and secret values never reach the transcript;
+  an explicit profile and region; credentials never reach the transcript, and secret values
+  only through a redactor the guard trusts for the reads it is proven to mask;
   every AWS change is one command a human approves (a subagent hands it back), and
   `awsx classify` shows how the guard would decide a command without running it. The
   `aws-triage` agent investigates incidents read-only. Google Cloud and Azure are planned as

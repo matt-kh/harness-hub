@@ -24,7 +24,7 @@
       "Outputs": [
         {
           "OutputKey": "Endpoint",
-          "OutputValue": "https://api.example.com"
+          "OutputValue": "***REDACTED***"
         }
       ]
     }

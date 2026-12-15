@@ -1107,6 +1107,7 @@ aws_rx=${HN_GENV_AWS_READ_EXTRA_RE:-}
 if [ -n "$aws_rx" ]; then printf '' | grep -Eq -e "$aws_rx" 2>/dev/null; [ $? -le 1 ] || aws_rx=""; fi   # invalid
 if [ -n "$aws_rx" ] && printf '%s\n' "${AWS_RX_CANARY//|/$'\n'}" | grep -Exq -e "$aws_rx"; then aws_rx=""; fi   # too broad: fail closed
 aws_nmut=0; aws_mlist=""; aws_mfirst=""; aws_mloop=""; aws_explained=0; aws_extra=0; aws_extraloop=0; aws_extrafirst=""; aws_globaws=0
+# shellcheck disable=SC2034  # every record field is named; not every loop reads all of them
 while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args; do
   case "$aws_kind" in
     aws)
@@ -1248,123 +1249,13 @@ fi
 # rule: aws configure set|import|add-model -> deny : edits the shared AWS config; pass --profile/--region per command instead, and ask the user to edit the AWS config
 # rule: aws eks update-kubeconfig -> deny : kubeconfig is human-managed; pass --context on every command instead (see the k8s rule)
 # rule: aws sso login|logout | login | logout | configure sso|sso-session -> ask : a human browser step (login or setup wizard); ask the user to run it in their own terminal instead
-# rule: aws logs tail --follow|-f -> ask : never returns; pass --since and drop --follow instead
-# shellcheck disable=SC2034  # every record field is named; not every loop reads all of them
-while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args; do
-  case "$aws_kind" in
-    aws) ;;
-    run|dyn)                                                       # a secret read hidden in code the walker cannot read
-      case "$aws_args" in *secret*|*parameter*|*decrypt*|*random*|*password*|*connection*|*client*|*identity-provider*|*job-details*|*chap*|*channel*|*-app*|*-branch*)
-        if printf '%s\n' "$aws_args" | command tr "$aws_us" ' ' | grep -iqE "$AWS_SECRET_RE"; then
-          deny "a secret read (awsx references/secrets.md list b) runs inside '$aws_svc', where the guard cannot see where the secret goes — run the aws read plainly and pipe its JSON output directly through bare 'awsx redact' instead"
-        fi ;;
-      esac
-      continue ;;
-    *) continue ;;                                                 # unk: part 06 decides; it passes here
-  esac
-  aws_out=json
-  case ",$aws_flags," in *,output=*) aws_out=${aws_flags#*output=}; aws_out=${aws_out%%,*} ;; esac
-  case "$aws_svc $aws_op" in
-    "secretsmanager get-secret-value"|"secretsmanager batch-get-secret-value"|"secretsmanager get-random-password"\
-    |"ssm get-parameter"|"ssm get-parameters"|"ssm get-parameters-by-path"|"ssm get-parameter-history"\
-    |"kms decrypt"|"kms generate-random"|"ec2 get-password-data"|"glue get-connection"|"glue get-connections"|"cognito-idp describe-user-pool-client"\
-    |"cognito-idp describe-identity-provider"|"codepipeline get-job-details"|"codepipeline get-third-party-job-details"|"datazone get-connection"\
-    |"storagegateway describe-chap-credentials"|"mediapackage describe-channel"|"mediapackage list-channels"\
-    |"amplify get-app"|"amplify list-apps"|"amplify get-branch"|"amplify list-branches")
-      case "$aws_svc:$aws_us$aws_args$aws_us" in glue:*"$aws_us--hide-password$aws_us"*) continue ;; esac
-      case "$aws_svc:$aws_us$aws_args$aws_us" in datazone:*"$aws_us--w"*) ;; datazone:*) continue ;; esac   # only --with-secret (any prefix) prints it
-      case ",$aws_flags," in *,query,*)
-        deny "aws $aws_svc $aws_op with --query can unwrap or rename the secret field past the redactor — drop --query, keep JSON output and pipe it through bare 'awsx redact' instead (narrow with jq after the pipe)" ;;
-      esac
-      [ "$aws_out" = json ] || deny "aws $aws_svc $aws_op with --output $aws_out drops the keys awsx redact masks by — drop --output (or pass --output json) and pipe through bare 'awsx redact' instead"
-      case ",$aws_flags," in *,stdout,*)
-        deny "aws $aws_svc $aws_op with its output redirected (> file, >&2, &>) writes the secret past the redactor — drop the redirection and pipe the JSON directly through bare 'awsx redact' instead (redirect after the redactor if you need a file)" ;;
-      esac
-      case ",$aws_flags," in *,shadow,*)
-        deny "aws $aws_svc $aws_op in a command that defines an awsx function or alias, changes PATH, BASH_ENV or ENV, or sources a file — the redactor it pipes into may not be the real awsx; run the read on its own, piped through bare 'awsx redact'" ;;
-      esac
-      case ",$aws_flags," in *,debug,*)
-        case ",$aws_flags," in *,stderr=null,*|*,stderr=pipe,*) ;; *)
-          deny "aws $aws_svc $aws_op with --debug logs the response, secret included, on stderr past the redactor — drop --debug, or discard stderr (2>/dev/null) or pipe it into the redactor too (2>&1 | awsx redact)" ;;
-        esac ;;
-      esac
-      [ "$aws_pipe" = "awsx redact" ] || deny "aws $aws_svc $aws_op prints a secret value — pipe its JSON output directly through bare 'awsx redact' (not --text, not ./awsx or another path, nothing in between) instead"
-      ;;
-    "lambda get-function"|"lambda get-function-configuration"|"lambda list-functions"|"ecs describe-task-definition"|"ecs describe-tasks"\
-    |"batch describe-job-definitions"|"batch describe-jobs"|"apprunner describe-service"|"codebuild batch-get-projects"|"codebuild batch-get-builds"\
-    |"cloudformation describe-stacks"|"cloudformation describe-change-set"|"cloudformation describe-stack-instance"\
-    |"ec2 describe-launch-template-versions"|"autoscaling describe-launch-configurations"|"ec2 describe-instance-attribute"\
-    |"lambda list-versions-by-function"|"ec2 get-launch-template-data"|"ec2 describe-spot-instance-requests"|"ec2 describe-spot-fleet-requests")
-      if [ "$aws_svc $aws_op" = "ec2 describe-instance-attribute" ]; then
-        case ",$aws_flags," in *,userdata,*|*,cliinput,*) ;; *) continue ;; esac
-      fi
-      case ",$aws_flags," in *,query,*|*,stdout,*|*,shadow,*) aws_out=query ;; esac
-      case ",$aws_flags," in *,debug,*) case ",$aws_flags," in *,stderr=null,*|*,stderr=pipe,*) ;; *) aws_out=query ;; esac ;; esac
-      if [ "$aws_pipe" != "awsx redact" ] || [ "$aws_out" != json ]; then
-        defer "aws $aws_svc $aws_op may print environment variables or parameters holding secrets — pipe its JSON output (no --query, no text output, no redirection or --debug) directly through bare 'awsx redact' instead"
-      fi ;;
-    "sagemaker describe-model"|"sagemaker describe-training-job"|"sagemaker describe-processing-job"|"sagemaker describe-transform-job"\
-    |"glue get-job"|"glue get-jobs"|"emr describe-cluster"|"elasticbeanstalk describe-configuration-settings"|"mwaa get-environment"\
-    |"cloudfront-keyvaluestore get-key"|"cloudfront-keyvaluestore list-keys")
-      defer "aws $aws_svc $aws_op may print environment variables, job arguments or configuration values holding secrets, and awsx redact does not mask them (Environment, DefaultArguments, Configurations, OptionSettings, AirflowConfigurationOptions, key-value store values) — ask the user to approve this read (a --query selecting only fields without secrets keeps them out of the transcript)" ;;
-    "configure set"|"configure import"|"configure add-model")
-      deny "aws configure $aws_op edits the shared AWS config — pass --profile and --region on each command instead, and ask the user to edit the AWS config themselves" ;;
-    "eks update-kubeconfig")
-      deny "kubeconfig mutation — kubeconfig is human-managed; pass --context <ctx> on every command instead" ;;
-    "sso login"|"sso logout"|"login -"|"logout -"|"configure sso"|"configure sso-session")
-      aws_n="aws $aws_svc"; [ "$aws_op" = - ] || aws_n="$aws_n $aws_op"
-      defer "$aws_n is a human browser step (login or setup wizard) — ask the user to run it in their own terminal (e.g. aws sso login --profile P), then retry the read" ;;
-    "logs tail")
-      case ",$aws_flags," in *,follow,*)
-        defer "aws logs tail --follow never returns — pass --since (e.g. --since 15m) and drop --follow instead" ;;
-      esac ;;
-  esac
-done <<EOF
-$aws_recs
-EOF
-# ---- the read fast path: a command made only of plain reads is allowed (promptless) ----
-# The allow is pending_allow, emitted at the flush after every later section has run, so the
-# shell-hygiene and supply-chain sections still deny or ask, and a deferred ask (an env-carrying
-# read without the redactor, sso login, logs tail --follow) or any deny wins over it. It needs
-# every stage of the whole command (stage and shape records, see the header) to be one of:
-# - `aws` (exactly that word: no path, no wrapper) with nothing before it but AWS_PROFILE=P and
-#   AWS_REGION=R (letters, digits, _ . -) and an empty AWS_PAGER= (or AWS_PAGER=cat), whose
-#   record is a read by its name (the prefixes above), help, --generate-cli-skeleton,
-#   aws.read_extra_re (guard.env only) or one of `aws`, `aws SVC`, `aws help`,
-#   `s3 ls`, `logs tail` without --follow, `kms decrypt|generate-random` (the secret gate above
-#   already demands bare `| awsx redact`), with none of: --debug, a stdout redirection, an
-#   awsx shadow, --attribute userData, a $-word (also a glob, a {X..Y} sequence or a control
-#   character: dynamic), --cli-input-json|yaml, a file:// or fileb:// argument, --follow,
-#   --endpoint-url, --ca-bundle, --no-verify-ssl, --cli-auto-prompt, a bare aws word among its
-#   arguments, or a positional argument that looks like a local path (contains / or starts with
-#   . or ~; not arn: or scheme://; a possible outfile). Never fast: an --dry-run/--dryrun
-#   reading, every `s3` command but `ls` (cp|sync downloads write local files), `logs
-#   start-query` (starts a billed query), `history` (replays past command lines), `configure`
-#   but list|list-profiles, the operations whose CLI form writes an outfile (an output payload
-#   of type blob in the AWS CLI 2.24 service models; references/read-verbs.md lists them), the
-#   CLI customisations emr get|put|ssh|socks and gamelift get-game-session-log (scp, ssh, a
-#   local file), and a secret-bearing read (aws_sensre below) unless its JSON (no --query)
-#   is piped straight into bare `awsx redact`;
-# - `awsx` (bare, or ~/.local/bin/awsx; any subcommand: every AWS CLI call it makes is read-only);
-# - a filter fed by a pipe: jq, head, tail, grep, sort, uniq, wc, cut, tr, column, with only
-#   the options aws_filt knows and no file operand (jq: no -f, --rawfile, --slurpfile, -L,
-#   --args, and no env, ENV, import or include, nor a $ before a blank, # or line end in the
-#   filter; tail: no -f/-F; sort: no -o, -T,
-#   --compress-program; uniq: no output operand);
-# and the command to hold no redirection but 2>/dev/null and 2>&1, no ( ), no lone &, no $( ),
-# backticks, <( ), heredoc, herestring, sh -c, eval or other nested code, no loop, no { } group
-# or if, no function, alias, PATH, BASH_ENV or ENV change and nothing the walker could not read.
-# Chaining such stages with ; && || or a newline is fine. Anything else is decided as before
-# (reads pass to the provider's own prompt). The fast path yields with the rest of the section.
-# rule: a command whose every stage is a plain aws read (references/read-verbs.md, no --debug, $-word, glob or {X..Y} word, file://, --cli-input-*, --endpoint-url, --ca-bundle, s3 cp|sync, outfile operation, emr get|put|ssh|socks, logs start-query, a secret-bearing read not piped into bare awsx redact), awsx, or a stdin filter (jq, head, tail, grep, sort, uniq, wc, cut, tr, column) -> allow : promptless read; anything else (a change, a wrapper, a redirection, a subshell, another command) is decided by the other rules and the provider's prompt — run plain reads as their own command to keep them promptless
-[ "$aws_nmut" = 0 ] && [ "$aws_back" = 0 ] && [ "$aws_extra" = 0 ] || return 0
-local aws_ok=1 aws_na=0 aws_ia=0 aws_nx=0 aws_rd aws_rm=$'\002' aws_fs="" aws_fo=""
-local -a aws_ws aws_w
+# rule: a secret-bearing read (references/read-verbs.md) piped into bare awsx redact whose secret fields the redactor is not proven to mask (not in aws_redok) -> ask : awsx redact would let a secret through; ask the user to approve this read, or select only fields without secrets with --query (the read then prompts as usual)
 # Secret-bearing reads (SVC:OP): read-named operations whose output has a member marked
 # "sensitive" in the AWS CLI 2.24 service models (descriptive ones aside) or a member named like a
 # secret; generated as awsx references/read-verbs.md describes, with tags, KMS key ids and the
 # pending master password of rds, docdb, neptune and redshift (the API shows ****) kept off by
-# hand. They take the fast path only as JSON piped straight into bare `awsx redact` (no --query).
+# hand. They take the fast path only as JSON piped straight into bare `awsx redact` (no --query),
+# and only when they are in aws_redok below.
 local aws_sensre='
  account:get-contact-information amplify:get-app amplify:get-branch amplify:list-apps
  amplify:list-branches amplifybackend:get-backend-auth apigateway:get-authorizer
@@ -1566,6 +1457,222 @@ local aws_sensre='
  workspaces-web:list-user-settings workspaces:describe-client-branding
  workspaces:describe-connection-aliases
 '
+# Redact-proven secret-bearing reads (SVC:OP): the aws_sensre operations whose every secret leaf
+# `awsx redact` masks, proven by bundles/aws/tools/redact-proof.py (it builds each output from the
+# models' leaves, tools/redact-leaves.txt, and fails on any surviving leaf that
+# tools/redact-nonsecret.txt does not list as identity or public data). Fail closed: an aws_sensre
+# operation missing here asks even when piped into bare `awsx redact`.
+local aws_redok='
+ account:get-contact-information amplify:get-app amplify:get-branch amplify:list-apps
+ amplify:list-branches apigateway:get-authorizer apigateway:get-authorizers
+ apigateway:get-integration apigateway:get-method apigateway:get-resource apigateway:get-resources
+ apigatewayv2:get-api apigatewayv2:get-apis appfabric:batch-get-user-access-tasks
+ appmesh:describe-virtual-gateway appmesh:describe-virtual-node apprunner:describe-service
+ appstream:describe-directory-configs auditmanager:get-evidence-file-upload-url
+ auditmanager:get-settings auditmanager:list-assessment-framework-share-requests
+ auditmanager:list-assessment-frameworks autoscaling:describe-launch-configurations
+ chime-sdk-identity:describe-app-instance-user-endpoint
+ chime-sdk-media-pipelines:get-media-capture-pipeline chime-sdk-meetings:get-attendee
+ chime-sdk-meetings:get-meeting chime-sdk-meetings:list-attendees
+ chime-sdk-voice:get-sip-media-application-alexa-skill-configuration chime:get-bot chime:get-user
+ chime:list-bots chime:list-users cloudcontrol:get-resource
+ cloudcontrol:get-resource-request-status cloudcontrol:list-resource-requests
+ cloudcontrol:list-resources cloudfront-keyvaluestore:get-key cloudfront:get-distribution
+ cloudfront:get-distribution-config cloudfront:list-distributions
+ cloudfront:list-distributions-by-anycast-ip-list-id
+ cloudfront:list-distributions-by-realtime-log-config cloudfront:list-distributions-by-web-acl-id
+ cloudhsmv2:describe-clusters codeartifact:get-authorization-token
+ codebuild:batch-get-build-batches codebuild:batch-get-builds codebuild:batch-get-projects
+ codepipeline:get-job-details codepipeline:get-pipeline-state
+ codepipeline:get-third-party-job-details codepipeline:list-webhooks
+ cognito-identity:get-credentials-for-identity cognito-identity:get-open-id-token
+ cognito-identity:get-open-id-token-for-developer-identity cognito-idp:describe-risk-configuration
+ cognito-idp:describe-user-pool-client cognito-idp:get-device cognito-idp:get-ui-customization
+ cognito-idp:get-user cognito-idp:list-devices cognito-idp:list-user-pool-clients
+ cognito-idp:list-users cognito-idp:list-users-in-group cognito-sync:list-records
+ comprehend:describe-document-classifier comprehend:describe-entity-recognizer
+ comprehend:list-document-classifiers comprehend:list-entity-recognizers
+ connect:get-federation-token customer-profiles:batch-get-calculated-attribute-for-profile
+ dataexchange:get-asset dataexchange:get-job dataexchange:list-jobs
+ dataexchange:list-revision-assets datasync:describe-location-fsx-ontap
+ datasync:describe-location-fsx-open-zfs datazone:get-connection
+ datazone:get-environment-credentials datazone:list-connections discovery:describe-agents
+ ds:describe-directories ebs:list-changed-blocks ebs:list-snapshot-blocks
+ ec2:describe-bundle-tasks ec2:describe-launch-template-versions ec2:describe-spot-fleet-requests
+ ec2:describe-spot-instance-requests ec2:describe-verified-access-trust-providers
+ ec2:describe-vpn-connections ec2:get-instance-tpm-ek-pub ec2:get-launch-template-data
+ ec2:get-password-data ec2:get-vpn-connection-device-sample-configuration
+ eks:describe-eks-anywhere-subscription eks:list-eks-anywhere-subscriptions
+ elbv2:describe-listeners elbv2:describe-rules
+ emr-containers:get-managed-endpoint-session-credentials emr:describe-cluster
+ emr:get-cluster-session-credentials entityresolution:get-policy events:describe-connection
+ finspace-data:get-external-data-view-access-details
+ finspace-data:get-programmatic-access-credentials finspace:get-kx-connection-string
+ fsx:describe-backups fsx:describe-file-systems fsx:describe-snapshots fsx:describe-volumes
+ gamelift:describe-container-fleet gamelift:describe-fleet-port-settings
+ gamelift:describe-game-session-placement gamelift:describe-matchmaking
+ gamelift:describe-player-sessions gamelift:get-compute-access gamelift:get-compute-auth-token
+ gamelift:get-instance-access gamelift:list-container-fleets geo-places:get-place
+ geo-places:search-nearby geo-places:search-text iam:list-virtual-mfa-devices
+ identitystore:describe-group identitystore:describe-user identitystore:list-groups
+ identitystore:list-users invoicing:batch-get-invoice-profile iot:get-topic-rule
+ iotwireless:get-device-profile iotwireless:get-partner-account iotwireless:list-partner-accounts
+ ivs-realtime:get-ingest-configuration ivs-realtime:get-public-key ivs:batch-get-channel
+ ivs:batch-get-stream-key ivs:get-channel ivs:get-stream-key ivs:get-stream-session
+ kafkaconnect:describe-connector kafkaconnect:describe-worker-configuration
+ kendra:describe-data-source kinesis-video-signaling:get-ice-server-config
+ kms:get-parameters-for-import lakeformation:get-temporary-glue-partition-credentials
+ lakeformation:get-temporary-glue-table-credentials lambda:get-function
+ lambda:get-function-configuration lambda:list-functions lambda:list-versions-by-function
+ lexv2-models:describe-bot-recommendation license-manager:get-access-token
+ lightsail:get-bucket-access-keys lightsail:get-instance-access-details
+ lightsail:get-relational-database lightsail:get-relational-database-master-user-password
+ lightsail:get-relational-databases mailmanager:get-address-list-import-job
+ mailmanager:list-address-list-import-jobs medialive:describe-channel
+ mediapackage-vod:describe-packaging-group mediapackage-vod:list-packaging-groups
+ mediapackage:describe-channel mediapackage:describe-origin-endpoint mediapackage:list-channels
+ mediapackage:list-origin-endpoints mediatailor:describe-source-location
+ mediatailor:list-source-locations networkmanager:get-devices networkmanager:get-sites
+ opsworks:describe-apps opsworks:describe-rds-db-instances opsworks:describe-stacks
+ partnercentral-selling:list-engagement-invitations partnercentral-selling:list-engagement-members
+ payment-cryptography:get-parameters-for-export payment-cryptography:get-parameters-for-import
+ payment-cryptography:get-public-key-certificate pca-connector-scep:get-challenge-password
+ pinpoint:get-baidu-channel pinpoint:get-gcm-channel privatenetworks:get-device-identifier
+ privatenetworks:list-device-identifiers proton:list-component-outputs
+ proton:list-environment-outputs proton:list-service-instance-outputs
+ proton:list-service-pipeline-outputs qbusiness:get-web-experience
+ quicksight:get-dashboard-embed-url quicksight:get-session-embed-url
+ redshift-serverless:get-credentials redshift:get-cluster-credentials
+ redshift:get-cluster-credentials-with-iam s3control:get-data-access
+ sagemaker-geospatial:get-earth-observation-job secretsmanager:batch-get-secret-value
+ secretsmanager:get-random-password secretsmanager:get-secret-value
+ security-ir:get-case-attachment-download-url security-ir:get-case-attachment-upload-url
+ securityhub:get-findings sesv2:get-account ssm-sap:get-database ssm:get-parameter
+ ssm:get-parameter-history ssm:get-parameters ssm:get-parameters-by-path sso:get-role-credentials
+ storagegateway:describe-chap-credentials storagegateway:describe-gateway-information
+ sts:get-federation-token sts:get-session-token transfer:describe-certificate
+ voice-id:describe-speaker voice-id:list-speakers wafv2:list-api-keys
+ workspaces:describe-client-branding workspaces:describe-connection-aliases
+'
+# rule: aws logs tail --follow|-f -> ask : never returns; pass --since and drop --follow instead
+# shellcheck disable=SC2034  # every record field is named; not every loop reads all of them
+while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args; do
+  case "$aws_kind" in
+    aws) ;;
+    run|dyn)                                                       # a secret read hidden in code the walker cannot read
+      case "$aws_args" in *secret*|*parameter*|*decrypt*|*random*|*password*|*connection*|*client*|*identity-provider*|*job-details*|*chap*|*channel*|*-app*|*-branch*)
+        if printf '%s\n' "$aws_args" | command tr "$aws_us" ' ' | grep -iqE "$AWS_SECRET_RE"; then
+          deny "a secret read (awsx references/secrets.md list b) runs inside '$aws_svc', where the guard cannot see where the secret goes — run the aws read plainly and pipe its JSON output directly through bare 'awsx redact' instead"
+        fi ;;
+      esac
+      continue ;;
+    *) continue ;;                                                 # unk: part 06 decides; it passes here
+  esac
+  aws_out=json
+  case ",$aws_flags," in *,output=*) aws_out=${aws_flags#*output=}; aws_out=${aws_out%%,*} ;; esac
+  if [ "$aws_pipe" = "awsx redact" ]; then                       # the redactor is proven for some secret reads only
+    case "$aws_sensre" in *[[:space:]]"$aws_svc:$aws_op"[[:space:]]*)
+      case "$aws_redok" in *[[:space:]]"$aws_svc:$aws_op"[[:space:]]*) ;; *)
+        defer "aws $aws_svc $aws_op prints fields holding secrets that awsx redact is not proven to mask (not in the redact-proven list, awsx references/secrets.md), so the pipe would let a secret through — ask the user to approve this read, or select only fields without secrets with --query (the read then prompts as usual)" ;;
+      esac ;;
+    esac
+  fi
+  case "$aws_svc $aws_op" in
+    "secretsmanager get-secret-value"|"secretsmanager batch-get-secret-value"|"secretsmanager get-random-password"\
+    |"ssm get-parameter"|"ssm get-parameters"|"ssm get-parameters-by-path"|"ssm get-parameter-history"\
+    |"kms decrypt"|"kms generate-random"|"ec2 get-password-data"|"glue get-connection"|"glue get-connections"|"cognito-idp describe-user-pool-client"\
+    |"cognito-idp describe-identity-provider"|"codepipeline get-job-details"|"codepipeline get-third-party-job-details"|"datazone get-connection"\
+    |"storagegateway describe-chap-credentials"|"mediapackage describe-channel"|"mediapackage list-channels"\
+    |"amplify get-app"|"amplify list-apps"|"amplify get-branch"|"amplify list-branches")
+      case "$aws_svc:$aws_us$aws_args$aws_us" in glue:*"$aws_us--hide-password$aws_us"*) continue ;; esac
+      case "$aws_svc:$aws_us$aws_args$aws_us" in datazone:*"$aws_us--w"*) ;; datazone:*) continue ;; esac   # only --with-secret (any prefix) prints it
+      case ",$aws_flags," in *,query,*)
+        deny "aws $aws_svc $aws_op with --query can unwrap or rename the secret field past the redactor — drop --query, keep JSON output and pipe it through bare 'awsx redact' instead (narrow with jq after the pipe)" ;;
+      esac
+      [ "$aws_out" = json ] || deny "aws $aws_svc $aws_op with --output $aws_out drops the keys awsx redact masks by — drop --output (or pass --output json) and pipe through bare 'awsx redact' instead"
+      case ",$aws_flags," in *,stdout,*)
+        deny "aws $aws_svc $aws_op with its output redirected (> file, >&2, &>) writes the secret past the redactor — drop the redirection and pipe the JSON directly through bare 'awsx redact' instead (redirect after the redactor if you need a file)" ;;
+      esac
+      case ",$aws_flags," in *,shadow,*)
+        deny "aws $aws_svc $aws_op in a command that defines an awsx function or alias, changes PATH, BASH_ENV or ENV, or sources a file — the redactor it pipes into may not be the real awsx; run the read on its own, piped through bare 'awsx redact'" ;;
+      esac
+      case ",$aws_flags," in *,debug,*)
+        case ",$aws_flags," in *,stderr=null,*|*,stderr=pipe,*) ;; *)
+          deny "aws $aws_svc $aws_op with --debug logs the response, secret included, on stderr past the redactor — drop --debug, or discard stderr (2>/dev/null) or pipe it into the redactor too (2>&1 | awsx redact)" ;;
+        esac ;;
+      esac
+      [ "$aws_pipe" = "awsx redact" ] || deny "aws $aws_svc $aws_op prints a secret value — pipe its JSON output directly through bare 'awsx redact' (not --text, not ./awsx or another path, nothing in between) instead"
+      ;;
+    "lambda get-function"|"lambda get-function-configuration"|"lambda list-functions"|"ecs describe-task-definition"|"ecs describe-tasks"\
+    |"batch describe-job-definitions"|"batch describe-jobs"|"apprunner describe-service"|"codebuild batch-get-projects"|"codebuild batch-get-builds"\
+    |"cloudformation describe-stacks"|"cloudformation describe-change-set"|"cloudformation describe-stack-instance"\
+    |"ec2 describe-launch-template-versions"|"autoscaling describe-launch-configurations"|"ec2 describe-instance-attribute"\
+    |"lambda list-versions-by-function"|"ec2 get-launch-template-data"|"ec2 describe-spot-instance-requests"|"ec2 describe-spot-fleet-requests")
+      if [ "$aws_svc $aws_op" = "ec2 describe-instance-attribute" ]; then
+        case ",$aws_flags," in *,userdata,*|*,cliinput,*) ;; *) continue ;; esac
+      fi
+      case ",$aws_flags," in *,query,*|*,stdout,*|*,shadow,*) aws_out=query ;; esac
+      case ",$aws_flags," in *,debug,*) case ",$aws_flags," in *,stderr=null,*|*,stderr=pipe,*) ;; *) aws_out=query ;; esac ;; esac
+      if [ "$aws_pipe" != "awsx redact" ] || [ "$aws_out" != json ]; then
+        defer "aws $aws_svc $aws_op may print environment variables or parameters holding secrets — pipe its JSON output (no --query, no text output, no redirection or --debug) directly through bare 'awsx redact' instead"
+      fi ;;
+    "sagemaker describe-model"|"sagemaker describe-training-job"|"sagemaker describe-processing-job"|"sagemaker describe-transform-job"\
+    |"glue get-job"|"glue get-jobs"|"emr describe-cluster"|"elasticbeanstalk describe-configuration-settings"|"mwaa get-environment"\
+    |"cloudfront-keyvaluestore get-key"|"cloudfront-keyvaluestore list-keys")
+      defer "aws $aws_svc $aws_op may print environment variables, job arguments or configuration values holding secrets, and awsx redact does not mask them (Environment, DefaultArguments, Configurations, OptionSettings, AirflowConfigurationOptions, key-value store values) — ask the user to approve this read (a --query selecting only fields without secrets keeps them out of the transcript)" ;;
+    "configure set"|"configure import"|"configure add-model")
+      deny "aws configure $aws_op edits the shared AWS config — pass --profile and --region on each command instead, and ask the user to edit the AWS config themselves" ;;
+    "eks update-kubeconfig")
+      deny "kubeconfig mutation — kubeconfig is human-managed; pass --context <ctx> on every command instead" ;;
+    "sso login"|"sso logout"|"login -"|"logout -"|"configure sso"|"configure sso-session")
+      aws_n="aws $aws_svc"; [ "$aws_op" = - ] || aws_n="$aws_n $aws_op"
+      defer "$aws_n is a human browser step (login or setup wizard) — ask the user to run it in their own terminal (e.g. aws sso login --profile P), then retry the read" ;;
+    "logs tail")
+      case ",$aws_flags," in *,follow,*)
+        defer "aws logs tail --follow never returns — pass --since (e.g. --since 15m) and drop --follow instead" ;;
+      esac ;;
+  esac
+done <<EOF
+$aws_recs
+EOF
+# ---- the read fast path: a command made only of plain reads is allowed (promptless) ----
+# The allow is pending_allow, emitted at the flush after every later section has run, so the
+# shell-hygiene and supply-chain sections still deny or ask, and a deferred ask (an env-carrying
+# read without the redactor, sso login, logs tail --follow) or any deny wins over it. It needs
+# every stage of the whole command (stage and shape records, see the header) to be one of:
+# - `aws` (exactly that word: no path, no wrapper) with nothing before it but AWS_PROFILE=P and
+#   AWS_REGION=R (letters, digits, _ . -) and an empty AWS_PAGER= (or AWS_PAGER=cat), whose
+#   record is a read by its name (the prefixes above), help, --generate-cli-skeleton,
+#   aws.read_extra_re (guard.env only) or one of `aws`, `aws SVC`, `aws help`,
+#   `s3 ls`, `logs tail` without --follow, `kms decrypt|generate-random` (the secret gate above
+#   already demands bare `| awsx redact`), with none of: --debug, a stdout redirection, an
+#   awsx shadow, --attribute userData, a $-word (also a glob, a {X..Y} sequence or a control
+#   character: dynamic), --cli-input-json|yaml, a file:// or fileb:// argument, --follow,
+#   --endpoint-url, --ca-bundle, --no-verify-ssl, --cli-auto-prompt, a bare aws word among its
+#   arguments, or a positional argument that looks like a local path (contains / or starts with
+#   . or ~; not arn: or scheme://; a possible outfile). Never fast: an --dry-run/--dryrun
+#   reading, every `s3` command but `ls` (cp|sync downloads write local files), `logs
+#   start-query` (starts a billed query), `history` (replays past command lines), `configure`
+#   but list|list-profiles, the operations whose CLI form writes an outfile (an output payload
+#   of type blob in the AWS CLI 2.24 service models; references/read-verbs.md lists them), the
+#   CLI customisations emr get|put|ssh|socks and gamelift get-game-session-log (scp, ssh, a
+#   local file), and a secret-bearing read (aws_sensre below) unless its JSON (no --query)
+#   is piped straight into bare `awsx redact`;
+# - `awsx` (bare, or ~/.local/bin/awsx; any subcommand: every AWS CLI call it makes is read-only);
+# - a filter fed by a pipe: jq, head, tail, grep, sort, uniq, wc, cut, tr, column, with only
+#   the options aws_filt knows and no file operand (jq: no -f, --rawfile, --slurpfile, -L,
+#   --args, and no env, ENV, import or include, nor a $ before a blank, # or line end in the
+#   filter; tail: no -f/-F; sort: no -o, -T,
+#   --compress-program; uniq: no output operand);
+# and the command to hold no redirection but 2>/dev/null and 2>&1, no ( ), no lone &, no $( ),
+# backticks, <( ), heredoc, herestring, sh -c, eval or other nested code, no loop, no { } group
+# or if, no function, alias, PATH, BASH_ENV or ENV change and nothing the walker could not read.
+# Chaining such stages with ; && || or a newline is fine. Anything else is decided as before
+# (reads pass to the provider's own prompt). The fast path yields with the rest of the section.
+# rule: a command whose every stage is a plain aws read (references/read-verbs.md, no --debug, $-word, glob or {X..Y} word, file://, --cli-input-*, --endpoint-url, --ca-bundle, s3 cp|sync, outfile operation, emr get|put|ssh|socks, logs start-query, a secret-bearing read not piped into bare awsx redact), awsx, or a stdin filter (jq, head, tail, grep, sort, uniq, wc, cut, tr, column) -> allow : promptless read; anything else (a change, a wrapper, a redirection, a subshell, another command) is decided by the other rules and the provider's prompt — run plain reads as their own command to keep them promptless
+[ "$aws_nmut" = 0 ] && [ "$aws_back" = 0 ] && [ "$aws_extra" = 0 ] || return 0
+local aws_ok=1 aws_na=0 aws_ia=0 aws_nx=0 aws_rd aws_rm=$'\002' aws_fs="" aws_fo=""
+local -a aws_ws aws_w
 aws_num() { local y=${1#+}; case "$y" in ''|*[!0-9]*) return 1 ;; esac; return 0; }
 aws_cl() {  # SET WORD -> 0 when WORD is a short-option cluster of letters from SET
   case "$2" in -[!-]*) ;; *) return 1 ;; esac
@@ -1707,13 +1814,15 @@ aws_fastread() {  # SVC OP FLAGS LOOP ARGS PIPE -> 0 when the aws record may tak
     |"schemas get-code-binding-source"|"tnb get-sol-"*|"workmailmessageflow get-raw-message-content") return 1 ;;
     "emr get"|"emr put"|"emr ssh"|"emr socks"|"gamelift get-game-session-log") return 1 ;;   # CLI customisations: scp, ssh, a local file
   esac
-  case "$aws_sensre" in *[[:space:]]"$1:$2"[[:space:]]*)          # a secret-bearing read: only as JSON straight into bare awsx redact
+  case "$aws_sensre" in *[[:space:]]"$1:$2"[[:space:]]*)          # a secret-bearing read: only as JSON straight into bare awsx redact,
+    case "$aws_redok" in *[[:space:]]"$1:$2"[[:space:]]*) ;; *) return 1 ;; esac   # and only one the redactor is proven to mask
     case ",$3," in *,query,*) return 1 ;; esac
     case ",$3," in *,output=json,*) ;; *,output=*) return 1 ;; esac
     [ "$6" = "awsx redact" ] || return 1 ;;
   esac
   return 0
 }
+# shellcheck disable=SC2034  # every record field is named; not every loop reads all of them
 while IFS=$'\t' read -r aws_kind aws_svc aws_op aws_prof aws_reg aws_flags aws_pipe aws_loop aws_args; do
   case "$aws_kind" in
     end) ;;

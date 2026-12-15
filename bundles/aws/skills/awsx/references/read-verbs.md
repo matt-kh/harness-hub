@@ -188,7 +188,7 @@ the rules above):
 | `--cli-input-json\|yaml`, a `file://` or `fileb://` argument | parameters from a local file the guard cannot see (and send to AWS) |
 | `--endpoint-url`, any host (AWS hosts too) | the guard cannot tell an AWS host from a look-alike reliably; plain reads need no endpoint |
 | `emr get\|put\|ssh\|socks`, `gamelift get-game-session-log` | AWS CLI customisations (not in the service models): scp or ssh to a cluster, a downloaded file |
-| a secret-bearing read not piped straight into bare `awsx redact` as JSON (no `--query`, no `--output` but `json`) | its output carries a secret or sensitive field (see "Secret-bearing reads" below) |
+| a secret-bearing read not piped straight into bare `awsx redact` as JSON (no `--query`, no `--output` but `json`), or piped there but not redact-proven | its output carries a secret or sensitive field (see "Secret-bearing reads" below); an unproven one asks even when piped |
 | a `$VAR`, `$( )` or backtick argument, also the quoted `"s3://$B/…"` download | the guard cannot see the value |
 
 Bounded `logs tail` (no `--follow`) does take the fast path: it returns, reads only, and is the
@@ -202,8 +202,9 @@ Known gap: a future operation that writes an outfile, called with a bare file na
 Defence in depth behind the gates of `references/secrets.md`: the guard section keeps a list
 (`aws_sensre`, about 480 `SERVICE:OPERATION` pairs) of read-named operations whose output may
 carry a secret, and gives them the fast path only when their JSON goes straight into bare
-`awsx redact`; otherwise they pass to the provider's prompt. The list is generated, not
-hand-written:
+`awsx redact` and the redactor is proven to mask them (`aws_redok`, below); otherwise they pass
+to the provider's prompt, or ask when piped into the redactor without the proof. The list is
+generated, not hand-written:
 
 1. Take every service model of the AWS CLI (`awscli/botocore/data/<service>/<date>/service-2.json`,
    2.24 when the list was made) and every operation whose CLI name (CamelCase split on case
@@ -230,10 +231,18 @@ hand-written:
 Regenerate it when the AWS CLI moves on, and review the diff: a new entry costs a prompt, a
 dropped one a fast path.
 
+The same walk writes `bundles/aws/tools/redact-leaves.txt`: for each entry, every text leaf
+(string, blob, document) at or below its secret fields, as a path (`[]` a list element, `{}` a
+map value; numbers, booleans and timestamps are left out, they cannot carry a credential).
+`bundles/aws/tools/redact-proof.py` builds each operation's output from those paths, runs it
+through `awsx redact` and keeps the operations with no surviving secret leaf in the redact-proven
+list `aws_redok` (`references/secrets.md` "Which reads the redactor proves" has the rule and the
+reviewed identity/public list). An operation not on `aws_redok` never takes the fast path.
+
 ### Regenerating the lists
 
-Both generated lists of section 27, `aws_sensre` above and the outfile operations of "The
-read fast path", come from one dev-only script in the hub checkout,
+The generated lists of section 27, `aws_sensre` above, the outfile operations of "The read
+fast path" and the secret leaves, come from one dev-only script in the hub checkout,
 `bundles/aws/tools/gen-read-lists.py` (stdlib, never rendered). It reads the models of the AWS
 CLI v2 you have installed; it does not run the CLI:
 
@@ -242,8 +251,16 @@ CLI v2 you have installed; it does not run the CLI:
 B=/usr/local/aws-cli/v2/<version>/dist/awscli/botocore/data   # the AWS CLI's models (macOS: under /usr/local/aws-cli/)
 python3 bundles/aws/tools/gen-read-lists.py "$B" --check bundles/aws/guard.d/27-aws.sh  # 0 in sync, 1 a diff
 python3 bundles/aws/tools/gen-read-lists.py "$B"   # prints both blocks in the form the section embeds
+python3 bundles/aws/tools/gen-read-lists.py "$B" --leaves > bundles/aws/tools/redact-leaves.txt
+python3 bundles/aws/tools/redact-proof.py          # prints the aws_redok block; unproven reads on stderr
 AWSX_BOTOCORE_DATA="$B" bin/harness test aws      # the bundle suite runs the --check too (skipped without it)
 ```
+
+`redact-proof.py --check bundles/aws/guard.d/27-aws.sh` needs no models and always runs in the
+bundle suite: it fails when `aws_redok` is not exactly the proven set, when a granted read
+leaks a secret leaf, or when `aws_sensre` and `redact-leaves.txt` disagree. After teaching the
+redactor a shape (or reviewing an identity/public leaf into `tools/redact-nonsecret.txt`),
+paste the new `aws_redok` block and add guard rows.
 
 The outfile operations are the read-named ones whose output payload is a blob or an event
 stream (`s3api select-object-content`); `geo-maps get-*`, `location get-map-*` and `tnb

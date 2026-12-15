@@ -25,7 +25,9 @@
   **denies**, and `awsx redact --text` or `./awsx` never counts. Narrow with
   `jq` after the redactor. Reads that often carry secrets in environment variables or
   parameters (Lambda, ECS, Batch, App Runner, CodeBuild, CloudFormation, EC2 user data; list c)
-  **ask** unless piped the same way.
+  **ask** unless piped the same way. The redactor masks by key and shape, so the guard trusts
+  the pipe only for reads it is proven to mask: any other secret-bearing read **asks** even
+  when piped (the awsx skill's references/secrets.md, "Which reads the redactor proves").
 - **Local config and sessions are the human's.** `aws configure set|import|add-model` and
   `aws eks update-kubeconfig` are **denied** (pass `--profile` / `--region` / `--context` per
   command instead); `aws sso login|logout`, `aws login` and `aws configure sso` **ask** (a
@@ -41,7 +43,8 @@
   `sh -c`, loop or other command in the same line. Downloads (`s3 cp|sync`, outfile
   operations such as `s3api get-object`), `--dry-run` checks, `logs start-query`, `file://`
   arguments, `--endpoint-url`, `--ca-bundle` and secret-bearing reads not piped as JSON into
-  bare `awsx redact` still pass to the normal prompt.
+  bare `awsx redact` still pass to the normal prompt; a secret-bearing read the redactor is not
+  proven to mask asks even when piped.
 - **Every AWS change is one command a human approves.** Reads pass (`describe-*`, `list-*`,
   `get-*`, … , `s3 ls`, an `s3 cp` from S3 to local, `ec2 … --dry-run`; the skill's
   `references/read-verbs.md`); `test-*`, `check-*` and `detect-*` are not reads. Any other
