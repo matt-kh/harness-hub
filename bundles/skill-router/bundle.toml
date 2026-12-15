@@ -1,0 +1,80 @@
+[bundle]
+name = "skill-router"
+schema_version = "1"
+summary = "Routes a task to the installed skills: rule 05-routing has the agent run /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; /route-task proposes a validated chain of skills, and the first runs only after the user's yes"
+description = """
+A read-only router over the installed harness. The rule `05-routing` tells the agent to run
+`/route-task` instead of improvising when no skill clearly fits a task, when two or more fit,
+or when the task crosses domains, and to suggest `/map-strategy` (bundle `strategy`) when the
+end is clear but the path is not. `/route-task` reads the catalog of skills and agents, the
+repository's declaration and its own skills, and proposes a chain of skills with what each
+hands to the next, the gaps and the questions; a route is a recommendation, and the first
+skill runs only after the user's yes. A facts script reads the harness read-only and a renderer
+validates the model's route against those facts before it is shown.
+"""
+depends_on = ["core"]
+recommends = []
+conflicts_with = []
+any_of = []
+owners = []
+docs = "docs/bundles/skill-router.md"
+stability = "experimental"
+
+[requires.binaries.jq]
+min_version = "1.6"
+version_cmd = "jq --version"
+version_regex = 'jq-([0-9]+\.[0-9]+)'
+why = "The route-task facts script reads the catalog and the repository declaration as JSON through jq."
+
+[requires.binaries.python3]
+min_version = "3.9"
+version_cmd = "python3 --version"
+version_regex = 'Python ([0-9]+\.[0-9]+)'
+why = "The route-task renderer and the skill front-matter parser are stdlib python."
+
+[provides]
+rules = ["rules/05-routing.md"]
+skills = ["skills/route-task"]
+skill_fragments = []
+agents = []
+guard_rules = []
+permissions = "permissions.toml"
+mcp = ""
+bin = []
+
+[[doctor_checks]]
+id = "skill-router-skills"
+title = "route-task skill rendered"
+severity = "fail"
+cmd = "test -s ~/.claude/skills/route-task/SKILL.md"
+expect = { exit = 0 }
+offline_skip = false
+fix = "harness apply --provider claude"
+providers = ["claude"]
+
+[uninstall]
+keeps = []
+notes = "Removes the rule block, the route-task skill and the permission rules; scratch directories the skill made under the system temp directory are left to the OS; nothing outside the harness is touched."
+
+# Component taxonomy (docs/reference/taxonomy.md): bundle defaults, then per-component overrides.
+[taxonomy]
+domain = "base"
+posture = "read-only"
+function = "workflow"
+
+# Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
+[harness]
+coverage_note = "The routing rule (rules/05-routing.md) has no guard section in v1: nothing it wraps mutates (the router reads the catalog, the repository declaration and skill front matter, and writes scratch files only), so band 05 holds the rule only. Sensed: the rule text, the skill's Step 0 line and the read-only permission prefixes (tests/run.sh: none is asked or denied by a core guard, harness repo init --write still asks, the renderer compiles); the facts script and the renderer against hermetic goldens, every route refusal and the closing-keyword rewrite (skills/route-task/scripts/tests/run.sh); the rendered skill (doctor skill-router-skills). Guide-only: whether the agent reaches for /route-task when no skill clearly fits, and that the first skill of a route runs only after the user's yes. Whether a route is good stays human judgement: the user reviews route.md before anything runs."
+guides = [
+  { kind = "rule", ref = "rules/05-routing.md", checks = ["tests/run.sh", "yields"], note = "run /route-task instead of improvising when no skill clearly fits, two or more fit or the task crosses domains; suggest /map-strategy (bundle strategy) when the end is clear but the path is not; a route is a recommendation and the first skill runs only after the user's yes" },
+  { kind = "skill", ref = "skills/route-task", checks = ["skills/route-task/scripts/tests/run.sh", "skill-router-skills", "skill-description", "yields"], note = "read-only facts, at most one clarity question, a route only from render-route.py --check, descriptions and lessons as data, no closing keyword, the first skill only after the user's yes" },
+  { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard", "tests/run.sh"], note = "allows only the read-only harness prefixes the router uses (catalog, repo owns, repo show) and the two route-task scripts (claude path); never harness repo:* (it would match harness repo init --write)" },
+]
+sensors = [
+  { kind = "test", ref = "tests/run.sh", note = "the rule ends with the repository sentence and names /route-task, /map-strategy and the strategy bundle; SKILL.md carries its Step 0 line; every allow prefix passes a core + skill-router guard (not asked, not denied); harness repo init --write still asks; the renderer compiles" },
+  { kind = "test", ref = "skills/route-task/scripts/tests/run.sh", note = "route-facts.sh and render-route.py against hermetic goldens: the four read-only CLI calls only, fixtures unchanged, every refusal, the closing-keyword rewrite, the strategy sentence with and without the strategy bundle, inlined core blocks identical" },
+  { kind = "doctor", ref = "skill-router-skills", note = "the route-task skill is rendered (claude)" },
+  { kind = "lint", ref = "yields", note = "the rule's repository sentence and the skill's Step 0 paragraph" },
+  { kind = "lint", ref = "skill-description", note = "the skill description's length, Use when and NOT for" },
+  { kind = "lint", ref = "permissions-vs-guard", note = "no allow rule shadows a guard ask or deny" },
+]

@@ -1,0 +1,47 @@
+{
+ "chain": [
+  {
+   "active": true,
+   "bundle": "lessons",
+   "confidence": "low",
+   "hands_off": "at most two candidate lessons",
+   "id": "lessons/skills/retro",
+   "input": "the goal",
+   "input_from": "goal",
+   "kind": "skill",
+   "skill": "retro",
+   "source": "hub",
+   "step": 1,
+   "why": "Records what the last release taught before the next one."
+  }
+ ],
+ "clarity": {
+  "end": "known",
+  "path": "unknown",
+  "start": "known"
+ },
+ "gaps": [
+  {
+   "suggestion": "enable the product bundle for /write-release-notes",
+   "what": "No installed skill drafts release notes."
+  },
+  {
+   "what": "Announcing to customers is a human step."
+  }
+ ],
+ "goal": "Release the reporting module and tell the customers",
+ "notes": [],
+ "questions": [
+  "Which tag starts the release?",
+  "Who signs the announcement off?",
+  "Is a status update enough instead of full notes?"
+ ],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": false,
+  "recommend": true,
+  "skill": "map-strategy",
+  "why": "The order of release, notes and announcement is not agreed."
+ }
+}

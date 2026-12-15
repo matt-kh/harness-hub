@@ -1,0 +1,11 @@
+{
+  "route_model": 1,
+  "goal": "Summarise last night's logs into a short status note",
+  "clarity": {"start": "known", "end": "known", "path": "known"},
+  "chain": [
+    {"skill": "plain-skill", "source": "provider", "why": "Reads the log files and summarises them.",
+     "input": "the log directory the user named", "hands_off": "a summary of the errors", "confidence": "high"},
+    {"skill": "example-plugin:status-note", "source": "session", "why": "Turns the summary into the team's status note format.",
+     "hands_off": "a status note draft", "confidence": "medium"}
+  ]
+}

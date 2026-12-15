@@ -1,0 +1,9 @@
+{
+  "route_model": 1,
+  "goal": "Work issue #12 and deploy the result to staging",
+  "clarity": {"start": "known", "end": "known", "path": "known"},
+  "chain": [
+    {"skill": "work-ticket", "why": "Delivers the change as a PR.", "input": "issue #12", "hands_off": "a merged PR", "confidence": "high"},
+    {"skill": "deploy-app", "source": "repo", "why": "The repository's own deployment to staging.", "hands_off": "the change running on staging.example.com", "confidence": "high"}
+  ]
+}

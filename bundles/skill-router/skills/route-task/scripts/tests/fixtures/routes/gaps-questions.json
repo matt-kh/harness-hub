@@ -1,0 +1,14 @@
+{
+  "route_model": 1,
+  "goal": "Release the reporting module and tell the customers",
+  "clarity": {"start": "known", "end": "known", "path": "unknown"},
+  "chain": [
+    {"skill": "retro", "why": "Records what the last release taught before the next one.", "hands_off": "at most two candidate lessons", "confidence": "low"}
+  ],
+  "gaps": [
+    {"what": "No installed skill drafts release notes.", "suggestion": "enable the product bundle for /write-release-notes"},
+    {"what": "Announcing to customers is a human step."}
+  ],
+  "questions": ["Which tag starts the release?", "Who signs the announcement off?", "Is a status update enough instead of full notes?"],
+  "strategy": {"recommend": true, "why": "The order of release, notes and announcement is not agreed."}
+}

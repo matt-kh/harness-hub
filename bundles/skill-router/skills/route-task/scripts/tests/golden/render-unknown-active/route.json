@@ -1,0 +1,52 @@
+{
+ "chain": [
+  {
+   "active": null,
+   "bundle": "core",
+   "confidence": "high",
+   "hands_off": "a task list",
+   "id": "core/agents/Plan",
+   "input": "the feature request",
+   "input_from": "route",
+   "kind": "agent",
+   "skill": "Plan",
+   "source": "hub",
+   "step": 1,
+   "why": "Breaks the feature into parts."
+  },
+  {
+   "active": null,
+   "bundle": "ticket-workflow",
+   "confidence": "high",
+   "hands_off": "open PRs",
+   "id": "ticket-workflow/skills/work-ticket",
+   "input": "a task list",
+   "input_from": "previous step",
+   "kind": "skill",
+   "skill": "work-ticket",
+   "source": "hub",
+   "step": 2,
+   "why": "Delivers the parts."
+  }
+ ],
+ "clarity": {
+  "end": "known",
+  "path": "known",
+  "start": "known"
+ },
+ "gaps": [],
+ "goal": "Plan and deliver the export feature",
+ "notes": [
+  "Whether the `core` bundle is enabled is unknown (no rendered config): `Plan` may not be installed; run `harness apply` to render the config, then route again.",
+  "Whether the `ticket-workflow` bundle is enabled is unknown (no rendered config): `work-ticket` may not be installed; run `harness apply` to render the config, then route again.",
+  "From the facts: no rendered config (HARNESS_CONFIG_JSON or <hub>/build/config.json): active bundles are unknown; run `harness apply` to render it"
+ ],
+ "questions": [],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": false,
+  "recommend": false,
+  "skill": "map-strategy"
+ }
+}

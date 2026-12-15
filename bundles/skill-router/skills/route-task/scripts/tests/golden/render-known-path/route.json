@@ -1,0 +1,76 @@
+{
+ "chain": [
+  {
+   "active": true,
+   "bundle": "ticket-workflow",
+   "confidence": "high",
+   "hands_off": "issue #12 labelled agent-drafted",
+   "id": "ticket-workflow/skills/create-ticket",
+   "input": "the bug report from the user",
+   "input_from": "route",
+   "kind": "skill",
+   "skill": "create-ticket",
+   "source": "hub",
+   "step": 1,
+   "why": "The bug has no ticket yet; the delivery flow starts from one."
+  },
+  {
+   "active": true,
+   "bundle": "ticket-workflow",
+   "confidence": "high",
+   "hands_off": "an open PR that mentions #12",
+   "id": "ticket-workflow/skills/work-ticket",
+   "input": "issue #12 once a human has labelled it agent-worked",
+   "input_from": "route",
+   "kind": "skill",
+   "skill": "work-ticket",
+   "source": "hub",
+   "step": 2,
+   "why": "Implements the ticket on a branch and opens the PR."
+  },
+  {
+   "active": true,
+   "bundle": "core",
+   "confidence": "low",
+   "hands_off": "a task list for the stack",
+   "id": "core/agents/Plan",
+   "input": "an open PR that mentions #12",
+   "input_from": "previous step",
+   "kind": "agent",
+   "skill": "Plan",
+   "source": "hub",
+   "step": 3,
+   "why": "Only if the change turns out large: decompose it before stacking."
+  },
+  {
+   "active": true,
+   "bundle": "stack",
+   "confidence": "medium",
+   "hands_off": "a stack ready for the human to merge bottom-up",
+   "id": "stack/skills/stk",
+   "input": "a task list for the stack",
+   "input_from": "previous step",
+   "kind": "skill",
+   "skill": "stk",
+   "source": "hub",
+   "step": 4,
+   "why": "Keeps the stacked parts in sync after each merge | if the work is stacked."
+  }
+ ],
+ "clarity": {
+  "end": "known",
+  "path": "known",
+  "start": "known"
+ },
+ "gaps": [],
+ "goal": "Fix the rounding bug in invoice totals and deliver it as a reviewed pull request",
+ "notes": [],
+ "questions": [],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": false,
+  "recommend": false,
+  "skill": "map-strategy"
+ }
+}

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stub `harness` for the route-facts suite: logs its argv to $STUB_LOG and answers the four read
+# calls from fixtures/cli/: `catalog --json --kind skill|agent` (catalog-<kind>.json, exit
+# $STUB_CATALOG_RC, default 0), `repo show --json` (repo-$STUB_REPO.json, default plain, exit
+# $STUB_REPO_RC, default 0) and `lessons list --json` (lessons-list.json). Any other command exits
+# 64: a write the facts script must never make shows up in the log and fails the suite.
+here=$(cd "$(dirname "$0")/../.." && pwd)
+printf '%s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+case "${1:-} ${2:-} ${3:-}" in
+  "catalog --json --kind")
+    case "${4:-}" in skill|agent) ;; *) exit 64 ;; esac
+    rc=${STUB_CATALOG_RC:-0}
+    [ "$rc" = 0 ] && cat "$here/fixtures/cli/catalog-$4.json"
+    exit "$rc" ;;
+  "repo show --json") cat "$here/fixtures/cli/repo-${STUB_REPO:-plain}.json"; exit "${STUB_REPO_RC:-0}" ;;
+  "lessons list --json") cat "$here/fixtures/cli/lessons-list.json" ;;
+  *) exit 64 ;;
+esac

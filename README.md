@@ -34,6 +34,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 | [product](docs/bundles/product.md) | product / label-gated | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide | none |
 | [provision](docs/bundles/provision.md) | infrastructure / local | experimental | Provisioning Ubuntu, NixOS, Proxmox VE and Talos hosts with the external prov renderer (kind/backend specs): workflow skill, design-only planner agent, and guards that hand every apply step (VM create, disk or USB write, talosctl apply, nixos-anywhere) to the human | [2 steps](docs/bundles/provision.md#manual-steps) |
 | [repo-bootstrap](docs/bundles/repo-bootstrap.md) | scm / label-gated | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) | [1 step](docs/bundles/repo-bootstrap.md#manual-steps) |
+| [skill-router](docs/bundles/skill-router.md) | base / read-only | experimental | Routes a task to the installed skills: rule 05-routing has the agent run /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; /route-task proposes a validated chain of skills, and the first runs only after the user's yes | none |
 | [stack](docs/bundles/stack.md) | scm / label-gated | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed | [3 steps](docs/bundles/stack.md#manual-steps) |
 | [supply-chain](docs/bundles/supply-chain.md) | security / local | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) | [2 steps](docs/bundles/supply-chain.md#manual-steps) |
 | [ticket-workflow](docs/bundles/ticket-workflow.md) | delivery / label-gated | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) | [1 step](docs/bundles/ticket-workflow.md#manual-steps) |
@@ -53,6 +54,13 @@ Pick the bundles you need; each one is a capability with its own docs page.
   `/plan-epic` (a PRD broken into an epic and child tickets or issues, created only after your
   yes, one at a time with the `agent-drafted` label) and `/prioritise` (a backlog scored with
   RICE, every input shown, the Rank and Priority commands printed for you) cover it.
+- When no skill clearly fits a task, two fit or it crosses domains, the experimental
+  [`skill-router`](docs/bundles/skill-router.md) bundle has the agent ask for a route instead of
+  improvising: rule `05-routing` points it at `/route-task`, which reads the installed skills
+  and agents and the repository's own read-only, and shows a route (a table of skills with what
+  each hands to the next, the gaps and the open questions) that a script has checked against
+  what is installed; the first skill runs only after your yes. When the path itself is unclear
+  it points at `/map-strategy` and names the `strategy` bundle.
 - Every bundle pairs **guides**, which steer the agent before it acts (rules, skills,
   permissions, agent definitions), with **sensors**, which check at or after the action
   (guard sections, doctor checks, test rows, a code-review agent), after Martin Fowler's

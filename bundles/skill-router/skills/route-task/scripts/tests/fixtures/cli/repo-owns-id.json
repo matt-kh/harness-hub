@@ -1,0 +1,30 @@
+{
+  "declaration": {
+    "root": "/home/u/src/owns-id",
+    "file": "/home/u/src/owns-id/.harness.toml",
+    "repo": {},
+    "owns": {
+      "domains": [],
+      "components": [
+        "skill-router/skills/route-task"
+      ]
+    },
+    "overrides": {},
+    "problems": []
+  },
+  "yielding": [
+    {
+      "id": "skill-router/skills/route-task",
+      "kind": "skill",
+      "domain": "base",
+      "why": ".harness.toml lists it in [owns] components"
+    }
+  ],
+  "never": [
+    "core/guard.d/20-credentials",
+    "core/permissions"
+  ],
+  "collisions": [],
+  "overrides": [],
+  "warnings": []
+}

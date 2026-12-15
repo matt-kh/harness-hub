@@ -1,0 +1,42 @@
+{
+  "declaration": {
+    "root": "/home/u/src/owns-base",
+    "file": "/home/u/src/owns-base/.harness.toml",
+    "repo": {},
+    "owns": {
+      "domains": [
+        "base"
+      ],
+      "components": []
+    },
+    "overrides": {},
+    "problems": []
+  },
+  "yielding": [
+    {
+      "id": "lessons/skills/retro",
+      "kind": "skill",
+      "domain": "base",
+      "why": ".harness.toml lists its domain base in [owns] domains"
+    },
+    {
+      "id": "skill-router/skills/route-task",
+      "kind": "skill",
+      "domain": "base",
+      "why": ".harness.toml lists its domain base in [owns] domains"
+    },
+    {
+      "id": "strategy/skills/map-strategy",
+      "kind": "skill",
+      "domain": "base",
+      "why": ".harness.toml lists its domain base in [owns] domains"
+    }
+  ],
+  "never": [
+    "core/guard.d/20-credentials",
+    "core/permissions"
+  ],
+  "collisions": [],
+  "overrides": [],
+  "warnings": []
+}

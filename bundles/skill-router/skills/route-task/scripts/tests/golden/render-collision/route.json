@@ -1,0 +1,50 @@
+{
+ "chain": [
+  {
+   "active": true,
+   "bundle": "ticket-workflow",
+   "confidence": "high",
+   "hands_off": "a merged PR",
+   "id": "ticket-workflow/skills/work-ticket",
+   "input": "issue #12",
+   "input_from": "route",
+   "kind": "skill",
+   "skill": "work-ticket",
+   "source": "hub",
+   "step": 1,
+   "why": "Delivers the change as a PR."
+  },
+  {
+   "active": null,
+   "bundle": null,
+   "confidence": "high",
+   "hands_off": "the change running on staging.example.com",
+   "id": null,
+   "input": "a merged PR",
+   "input_from": "previous step",
+   "kind": "skill",
+   "skill": "deploy-app",
+   "source": "repo",
+   "step": 2,
+   "why": "The repository's own deployment to staging."
+  }
+ ],
+ "clarity": {
+  "end": "known",
+  "path": "known",
+  "start": "known"
+ },
+ "gaps": [],
+ "goal": "Work issue #12 and deploy the result to staging",
+ "notes": [
+  "`work-ticket` collides with the repository's .claude/skills/work-ticket: the hub's personal skill shadows the repository's (claude: user level wins on a name collision)."
+ ],
+ "questions": [],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": false,
+  "recommend": false,
+  "skill": "map-strategy"
+ }
+}

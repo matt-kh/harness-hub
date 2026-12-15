@@ -1,0 +1,63 @@
+{
+ "chain": [
+  {
+   "active": true,
+   "bundle": "ticket-workflow",
+   "confidence": "high",
+   "hands_off": "an open PR for #12",
+   "id": "ticket-workflow/skills/work-ticket",
+   "input": "issue #12",
+   "input_from": "route",
+   "kind": "skill",
+   "skill": "work-ticket",
+   "source": "hub",
+   "step": 1,
+   "why": "Delivers the parser fix."
+  },
+  {
+   "active": true,
+   "bundle": "ticket-workflow",
+   "confidence": "high",
+   "hands_off": "issue #13 labelled agent-drafted",
+   "id": "ticket-workflow/skills/create-ticket",
+   "input": "an open PR for #12",
+   "input_from": "previous step",
+   "kind": "skill",
+   "skill": "create-ticket",
+   "source": "hub",
+   "step": 2,
+   "why": "The review asked for a follow-up."
+  },
+  {
+   "active": true,
+   "bundle": "ticket-workflow",
+   "confidence": "medium",
+   "hands_off": "an open PR for #13",
+   "id": "ticket-workflow/skills/work-ticket",
+   "input": "issue #13 labelled agent-drafted",
+   "input_from": "previous step",
+   "kind": "skill",
+   "repeat_reason": "a second ticket, worked after the first is in review",
+   "skill": "work-ticket",
+   "source": "hub",
+   "step": 3,
+   "why": "Delivers the follow-up."
+  }
+ ],
+ "clarity": {
+  "end": "known",
+  "path": "known",
+  "start": "known"
+ },
+ "gaps": [],
+ "goal": "Deliver the parser fix and then its follow-up ticket",
+ "notes": [],
+ "questions": [],
+ "route_model": 1,
+ "strategy": {
+  "bundle": "strategy",
+  "enabled": false,
+  "recommend": false,
+  "skill": "map-strategy"
+ }
+}

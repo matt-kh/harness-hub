@@ -43,6 +43,7 @@
 # Knowledge and documents
 /bundles/gdoc/                  @matt-kh
 /bundles/lessons/               @matt-kh
+/bundles/skill-router/          @matt-kh
 
 # Docs and governance (by process, GOVERNANCE.md needs every active maintainer for the
 # governance files; GitHub enforces only that review is requested)

@@ -41,6 +41,7 @@ ARCHITECTURE §3 is updated when a band is first used.
 
 | Prefix | Section | Bundle | Why this band |
 |---|---|---|---|
+| `05` | `05-routing` | skill-router | in use (rule only; no section in v1: nothing it wraps mutates) |
 | `15` | `15-lessons` | lessons | in use: asks on `harness lessons confirm|retire|propose` (human decisions); before `20` so a credential deny still wins |
 | `22` | `22-secrets` | secrets | credential-class denies; must run before any later `ask` |
 | `26` | `26-iac` | iac | next to `25-k8s-rules`, which already asks on `terraform apply` and `pulumi up`; same decisions, first wins |
