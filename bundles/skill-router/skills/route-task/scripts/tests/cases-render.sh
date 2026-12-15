@@ -70,7 +70,7 @@ grep -qF -- '- `work-ticket` collides with the repository'"'"'s .claude/skills/w
 ok $? "render: a user-wins collision is a Notes line, not a refusal"
 grep -qF 'Whether the `ticket-workflow` bundle is enabled is unknown' "$D/unknown-active/route.md"
 ok $? "render: unknown activity (null) is a Notes line, not a refusal"
-jq -e '[.chain[] | .input_from] == ["route","previous step","previous step","previous step"] and .chain[1].input == .chain[0].hands_off and .chain[2].id == "core/agents/Plan"' "$D/known-path/route.json" > /dev/null
+jq -e '[.chain[] | .input_from] == ["route","route","previous step","previous step"] and .chain[2].input == .chain[1].hands_off and .chain[3].input == .chain[2].hands_off and .chain[2].id == "core/agents/Plan"' "$D/known-path/route.json" > /dev/null
 ok $? "render: a missing input is the previous step's output; ids are resolved from the facts"
 jq -e '.chain[0].input == "the goal" and .chain[0].input_from == "goal"' "$D/gaps-questions/route.json" > /dev/null
 ok $? "render: a first step without input takes the goal"
@@ -180,10 +180,18 @@ sys.exit(0 if rows and len({cols(r) for r in rows}) == 1 else 1)
 PY
 ok $? "render: backslash-pipe text cannot add a table column"
 cases=$((cases + 1))
-render --facts "$RF/facts-plain.json" --route "$K" --out-dir "$here/.out-of-tmp" > /dev/null 2> "$tmp/outdir.err"; rc=$?
-if [ "$rc" = 2 ] && [ ! -e "$here/.out-of-tmp" ] && grep -q '^route: --out-dir .* is not under the system temp directory' "$tmp/outdir.err"; then
+nt="/nonexistent-route-task-probe/out"   # never under the temp directory, wherever the checkout sits
+render --facts "$RF/facts-plain.json" --route "$K" --out-dir "$nt" > /dev/null 2> "$tmp/outdir.err"; rc=$?
+if [ "$rc" = 2 ] && [ ! -e "$nt" ] && grep -q '^route: --out-dir .* is not under the system temp directory' "$tmp/outdir.err"; then
   echo "PASS render refuses an --out-dir outside the system temp directory"
-else echo "FAIL render refuses an --out-dir outside the system temp directory (exit $rc)"; rm -rf "$here/.out-of-tmp"; fail=1; fi
+else echo "FAIL render refuses an --out-dir outside the system temp directory (exit $rc)"; fail=1; fi
+
+# the facts fixtures are the JSON of the facts goldens: a change to route-facts.sh output must reach them
+for fx in "$RF"/facts-*.json; do
+  g="$here/golden/$(basename "$fx" .json).txt"
+  [ -f "$g" ] && cmp -s <(jq -S . "$fx") <(sed -n '/^{/,/^}/p' "$g" | jq -S .)
+  ok $? "render: fixture $(basename "$fx") matches golden/$(basename "$g") (copy the golden's JSON after UPDATE=1)"
+done
 
 # ------------------------------------------------------------------ invariants
 [ ! -s "$RCALLS" ]; ok $? "render: never calls the harness CLI (the stub log is empty)"

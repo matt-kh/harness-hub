@@ -28,6 +28,7 @@ an `--out-dir` outside the system temp directory.
      "confidence": "high"},
     {"skill": "ticket-workflow/skills/work-ticket", "source": "hub",
      "why": "Implements the ticket on a branch and opens the PR.",
+     "input": "issue #12 once a human has labelled it agent-worked",
      "hands_off": "an open PR that mentions #12", "confidence": "high"}
   ],
   "gaps": [{"what": "Announcing the fix to customers is a human step."}],

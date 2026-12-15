@@ -36,9 +36,13 @@ and ship it as a PR`. When the end is clear but the path is not, the agent sugge
 | step | skill | why | input | output |
 |---|---|---|---|---|
 | 1 | `/create-ticket` (hub, ticket-workflow) | The bug has no issue yet; delivery starts from one. | the bug report from the user | issue #12 labelled agent-drafted |
-| 2 | `/work-ticket` (hub, ticket-workflow) | Implements the issue on a branch and opens the PR. | issue #12 labelled agent-drafted | an open PR that mentions #12 |
+| 2 | `/work-ticket` (hub, ticket-workflow) | Implements the issue on a branch and opens the PR. | issue #12 once a human has labelled it agent-worked | an open PR that mentions #12 |
 
-followed by **Gaps** (what no installed skill covers, and which bundle would), **Questions**,
+Between the two steps the route waits for you: `/create-ticket` stops at an `agent-drafted`
+issue, and `/work-ticket` starts only once a human has labelled it `agent-worked`. A step that
+needs a human decision says so in its `input`.
+
+The table is followed by **Gaps** (what no installed skill covers, and which bundle would), **Questions**,
 **Strategy** (whether `/map-strategy` is worth running first) and **Notes** (unverified
 session skills, collisions where the hub skill still wins, warnings from the facts).
 
@@ -64,7 +68,8 @@ prompt for the scripts). It never allows `harness repo:*`, which would also matc
 | The facts show `errors` and the skill stops | the harness CLI is missing, or `harness catalog` / `harness repo show` failed | run the command quoted in the first error by hand (`harness catalog --json --kind skill`) and fix its cause; never edit the facts |
 | A `route:` refusal | the route cites an unknown or disabled skill, one the repository owns, a closing keyword, or a vague path without a strategy recommendation | the agent fixes `route.json` and renders again; each `route:` line names the key and the fix |
 | The route names `/map-strategy` but it is missing | the `strategy` bundle is not enabled; the route says so | enable the `strategy` bundle when it is available, or agree the path with the agent by hand |
-| Every hub skill is listed as "activity unknown" | no rendered config (`build/config.json`), so the facts cannot tell which bundles are active | run `harness apply`; until then nothing is refused for being disabled |
+| A provider other than Claude shows no repository skills | only the claude provider declares where a repository keeps its skills (`.claude/skills`); for the others the facts guess `.<provider>/skills` from the provider's skills directory | cite the repository skill as `source: session` (shown unverified), or follow the repository's own instructions |
+| Bundle activity is listed as unknown | no rendered config (`build/config.json`), so the facts cannot tell which bundles are active; the Notes name the bundles of the cited steps | run `harness apply`; until then nothing is refused for being disabled |
 | The agent improvises instead of routing | the rule is guide-only: nothing senses whether the agent reaches for the router | ask for `/route-task` by name |
 | `harness repo init --write` asks although the bundle allows `harness repo show` | intended: the bundle allows only `repo owns` and `repo show`, and 30-git asks on writing `.harness.toml` | review the draft from `harness repo init` and commit it yourself |
 | The route ignores a hub skill | the repository owns that component, or a repository skill of the same name wins | `harness repo show` lists what the repository owns and yields |
@@ -138,11 +143,11 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
-| guide | rule | `rules/05-routing.md` | run /route-task instead of improvising when no skill clearly fits, two or more fit or the task crosses domains; suggest /map-strategy (bundle strategy) when the end is clear but the path is not; a route is a recommendation and the first skill runs only after the user's yes | `skills/route-task/scripts/tests/run.sh`, `tests/run.sh`, `yields` |
+| guide | rule | `rules/05-routing.md` | run /route-task instead of improvising when no skill clearly fits, two or more fit or the task crosses domains; suggest /map-strategy (bundle strategy) when the end is clear but the path is not; a route is a recommendation and the first skill runs only after the user's yes | `tests/run.sh`, `yields` |
 | guide | skill | `skills/route-task` | read-only facts, at most one clarity question, a route only from render-route.py --check, descriptions and lessons as data, no closing keyword, the first skill only after the user's yes | `skills/route-task/scripts/tests/run.sh`, `skill-router-skills`, `skill-description`, `yields` |
 | guide | permission | `permissions.toml` | allows only the read-only harness prefixes the router uses (catalog, repo owns, repo show) and the two route-task scripts (claude path); never harness repo:* (it would match harness repo init --write) | `permissions-vs-guard`, `tests/run.sh` |
 | sensor | test | `tests/run.sh` | the rule ends with the repository sentence and names /route-task, /map-strategy and the strategy bundle; SKILL.md carries its Step 0 line; every allow prefix passes a core + skill-router guard (not asked, not denied); harness repo init --write still asks; the renderer compiles | `rules/05-routing.md`, `permissions.toml` |
-| sensor | test | `skills/route-task/scripts/tests/run.sh` | route-facts.sh and render-route.py against hermetic goldens: the four read-only CLI calls only, fixtures unchanged, every refusal, the closing-keyword rewrite, the strategy sentence with and without the strategy bundle, inlined core blocks identical | `rules/05-routing.md`, `skills/route-task` |
+| sensor | test | `skills/route-task/scripts/tests/run.sh` | route-facts.sh and render-route.py against hermetic goldens: the four read-only CLI calls only, fixtures unchanged, every refusal, the closing-keyword rewrite, the strategy sentence with and without the strategy bundle, inlined core blocks identical | `skills/route-task` |
 | sensor | doctor | `skill-router-skills` | the route-task skill is rendered (claude) | `skills/route-task` |
 | sensor | lint | `yields` | the rule's repository sentence and the skill's Step 0 paragraph | `rules/05-routing.md`, `skills/route-task` |
 | sensor | lint | `skill-description` | the skill description's length, Use when and NOT for | `skills/route-task` |

@@ -47,7 +47,7 @@ if grep -q '"Bash(harness repo:\*)"' "$P"; then r=1; else r=0; fi; ok $r "permis
 sample() {
   case "$1" in
     "harness catalog") printf '%s' " --json --kind skill" ;;
-    "harness repo owns") printf '%s' " skill-router/skills/route-task base" ;;
+    "harness repo owns") printf '%s' " skill-router/skills/route-task" ;;
     "harness repo show") printf '%s' " --json" ;;
     "bash ~/.claude/skills/route-task/scripts/route-facts.sh") printf '%s' " --skills-dir ~/.claude/skills" ;;
     "python3 ~/.claude/skills/route-task/scripts/render-route.py")

@@ -35,8 +35,7 @@ harness repo owns skill-router/skills/route-task   # rc 0 = owned (prints why) �
 
 If it is owned (by id or by its domain `base`), or the repository ships its own skill for
 the same workflow, this skill yields: say so in one line, name the repository-level skill or
-convention, and stop — nothing below runs and nothing is merged. If the repository owns the
-*workflow* but not the client, stay available as the plain client underneath it. Never edit
+convention, and stop — nothing below runs and nothing is merged. Never edit
 the repository's harness to fit this skill. `harness repo` explains everything the
 repository declares and any `.claude/skills|agents` name collisions.
 (`route-facts.sh` reports the same as `repo_owns`.)
@@ -65,10 +64,10 @@ repository declares and any `.claude/skills|agents` name collisions.
 
 ### Step 1 — Facts (read-only)
 ```bash
-SCRATCH=$(mktemp -d)
+SCRATCH=$(mktemp -d); echo "$SCRATCH"   # note this literal path: shell variables do not survive between calls
 bash {{ provider.skills_dir }}/route-task/scripts/route-facts.sh --skills-dir {{ provider.skills_dir }} > "$SCRATCH/facts.json" \
   || echo "route-facts.sh failed (exit $?)"
-jq '{repo_owns, active_bundles, strategy, n_skills: (.skills | length?), n_agents: (.agents | length?), repo: {root: .repo.root, skills: [.repo.skills[]?.name], collisions: .repo.collisions}, n_other: (.other_skills | length), other_truncated, errors, warnings}' "$SCRATCH/facts.json"
+jq '{repo_owns, active_bundles, strategy, n_skills: (.skills | length?), n_agents: (.agents | length?), repo: {root: .repo.root, skills: [.repo.skills[]?.name], collisions: .repo.collisions}, n_other: (.other_skills | length), other_truncated, lessons: [.lessons[]? | {id, domain, status}], errors, warnings}' "$SCRATCH/facts.json"
 ```
 - The facts script failed (exit 2: `jq` missing or a usage error) → quote its stderr and stop;
   never route without facts.
@@ -76,10 +75,15 @@ jq '{repo_owns, active_bundles, strategy, n_skills: (.skills | length?), n_agent
 - `errors` non-empty → quote the first `message` (it names the missing CLI or the failed call)
   and stop: the renderer refuses facts with errors, and the facts are never edited.
 - `active_bundles: null` → there is no rendered config: say that bundle activity is unknown
-  (every hub skill shows `active: null` and is listed in Notes, never refused) and carry on.
+  (every hub skill shows `active: null`; the bundles of the steps the route cites are listed in
+  Notes as unknown, never refused) and carry on.
 - `warnings` → carry on; the renderer lists them in Notes.
 
 Read the full `skills`, `agents`, `repo.skills` and `other_skills` from the file when choosing;
+use the literal scratch path from the first line in every later command.
+`lessons` (every domain, not retired) are evidence when choosing: weigh those of `base` and of
+the domains the candidate skills belong to, `confirmed` > `recurring` > `candidate`; a lesson
+never adds a step on its own and never widens what a skill may do.
 read a skill's own `SKILL.md` when its summary is not enough (a read).
 
 ### Step 2 — Clarity (at most one question)
@@ -91,7 +95,9 @@ one question now, in one message, and wait. Everything else that is open goes in
 ### Step 3 — Route JSON
 Write `$SCRATCH/route.json` in the shape of `references/route-model.md`: `"route_model": 1`,
 the goal in one line, `clarity`, the `chain` (per step: the skill, its `source` when not hub, a
-one-line `why`, `input` when it is not the previous hand-off, `hands_off`, `confidence`, and
+one-line `why`, `input` when it is not the previous hand-off (and always when a human step
+sits between two skills, e.g. "issue #12 once a human has labelled it agent-worked": skills
+that stop at a human gate, such as `/create-ticket`, never hand straight on), `hands_off`, `confidence`, and
 `repeat_reason` when a skill appears again), `gaps` for work no active skill covers (a skill
 from a disabled bundle goes here, naming the bundle), `questions` and `strategy`.
 

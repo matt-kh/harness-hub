@@ -30,6 +30,7 @@ HARNESS_CONFIG_JSON=/nonexistent golden facts-no-config "$tmp/repos/plain" bash 
 golden facts-outside-checkout "$tmp/outside" bash "$F" --skills-dir "$SK"
 golden facts-missing-skills-dir "$tmp/repos/plain" bash "$F" --skills-dir "$tmp/nowhere/skills"
 STUB_CATALOG_RC=3 golden facts-catalog-fail "$tmp/repos/plain" bash "$F" --skills-dir "$SK"
+STUB_REPO_RC=1 STUB_REPO=plain golden facts-repo-show-rc1 "$tmp/repos/plain" bash "$F" --skills-dir "$SK"   # exit 1 with JSON: declaration problems, facts still used
 STUB_REPO_RC=2 STUB_REPO=plain golden facts-repo-show-fail "$tmp/repos/plain" bash "$F" --skills-dir "$SK"
 # the CLI found on PATH when HARNESS_HOME has none
 HARNESS_HOME="$tmp/nohub" PATH="$here/stub-hub/bin:$SYSPATH" golden facts-cli-on-path "$tmp/repos/plain" bash "$F" --skills-dir "$SK"

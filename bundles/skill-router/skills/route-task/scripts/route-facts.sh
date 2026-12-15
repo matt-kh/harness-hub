@@ -3,7 +3,9 @@
 # Usage: route-facts.sh [--skills-dir DIR] [--max-other N]
 #   --skills-dir  the provider's skills directory (default: two levels above this script, where the
 #                 hub renders it); a leading ~ is expanded. Its parent's basename, when it starts
-#                 with a dot (.claude), names the repository's skills directory, else .claude
+#                 with a dot (.claude), names the repository's skills directory, else .claude. Only
+#                 the claude provider declares this ([precedence] repo_dir); for other providers it
+#                 is a guess (.codex/skills, .gemini/skills, ...) and may miss the repository's skills
 #   --max-other   at most N non-hub skills in other_skills (default 200); other_truncated says more
 # Any other argument exits 2 with the usage line; the value is never echoed.
 # Output keys (one JSON object):
