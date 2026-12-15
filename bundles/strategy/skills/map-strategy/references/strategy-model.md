@@ -252,7 +252,8 @@ same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph 
   contains `</script`, `</style` (any case) or `<!--`, exits 2 naming the file, and nothing is
   written. `--check` alone writes no page and does not read the viewer.
 - **What the viewer shows** (v1): a header with the goal, the end state, the counts, the
-  recommended option and the critical path; a nav bar of views (only **Path map** so far); the
+  recommended option and the critical path; a nav bar of views (**Path map**, **Options**,
+  **Risks**, **Assumptions**) with the shown view's tools and the global ones; the
   path map drawn as inline SVG from the layout (cells of 260 x 100 px, boxes of 220 x 64 px;
   edges from the right side of a box to the left side of the next as Bézier curves, an edge that
   skips layers routed along the gap between two rows; phase and dependency edges solid, covers
@@ -263,6 +264,32 @@ same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph 
   and test step, linked risks, next skill as `/name` or manual, horizon); Escape closes it and
   returns the focus. Long labels are cut on the map; the panel and the node's tooltip carry the
   full text. Light and dark follow `prefers-color-scheme`; `data-theme` on the root forces one.
+- **The other views and controls**:
+  - **Options**: one card per option (summary, pros, cons, effort, risk) side by side; the
+    recommended one is highlighted and labelled, and the page says the choice is the human's.
+  - **Risks**: a 3 x 3 matrix, likelihood (columns) by impact (rows), each cell coloured by the
+    two together; each risk is a focusable chip that opens its step in the detail panel. A list
+    of every risk with its mitigation and step follows. A map without risks shows
+    `No risks recorded in this map.`
+  - **Assumptions**: a board with one column per confidence (low, medium, high); each card shows
+    the text, the steps relying on it and its test step, all clickable. A map without
+    assumptions shows `No assumptions recorded in this map.`
+  - A node opened from another view offers **Show on the path map**, which switches to the map
+    with that node selected.
+  - **Filters** (path map): phase, horizon (now / next / later) and a case-insensitive search
+    over the id, title, deliverable, rationale and criterion text. Nodes that do not match are
+    dimmed, never hidden; the goal and the success criteria ignore the phase and horizon
+    filters. A counter says how many steps match, and Clear resets all three.
+  - **Status**: each step's detail panel has To do / Doing / Done; Doing and Done mark the node
+    and its accessible name.
+  - **Theme**: system, light or dark; light and dark set `data-theme` on the root.
+  - **Print**: the header, then every view in order (the whole path map scaled to the page,
+    options, risks, assumptions), without the nav, tools or panel.
+- **Browser state**: the status and the theme are kept only in `localStorage`, under
+  `strategy-map:<slug>:status` (JSON, step id to `doing` or `done`) and
+  `strategy-map:<slug>:theme`. Nothing is written to the map files, and the page uses no
+  cookies, `sessionStorage` or IndexedDB. Every access is wrapped in a `try` block: where
+  storage is disabled (some browsers for `file://`), the values last until the page is closed.
 
 ## Saving
 

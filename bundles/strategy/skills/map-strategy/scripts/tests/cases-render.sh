@@ -8,7 +8,8 @@
 # no date without --date, the renderer runs no command (PATH is empty), the inlined core blocks are
 # byte-identical to bundles/core/lib. strategy.html is checked as a safety sensor (section "strategy.html"):
 # CSP first, no external reference, the JSON block escaped and equal to strategy.json, an injection
-# fixture inert, viewer.js free of markup and network sinks, a refused viewer file, a size bound.
+# fixture inert, viewer.js free of markup and network sinks, localStorage its only storage and always
+# inside a try block, the four views registered, a refused viewer file, a size bound (also at 60 steps).
 SR="$S/render-strategy.py"
 SF="$here/fixtures/render"
 SFACTS="$SF/facts.json"
@@ -469,7 +470,8 @@ JS = [r"innerHTML", r"outerHTML", r"insertAdjacentHTML", r"document\s*\.\s*write
       r"EventSource", r"sendBeacon", r"\bimport\s*\(", r"importScripts", r"\blocation\s*(?:\.\s*\w+\s*)?=(?!=)",
       r"\blocation\s*\.\s*(?:assign|replace|reload)\s*\(", r"\bwindow\s*\.\s*open\s*\(", r"\bopen\s*\(", r"javascript:",
       r"DOMParser", r"createContextualFragment", r"srcdoc", r"setAttribute\s*\(\s*[\"'](?:on|href|src|xlink)",
-      r"\.on[a-z]+\s*=(?!=)", r"\bWorker\s*\(", r"postMessage", r"localStorage|sessionStorage|indexedDB|document\s*\.\s*cookie"]
+      r"\.on[a-z]+\s*=(?!=)", r"\bWorker\s*\(", r"postMessage",
+      r"sessionStorage|indexedDB|document\s*\.\s*cookie|\bcaches\s*\.|openDatabase"]
 CSS = [r"url\s*\(", r"@import", r"expression\s*\(", r"javascript:", r"@font-face"]
 bad = []
 for path in sys.argv[1:]:
@@ -482,13 +484,13 @@ for b in bad:
 sys.exit(1 if bad else 0)
 PY
 python3 "$tmp/viewer-scan.py" "$SV/viewer.js" "$SV/viewer.css" > "$tmp/vscan.out" 2>&1
-ok $? "render: viewer.js uses no markup, eval, timer-string, network, storage or navigation sink; viewer.css no url( or @import"
+ok $? "render: viewer.js uses no markup, eval, timer-string, network, navigation or storage sink but localStorage (no cookie, sessionStorage, indexedDB, caches); viewer.css no url( or @import"
 [ -s "$tmp/vscan.out" ] && sed 's/^/  /' "$tmp/vscan.out"
 # the scan itself fires on each sink (a sensor that never fires proves nothing)
 : > "$tmp/vscan-probe.out"
 for probe in 'n.innerHTML = s;' 'document.write(s);' 'eval(s);' 'setTimeout("go()", 1);' 'fetch(u);' 'new XMLHttpRequest();' \
     'navigator.sendBeacon(u, s);' 'import(u);' 'location = u;' 'location.href = u;' 'window.open(u);' 'new Function(s);' \
-    'n.onclick = f;'; do
+    'n.onclick = f;' 'document.cookie = s;' 'window.sessionStorage.setItem(k, v);' 'indexedDB.open(n);'; do
   printf '%s\n' "$probe" > "$tmp/probe.js"
   python3 "$tmp/viewer-scan.py" "$tmp/probe.js" > /dev/null 2>&1 || continue
   echo "$probe" >> "$tmp/vscan-probe.out"
@@ -501,6 +503,70 @@ grep -qF '"use strict";' "$SV/viewer.js" && grep -qF 'createElementNS' "$SV/view
   && grep -qF 'getElementById("strategy-data")' "$SV/viewer.js" && grep -qF 'registerView("path", "Path map", renderPathMap);' "$SV/viewer.js" \
   && [ "$(head -c 2 "$SV/viewer.js")" = '/*' ] && tail -1 "$SV/viewer.js" | grep -qxF '}());'
 ok $? "render: viewer.js is one strict IIFE that reads #strategy-data, draws with createElementNS and textContent, and registers the path map"
+
+# localStorage is the viewer's only storage (step status, theme), and storage may be disabled for a
+# page opened from disk: a static heuristic, documented in viewer.js, requires every line that
+# names localStorage (block comments removed) to be a one-line `try { … } catch (` block
+cat > "$tmp/storage-scan.py" <<'PY'
+import re, sys
+bad = []
+for path in sys.argv[1:]:
+    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), open(path, encoding="utf-8").read(), flags=re.S)
+    for n, line in enumerate(text.split("\n"), 1):
+        if "localStorage" in line and not re.match(r"\s*try \{.*\blocalStorage\b.*\} catch \(", line):
+            bad.append("%s:%d: localStorage outside a one-line try block: %s" % (path, n, line.strip()))
+for b in bad:
+    print(b)
+sys.exit(1 if bad else 0)
+PY
+python3 "$tmp/storage-scan.py" "$SV/viewer.js" > "$tmp/sscan.out" 2>&1 && grep -qF 'try { value = window.localStorage.getItem(key); }' "$SV/viewer.js"
+ok $? "render: every localStorage access in viewer.js sits in a one-line try block (storage disabled on file:// keeps working)"
+[ -s "$tmp/sscan.out" ] && sed 's/^/  /' "$tmp/sscan.out"
+printf 'var v = window.localStorage.getItem(k);\n' > "$tmp/probe.js"
+printf 'try {\n  localStorage.setItem(k, v);\n} catch (e) {}\n' > "$tmp/probe2.js"
+! python3 "$tmp/storage-scan.py" "$tmp/probe.js" > /dev/null 2>&1 && ! python3 "$tmp/storage-scan.py" "$tmp/probe2.js" > /dev/null 2>&1
+ok $? "render: the storage scan flags an unguarded and a multi-line localStorage access"
+grep -qF 'var STORE_PREFIX = "strategy-map:";' "$SV/viewer.js" && grep -qF 'return STORE_PREFIX + ctx.model.slug + ":" + name;' "$SV/viewer.js" \
+  && [ "$(grep -oE 'store(Get|Set)\("[a-z]+"' "$SV/viewer.js" | sed -E 's/.*"([a-z]+)"/\1/' | sort -u | tr '\n' ' ')" = "status theme " ]
+ok $? "render: viewer.js keeps only the status and theme, under strategy-map:<slug>: keys"
+# the views: four, registered in print order, each with its empty state where the map may have none
+grep -E '^  registerView\(' "$SV/viewer.js" | sed -E 's/^  registerView\("([a-z]+)", "([^"]+)".*/\1=\2/' | tr '\n' ' ' > "$tmp/views.out"
+[ "$(cat "$tmp/views.out")" = "path=Path map options=Options risks=Risks assumptions=Assumptions " ]
+ok $? "render: viewer.js registers Path map, Options, Risks and Assumptions in that order ($(cat "$tmp/views.out"))"
+grep -qF '"No risks recorded in this map."' "$SV/viewer.js" && grep -qF '"No assumptions recorded in this map."' "$SV/viewer.js" \
+  && jq -e '(.risks | length) == 0 and (.assumptions | length) == 0 and (.options | length) == 2' "$D/minimal/strategy.json" > /dev/null \
+  && grep -qF '"risks": []' "$D/minimal/strategy.html" && grep -qF '"assumptions": []' "$D/minimal/strategy.html"
+ok $? "render: a map with no risks, no assumptions and two options renders (minimal), and the viewer has their empty states"
+grep -qF 'addEventListener("beforeprint", buildPrint)' "$SV/viewer.js" && grep -qF '@media print' "$SV/viewer.css" \
+  && grep -qF 'body.is-printing .sm-print { display: block; }' "$SV/viewer.css" && grep -qF '.sm-print { display: none; }' "$SV/viewer.css"
+ok $? "render: print lays every view out in sequence (built on beforeprint, shown only by @media print)"
+# a large map: 60 steps in 6 phases, a chain with skip edges, stays under the size bound
+python3 - "$SMIN" > "$tmp/sv-sixty.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+phases, n = [], 0
+for p in range(1, 7):
+    steps = []
+    for _ in range(10):
+        n += 1
+        st = {"id": "S%d" % n, "title": "Step %d of the large map with a longer title" % n,
+              "deliverable": "deliverable %d" % n, "exit_criteria": ["exit %d" % n], "next_skill": "manual",
+              "rationale": "Rationale for step %d." % n}
+        if n > 1:
+            st["depends_on"] = ["S%d" % (n - 1)] + (["S%d" % (n - 3)] if n > 3 and n % 4 == 0 else [])
+        if n == 60:
+            st["covers"] = ["SC1"]
+        steps.append(st)
+    phases.append({"id": "P%d" % p, "title": "Phase %d" % p, "horizon": ["now", "next", "later"][min(p - 1, 2)],
+                   "steps": steps})
+m["phases"] = phases
+json.dump(m, sys.stdout, indent=1)
+PY
+srender --facts "$SFACTS" --model "$tmp/sv-sixty.json" --out-dir "$tmp/srender/sixty" > "$tmp/sixty.err" 2>&1
+size=$(wc -c < "$tmp/srender/sixty/strategy.html" 2>/dev/null | tr -d ' ')
+[ "$(jq '[.phases[].steps[]] | length' "$tmp/srender/sixty/strategy.json" 2>/dev/null)" = 60 ] && [ "${size:-300000}" -lt 300000 ]
+ok $? "render: a 60-step map renders and its strategy.html stays under 300 kB (${size:-no page} bytes)"
+[ -s "$tmp/srender/sixty/strategy.html" ] || sed 's/^/  /' "$tmp/sixty.err"
 
 # a viewer file that could end its inline element is refused (exit 2, nothing written): a copy of the
 # renderer beside a copy of the viewer, so the real files stay untouched
