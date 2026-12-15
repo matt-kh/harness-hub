@@ -317,6 +317,9 @@ macOS ships bash 3.2 and BSD userland; CI parses every script with `/bin/bash -n
   keyword for agents, and issue state stays a human decision here too.
 - Subjects in the imperative, ≤ 72 characters, optional scope: `github: deny gh auth token`.
 - Every PR fills the [PR template](.github/PULL_REQUEST_TEMPLATE.md) checklist.
+- Editing a PR's title or description does not re-run `ci`: `pr-edit.yml` re-checks the edited
+  body (`pr-body`, the companion gate) and leaves `ci`'s results in place. Retargeting a PR to
+  `main` dispatches a full `ci` run on its branch; for a fork, push a commit instead.
 - No DCO or CLA; by contributing you agree your work is licensed under the MIT license
   (inbound = outbound). The decision and how it could change are in
   [GOVERNANCE.md](GOVERNANCE.md#contributions-and-licensing).

@@ -175,6 +175,14 @@ prints every one between your applied version and the new one.
 
 ### Changed
 
+- **A pull-request description edit no longer starts a `ci` run** (#152). The edit run skipped
+  its test job, and the `main` ruleset reads a commit's newest `ci` run, so the required test
+  checks went missing and the PR could not be merged. `ci.yml` drops the `edited` trigger; the
+  new `pr-edit.yml` re-runs the companion gate on the edited body (`pr-body`, not a required
+  check) and, when a PR is retargeted to the default branch, dispatches `ci.yml` on its head
+  branch so the full suite still runs. work-ticket's GitHub CI recommendation for stacked
+  parts no longer suggests the `edited` trigger.
+
 - **work-ticket creates sub-tickets by default only for stacked delivery** (#147). Q7 now
   defaults to **Task list only** when the delivery defaults to a single MR/PR (or the plan has
   fewer than 3 parts, or in fork flow), and to **Create N** only for a stack, where each

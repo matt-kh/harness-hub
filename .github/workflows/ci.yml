@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
-    # `edited` so a stack part retargeted to the default branch gets its full run without a push
-    # (the test job ignores every other edit)
-    types: [opened, synchronize, reopened, edited]
+    # No `edited`: a description edit would start a run whose test job is skipped, and the main
+    # ruleset reads a commit's newest ci run, so the required test checks would go missing (#152).
+    # pr-edit.yml handles edits: it re-checks the body and, when a PR is retargeted to the
+    # default branch, dispatches this workflow on the head branch for the full suite.
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   # called by release.yml (job checks) so a release runs the same suite; the gate's secret is passed explicitly
   workflow_call:
@@ -19,9 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Body/title edits (`stk sync` rewrites the main PR's Stack table) get their own group, so they
-  # never cancel an in-progress full run; a base change counts as a run.
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'edited' && !github.event.changes.base) && 'edit' || 'run' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -93,10 +93,9 @@ jobs:
     # The full suites run on PRs to the default branch, pushes, dispatches and release calls
     # (workflow_call keeps the caller's event) only: stack parts (PRs into a ticket branch or
     # another part) run the fast jobs, and the main PR tests the integrated stack. A sub branch
-    # gets a full run on demand with `gh workflow run ci.yml --ref <branch>`.
-    if: >-
-      (github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch)
-      && (github.event.action != 'edited' || github.event.changes.base)
+    # gets a full run on demand with `gh workflow run ci.yml --ref <branch>` (pr-edit.yml does
+    # this when a part is retargeted to the default branch).
+    if: github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
