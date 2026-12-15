@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Strategy map: layout-disconnected</title>
+<style>
+/* strategy.html viewer styles, inlined by render-strategy.py into the page's inline style.
+   Offline by design: no external fonts, no remote resources, no imports. The renderer refuses
+   this file if it contains a closing style or script tag or an HTML comment opener.
+   Themes: the variables below; light by default, dark through prefers-color-scheme, and
+   :root[data-theme] forces one (a theme toggle only sets that attribute). */
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-2: #eef0f2;
+  --text: #1d2125;
+  --muted: #5b6470;
+  --border: #c9ced6;
+  --accent: #2459c7;
+  --accent-soft: #dce6fa;
+  --critical: #c4421a;
+  --critical-soft: #fbe3da;
+  --goal: #ece6fb;
+  --phase: #e3eefc;
+  --step: #ffffff;
+  --criterion: #e2f4e6;
+  --edge: #8d96a3;
+  --focus: #f0a400;
+  --shadow: 0 1px 3px rgba(20, 24, 30, 0.12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15181c;
+    --surface: #1e2227;
+    --surface-2: #272c33;
+    --text: #e6e9ed;
+    --muted: #9aa3ae;
+    --border: #3a414b;
+    --accent: #7aa2f7;
+    --accent-soft: #23314d;
+    --critical: #ff8a5c;
+    --critical-soft: #45261b;
+    --goal: #2e2745;
+    --phase: #1f2c40;
+    --step: #1e2227;
+    --criterion: #1f3527;
+    --edge: #6b7480;
+    --focus: #ffc847;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15181c;
+  --surface: #1e2227;
+  --surface-2: #272c33;
+  --text: #e6e9ed;
+  --muted: #9aa3ae;
+  --border: #3a414b;
+  --accent: #7aa2f7;
+  --accent-soft: #23314d;
+  --critical: #ff8a5c;
+  --critical-soft: #45261b;
+  --goal: #2e2745;
+  --phase: #1f2c40;
+  --step: #1e2227;
+  --criterion: #1f3527;
+  --edge: #6b7480;
+  --focus: #ffc847;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "header header" "nav nav" "main panel";
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* header: goal and summary */
+.sm-header {
+  grid-area: header;
+  padding: 12px 20px 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.sm-header h1 { font-size: 1.25rem; margin: 0 0 4px; }
+.sm-kicker, .sm-drafted, .sm-summary { margin: 0 0 2px; color: var(--muted); }
+.sm-summary strong { color: var(--text); }
+.sm-noscript { padding: 20px; }
+
+/* nav: one button per registered view, then the view's tools */
+.sm-nav {
+  grid-area: nav;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 20px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.sm-tabs, .sm-tools { display: flex; gap: 6px; align-items: center; }
+.sm-tools { margin-left: auto; }
+.sm-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.sm-btn:hover { border-color: var(--accent); }
+.sm-btn[aria-pressed="true"], .sm-btn[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.sm-legend { color: var(--muted); font-size: 0.85rem; margin-right: 8px; }
+.sm-legend .is-critical { color: var(--critical); font-weight: 600; }
+
+/* main canvas */
+.sm-main { grid-area: main; position: relative; overflow: hidden; min-height: 0; min-width: 0; }
+.sm-view { position: absolute; inset: 0; }
+.sm-error { padding: 20px; color: var(--critical); }
+.sm-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+.sm-canvas.is-dragging { cursor: grabbing; }
+
+/* path map: nodes */
+.sm-node { cursor: pointer; outline: none; }
+.sm-node rect { stroke: var(--border); stroke-width: 1.2; }
+.sm-node--goal rect { fill: var(--goal); }
+.sm-node--phase rect { fill: var(--phase); }
+.sm-node--step rect { fill: var(--step); }
+.sm-node--criterion rect { fill: var(--criterion); }
+.sm-node text { fill: var(--text); font-size: 13px; }
+.sm-node .sm-node-meta { fill: var(--muted); font-size: 11px; }
+.sm-node.is-critical rect { stroke: var(--critical); stroke-width: 3; }
+.sm-node.is-critical .sm-node-meta { fill: var(--critical); font-weight: 600; }
+.sm-node:hover rect { stroke: var(--accent); }
+.sm-node:focus-visible rect, .sm-node.is-selected rect { stroke: var(--focus); stroke-width: 3.5; }
+.sm-node.is-dimmed { opacity: 0.3; }
+
+/* path map: edges */
+.sm-edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+.sm-edge--covers { stroke-dasharray: 6 4; }
+.sm-edge.is-critical { stroke: var(--critical); stroke-width: 4; }
+.sm-arrow { fill: var(--edge); }
+.sm-arrow.is-critical { fill: var(--critical); }
+.sm-edge.is-dimmed, .sm-arrow.is-dimmed { opacity: 0.25; }
+
+/* detail side panel */
+.sm-panel {
+  grid-area: panel;
+  width: 360px;
+  max-width: 45vw;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  padding: 14px 18px 24px;
+}
+.sm-panel[hidden] { display: none; }
+.sm-panel-head { display: flex; align-items: flex-start; gap: 8px; }
+.sm-panel h2 { font-size: 1.1rem; margin: 0; flex: 1; overflow-wrap: anywhere; }
+.sm-panel h2:focus { outline: none; }  /* focused by script when the panel opens, never by Tab */
+.sm-panel h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 14px 0 4px; }
+.sm-panel p, .sm-panel ul { margin: 0 0 6px; overflow-wrap: anywhere; }
+.sm-panel p { white-space: pre-line; }
+.sm-panel ul { padding-left: 18px; }
+.sm-kind { color: var(--muted); margin: 4px 0 0; }
+.sm-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+  margin-right: 4px;
+}
+.sm-badge.is-critical { background: var(--critical-soft); color: var(--critical); font-weight: 600; }
+.sm-badge--low { background: var(--critical-soft); }
+.sm-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sm-none { color: var(--muted); }
+
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "header" "nav" "main" "panel"; }
+  .sm-panel { width: auto; max-width: none; max-height: 45vh; border-left: none; border-top: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+<header class="sm-header" id="sm-header">
+<p class="sm-kicker">Strategy map: layout-disconnected. A draft: the human chooses the option and decides priorities, dates and commitments.</p>
+</header>
+<nav class="sm-nav" id="sm-nav" aria-label="Views"></nav>
+<main class="sm-main" id="sm-main">
+<noscript><p class="sm-noscript">This page draws the map with its inline script; strategy.md beside it carries the same map as text.</p></noscript>
+</main>
+<aside class="sm-panel" id="sm-panel" aria-label="Details" hidden></aside>
+<script type="application/json" id="strategy-data">
+{
+  "assumptions": [],
+  "constraints": [],
+  "current_state": "Finance copies invoice totals by hand from the web view.",
+  "decisions": [],
+  "end_state": {
+    "success_criteria": [
+      {
+        "id": "SC1",
+        "measure": "checked by hand",
+        "text": "Criterion SC1 holds"
+      },
+      {
+        "id": "SC2",
+        "measure": "checked by hand",
+        "text": "Criterion SC2 holds"
+      }
+    ],
+    "summary": "Finance downloads a CSV of any month's invoices from the web view."
+  },
+  "goal": "Let finance export invoices as CSV",
+  "layout": {
+    "critical_path": [
+      "S3",
+      "S4",
+      "S5"
+    ],
+    "edges": [
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P1"
+      },
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P2"
+      },
+      {
+        "critical": false,
+        "from": "P1",
+        "kind": "phase",
+        "to": "S1"
+      },
+      {
+        "critical": false,
+        "from": "P2",
+        "kind": "phase",
+        "to": "S3"
+      },
+      {
+        "critical": false,
+        "from": "S1",
+        "kind": "depends",
+        "to": "S2"
+      },
+      {
+        "critical": true,
+        "from": "S3",
+        "kind": "depends",
+        "to": "S4"
+      },
+      {
+        "critical": true,
+        "from": "S4",
+        "kind": "depends",
+        "to": "S5"
+      },
+      {
+        "critical": false,
+        "from": "S2",
+        "kind": "covers",
+        "to": "SC1"
+      },
+      {
+        "critical": false,
+        "from": "S5",
+        "kind": "covers",
+        "to": "SC2"
+      }
+    ],
+    "height": 2,
+    "nodes": [
+      {
+        "id": "_goal",
+        "kind": "goal",
+        "layer": 0,
+        "order": 0,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "P1",
+        "kind": "phase",
+        "layer": 1,
+        "order": 0,
+        "x": 1,
+        "y": 0
+      },
+      {
+        "id": "P2",
+        "kind": "phase",
+        "layer": 1,
+        "order": 1,
+        "x": 1,
+        "y": 1
+      },
+      {
+        "id": "S1",
+        "kind": "step",
+        "layer": 2,
+        "order": 0,
+        "x": 2,
+        "y": 0
+      },
+      {
+        "id": "S3",
+        "kind": "step",
+        "layer": 2,
+        "order": 1,
+        "x": 2,
+        "y": 1
+      },
+      {
+        "id": "S2",
+        "kind": "step",
+        "layer": 3,
+        "order": 0,
+        "x": 3,
+        "y": 0
+      },
+      {
+        "id": "S4",
+        "kind": "step",
+        "layer": 3,
+        "order": 1,
+        "x": 3,
+        "y": 1
+      },
+      {
+        "id": "S5",
+        "kind": "step",
+        "layer": 4,
+        "order": 0,
+        "x": 4,
+        "y": 0
+      },
+      {
+        "id": "SC1",
+        "kind": "criterion",
+        "layer": 5,
+        "order": 0,
+        "x": 5,
+        "y": 0
+      },
+      {
+        "id": "SC2",
+        "kind": "criterion",
+        "layer": 5,
+        "order": 1,
+        "x": 5,
+        "y": 1
+      }
+    ],
+    "width": 6
+  },
+  "non_goals": [],
+  "options": [
+    {
+      "effort": "S",
+      "id": "O1",
+      "recommended": true,
+      "risk": "low",
+      "summary": "Add an export button that streams CSV.",
+      "title": "CSV button in the web view",
+      "trade_offs": {
+        "cons": [
+          "no scheduling"
+        ],
+        "pros": [
+          "small change"
+        ]
+      }
+    },
+    {
+      "effort": "M",
+      "id": "O2",
+      "recommended": false,
+      "risk": "medium",
+      "summary": "Write a CSV to shared storage every night.",
+      "title": "Nightly export job",
+      "trade_offs": {
+        "cons": [
+          "new job to run"
+        ],
+        "pros": [
+          "no clicks"
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "horizon": "now",
+      "id": "P1",
+      "steps": [
+        {
+          "covers": [],
+          "deliverable": "the S1 deliverable",
+          "depends_on": [],
+          "exit_criteria": [
+            "S1 done"
+          ],
+          "horizon": "now",
+          "id": "S1",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S1"
+        },
+        {
+          "covers": [
+            "SC1"
+          ],
+          "deliverable": "the S2 deliverable",
+          "depends_on": [
+            "S1"
+          ],
+          "exit_criteria": [
+            "S2 done"
+          ],
+          "horizon": "now",
+          "id": "S2",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S2"
+        }
+      ],
+      "title": "Phase P1"
+    },
+    {
+      "horizon": "next",
+      "id": "P2",
+      "steps": [
+        {
+          "covers": [],
+          "deliverable": "the S3 deliverable",
+          "depends_on": [],
+          "exit_criteria": [
+            "S3 done"
+          ],
+          "horizon": "next",
+          "id": "S3",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S3"
+        },
+        {
+          "covers": [],
+          "deliverable": "the S4 deliverable",
+          "depends_on": [
+            "S3"
+          ],
+          "exit_criteria": [
+            "S4 done"
+          ],
+          "horizon": "next",
+          "id": "S4",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S4"
+        },
+        {
+          "covers": [
+            "SC2"
+          ],
+          "deliverable": "the S5 deliverable",
+          "depends_on": [
+            "S4"
+          ],
+          "exit_criteria": [
+            "S5 done"
+          ],
+          "horizon": "next",
+          "id": "S5",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S5"
+        }
+      ],
+      "title": "Phase P2"
+    }
+  ],
+  "questions": [],
+  "risks": [],
+  "schema": "strategy_model",
+  "slug": "layout-disconnected",
+  "sources": [],
+  "version": 1
+}
+</script>
+<script>
+/* strategy.html viewer, inlined by render-strategy.py into the page's inline script; no build step.
+   It reads the normalised map (the same object as strategy.json) from the JSON block
+   #strategy-data and draws it with DOM calls only: createElement / createElementNS and
+   textContent, never markup strings, never a network call (the page's CSP forbids them too).
+   The renderer refuses this file if it contains a closing script or style tag or an HTML
+   comment opener; cases-render.sh scans it for the forbidden sinks.
+
+   Extension points (later views and controls plug in here, nothing else needs to move):
+   - registerView(id, label, render): a view is a function (container, ctx) that draws into
+     container and may return {tools: [elements], destroy: fn}; the nav bar lists the views in
+     registration order and the first one is shown at start.
+   - nodeFilters: functions (id, ctx) -> boolean; a node any filter rejects is dimmed in the
+     path map (search and filters push a function here and call ctx.rerender()).
+   - nodeDecorators: functions (id, element, ctx) that add classes to a drawn node (the critical
+     path is one; a status toggle adds another).
+   - globalTools: functions (ctx) -> element appended to the nav after the view's own tools
+     (theme toggle, print).
+   - detailSections: functions (entry, ctx) -> [elements] appended to the detail panel. */
+(function () {
+  "use strict";
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var CELL_W = 260;
+  var CELL_H = 100;
+  var NODE_W = 220;
+  var NODE_H = 64;
+  var PAD = 40;
+  var LABEL_CHARS = 30;
+  var ZOOM_MIN = 0.2;
+  var ZOOM_MAX = 3;
+  var ELLIPSIS = "…";
+  var ARROW = "→";
+
+  var views = [];
+  var nodeFilters = [];
+  var nodeDecorators = [];
+  var globalTools = [];
+  var detailSections = [];
+
+  /* ------------------------------------------------------------ DOM helpers */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined && text !== null) { e.textContent = String(text); }
+    return e;
+  }
+
+  function svg(tag, attrs) {
+    var e = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, String(attrs[k])); });
+    return e;
+  }
+
+  function clear(node) {
+    while (node.firstChild) { node.removeChild(node.firstChild); }
+  }
+
+  function button(label, cls, onClick, title) {
+    var b = el("button", "sm-btn" + (cls ? " " + cls : ""), label);
+    b.type = "button";
+    if (title) { b.title = title; b.setAttribute("aria-label", title); }
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function truncate(text, n) {
+    var t = String(text).replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n - 1).trimEnd() + ELLIPSIS : t;
+  }
+
+  /* ------------------------------------------------------------ data */
+  function readModel() {
+    var block = document.getElementById("strategy-data");
+    if (!block) { throw new Error("the page has no strategy-data block"); }
+    var m = JSON.parse(block.textContent);
+    if (!m || m.schema !== "strategy_model" || !m.layout) {
+      throw new Error("the strategy-data block is not a rendered strategy map");
+    }
+    return m;
+  }
+
+  // entries by id: {id, kind, item, phase?, label, title}; plus reverse links
+  function buildIndex(m) {
+    var byId = {};
+    var coveredBy = {};
+    var reliedBy = {};
+    var dependents = {};
+    var risksByStep = {};
+    var assumptions = {};
+    byId._goal = {id: "_goal", kind: "goal", item: m, label: "Goal", title: m.goal};
+    m.phases.forEach(function (ph) {
+      byId[ph.id] = {id: ph.id, kind: "phase", item: ph, label: ph.id + " · " + ph.horizon, title: ph.title};
+      ph.steps.forEach(function (st) {
+        byId[st.id] = {id: st.id, kind: "step", item: st, phase: ph, label: st.id + " · " + st.horizon,
+          title: st.title};
+        st.covers.forEach(function (c) { (coveredBy[c] = coveredBy[c] || []).push(st.id); });
+        st.relies_on.forEach(function (a) { (reliedBy[a] = reliedBy[a] || []).push(st.id); });
+        st.depends_on.forEach(function (d) { (dependents[d] = dependents[d] || []).push(st.id); });
+      });
+    });
+    m.end_state.success_criteria.forEach(function (c) {
+      byId[c.id] = {id: c.id, kind: "criterion", item: c, label: c.id + " · success criterion", title: c.text};
+    });
+    m.assumptions.forEach(function (a) { assumptions[a.id] = a; });
+    m.risks.forEach(function (r) { (risksByStep[r.step] = risksByStep[r.step] || []).push(r); });
+    var critical = {};
+    m.layout.critical_path.forEach(function (id) { critical[id] = true; });
+    return {byId: byId, coveredBy: coveredBy, reliedBy: reliedBy, dependents: dependents,
+      risksByStep: risksByStep, assumptions: assumptions, critical: critical};
+  }
+
+  /* ------------------------------------------------------------ registry and app state */
+  function registerView(id, label, render) {
+    views.push({id: id, label: label, render: render});
+  }
+
+  var ctx = {
+    model: null,
+    index: null,
+    state: {view: null, selected: null},
+    select: null,
+    rerender: null,
+    nodeVisible: function (id) {
+      return nodeFilters.every(function (f) { return f(id, ctx); });
+    }
+  };
+  var mounted = null;   // {destroy?} of the shown view
+  var lastFocus = null; // the element focused before the panel opened
+
+  function showView(id) {
+    var view = views.filter(function (v) { return v.id === id; })[0] || views[0];
+    ctx.state.view = view.id;
+    var main = document.getElementById("sm-main");
+    if (mounted && mounted.destroy) { mounted.destroy(); }
+    clear(main);
+    var container = el("section", "sm-view");
+    container.setAttribute("aria-label", view.label);
+    main.appendChild(container);
+    mounted = view.render(container, ctx) || {};
+    drawNav();
+  }
+
+  function drawNav() {
+    var nav = document.getElementById("sm-nav");
+    clear(nav);
+    var tabs = el("div", "sm-tabs");
+    tabs.setAttribute("role", "tablist");
+    views.forEach(function (v) {
+      var b = button(v.label, "", function () { showView(v.id); });
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", v.id === ctx.state.view ? "true" : "false");
+      tabs.appendChild(b);
+    });
+    nav.appendChild(tabs);
+    var tools = el("div", "sm-tools");
+    ((mounted && mounted.tools) || []).forEach(function (t) { tools.appendChild(t); });
+    globalTools.forEach(function (make) { tools.appendChild(make(ctx)); });
+    nav.appendChild(tools);
+  }
+
+  ctx.rerender = function () { showView(ctx.state.view); };
+
+  /* ------------------------------------------------------------ header */
+  function drawHeader(m) {
+    var header = document.getElementById("sm-header");
+    var h1 = el("h1", "", m.goal);
+    header.insertBefore(h1, header.firstChild);
+    var steps = 0;
+    m.phases.forEach(function (ph) { steps += ph.steps.length; });
+    var rec = m.options.filter(function (o) { return o.recommended; })[0];
+    var p = el("p", "sm-summary");
+    p.appendChild(el("span", "", m.end_state.summary + " "));
+    p.appendChild(el("span", "", m.phases.length + " phase" + (m.phases.length === 1 ? "" : "s") + ", " +
+      steps + " step" + (steps === 1 ? "" : "s") + ", " + m.end_state.success_criteria.length +
+      " success criteri" + (m.end_state.success_criteria.length === 1 ? "on" : "a") + ". "));
+    if (rec) {
+      p.appendChild(el("span", "", "Recommended: "));
+      p.appendChild(el("strong", "", rec.id + " " + rec.title));
+      p.appendChild(el("span", "", " (the choice is yours). "));
+    }
+    p.appendChild(el("span", "", "Critical path: " + m.layout.critical_path.join(" " + ARROW + " ") + "."));
+    header.appendChild(p);
+  }
+
+  /* ------------------------------------------------------------ detail panel */
+  function idLink(id) {
+    var entry = ctx.index.byId[id];
+    var b = el("button", "sm-link", entry ? id + " " + entry.title : id);
+    b.type = "button";
+    b.addEventListener("click", function () { ctx.select(id); });
+    return b;
+  }
+
+  function section(title, body) {
+    var frag = document.createDocumentFragment();
+    frag.appendChild(el("h3", "", title));
+    frag.appendChild(body);
+    return frag;
+  }
+
+  function textSection(title, text) {
+    return section(title, el("p", "", text));
+  }
+
+  function listSection(title, items, render) {
+    if (!items.length) { return section(title, el("p", "sm-none", "none")); }
+    var ul = el("ul");
+    items.forEach(function (x) {
+      var li = el("li");
+      var r = render(x);
+      if (typeof r === "string") { li.textContent = r; } else { li.appendChild(r); }
+      ul.appendChild(li);
+    });
+    return section(title, ul);
+  }
+
+  function badge(text, cls) {
+    return el("span", "sm-badge" + (cls ? " " + cls : ""), text);
+  }
+
+  function detailBody(entry) {
+    var m = ctx.model;
+    var idx = ctx.index;
+    var out = [];
+    var it = entry.item;
+    if (entry.kind === "goal") {
+      out.push(textSection("Goal", m.goal));
+      out.push(textSection("Current state", m.current_state));
+      out.push(textSection("End state", m.end_state.summary));
+      out.push(listSection("Constraints", m.constraints, function (x) { return x; }));
+      out.push(listSection("Non-goals", m.non_goals, function (x) { return x; }));
+    } else if (entry.kind === "phase") {
+      out.push(textSection("Horizon", it.horizon));
+      out.push(listSection("Steps", it.steps, function (st) { return idLink(st.id); }));
+    } else if (entry.kind === "criterion") {
+      out.push(textSection("Criterion", it.text));
+      out.push(textSection("Measure", it.measure));
+      out.push(listSection("Covered by", idx.coveredBy[it.id] || [], idLink));
+    } else {
+      out.push(textSection("Rationale", it.rationale));
+      out.push(textSection("Deliverable", it.deliverable));
+      out.push(listSection("Exit criteria", it.exit_criteria, function (x) { return x; }));
+      out.push(textSection("Horizon", it.horizon + " (phase " + entry.phase.id + " " + entry.phase.title + ")"));
+      out.push(listSection("Depends on", it.depends_on, idLink));
+      out.push(listSection("Needed by", idx.dependents[it.id] || [], idLink));
+      out.push(listSection("Covers", it.covers, idLink));
+      out.push(listSection("Relies on", it.relies_on, function (aid) {
+        var a = idx.assumptions[aid];
+        var span = el("span");
+        span.appendChild(badge(a.confidence + " confidence", a.confidence === "low" ? "sm-badge--low" : ""));
+        span.appendChild(document.createTextNode(aid + " " + a.text + (a.test ? " (tested by " + a.test + ")" : "")));
+        return span;
+      }));
+      out.push(listSection("Risks", idx.risksByStep[it.id] || [], function (r) {
+        return r.id + " " + r.text + " (likelihood " + r.likelihood + ", impact " + r.impact + "; mitigation: " +
+          r.mitigation + ")";
+      }));
+      out.push(textSection("Next skill", it.next_skill === "manual" ? "manual (no skill fits; done by hand)"
+        : "/" + it.next_skill + " (printed, never run without your yes)"));
+    }
+    detailSections.forEach(function (make) { (make(entry, ctx) || []).forEach(function (e) { out.push(e); }); });
+    return out;
+  }
+
+  function openPanel(id) {
+    var entry = ctx.index.byId[id];
+    if (!entry) { return; }
+    var panel = document.getElementById("sm-panel");
+    if (panel.hidden) { lastFocus = document.activeElement; }
+    clear(panel);
+    var head = el("div", "sm-panel-head");
+    var h2 = el("h2", "", (entry.kind === "goal" ? "" : entry.id + " ") + entry.title);
+    h2.id = "sm-panel-title";
+    h2.tabIndex = -1;
+    head.appendChild(h2);
+    head.appendChild(button("×", "", function () { ctx.select(null); }, "Close the details (Escape)"));
+    panel.appendChild(head);
+    var kind = el("p", "sm-kind");
+    kind.appendChild(badge(entry.kind));
+    if (ctx.index.critical[id]) { kind.appendChild(badge("critical path", "is-critical")); }
+    panel.appendChild(kind);
+    detailBody(entry).forEach(function (e) { panel.appendChild(e); });
+    panel.setAttribute("aria-labelledby", "sm-panel-title");
+    panel.hidden = false;
+    h2.focus();
+  }
+
+  function closePanel() {
+    var panel = document.getElementById("sm-panel");
+    if (panel.hidden) { return; }
+    panel.hidden = true;
+    clear(panel);
+    if (lastFocus && document.contains(lastFocus)) { lastFocus.focus(); }
+    lastFocus = null;
+  }
+
+  ctx.select = function (id) {
+    ctx.state.selected = id;
+    if (id === null) { closePanel(); } else { openPanel(id); }
+    var nodes = document.querySelectorAll(".sm-node");
+    Array.prototype.forEach.call(nodes, function (n) {
+      n.classList.toggle("is-selected", n.getAttribute("data-id") === id);
+    });
+  };
+
+  /* ------------------------------------------------------------ path map view */
+  nodeDecorators.push(function (id, node, c) {
+    if (c.index.critical[id]) { node.classList.add("is-critical"); }
+  });
+
+  function nodeBox(n) {
+    return {x: PAD + n.x * CELL_W + (CELL_W - NODE_W) / 2, y: PAD + n.y * CELL_H + (CELL_H - NODE_H) / 2};
+  }
+
+  // an edge from the right side of A to the left side of B (A, B: grid nodes); one cubic Bezier
+  // between neighbouring layers, and an edge spanning several layers runs along the gap between
+  // two rows (a lane) so it never passes behind the boxes of the layers it skips
+  function edgePath(a, b) {
+    var pa = nodeBox(a);
+    var pb = nodeBox(b);
+    var sx = pa.x + NODE_W;
+    var sy = pa.y + NODE_H / 2;
+    var tx = pb.x - 6;
+    var ty = pb.y + NODE_H / 2;
+    var gap = CELL_W - NODE_W;
+    var d;
+    if (b.x - a.x <= 1) {
+      var dx = Math.max(gap, (tx - sx) / 2);
+      d = "M" + sx + " " + sy + " C" + (sx + dx) + " " + sy + " " + (tx - dx) + " " + ty + " " + tx + " " + ty;
+    } else {
+      var lane = PAD + (b.y >= a.y ? a.y + 1 : a.y) * CELL_H;
+      var h = gap / 2;
+      d = "M" + sx + " " + sy + " C" + (sx + h) + " " + sy + " " + (sx + h) + " " + lane + " " + (sx + gap) + " " +
+        lane + " L" + (tx - gap + 6) + " " + lane + " C" + (tx - h) + " " + lane + " " + (tx - h) + " " + ty + " " +
+        tx + " " + ty;
+    }
+    return {d: d, arrow: "M" + tx + " " + (ty - 5) + " L" + (tx + 6) + " " + ty + " L" + tx + " " + (ty + 5) + " Z"};
+  }
+
+  function drawNode(n, box, c) {
+    var entry = c.index.byId[n.id];
+    var full = entry.label + ": " + entry.title;
+    var g = svg("g", {"class": "sm-node sm-node--" + n.kind, "data-id": n.id, tabindex: 0, role: "button",
+      transform: "translate(" + box.x + " " + box.y + ")", "aria-label": full});
+    var tip = svg("title");
+    tip.textContent = full;
+    g.appendChild(tip);
+    g.appendChild(svg("rect", {width: NODE_W, height: NODE_H, rx: 8, ry: 8}));
+    var meta = svg("text", {x: 12, y: 22, "class": "sm-node-meta"});
+    meta.textContent = truncate(entry.label + (c.index.critical[n.id] ? " · critical" : ""), LABEL_CHARS + 4);
+    g.appendChild(meta);
+    var label = svg("text", {x: 12, y: 44});
+    label.textContent = truncate(entry.title, LABEL_CHARS);
+    g.appendChild(label);
+    nodeDecorators.forEach(function (d) { d(n.id, g, c); });
+    if (!c.nodeVisible(n.id)) { g.classList.add("is-dimmed"); }
+    if (c.state.selected === n.id) { g.classList.add("is-selected"); }
+    return g;
+  }
+
+  function renderPathMap(container, c) {
+    var lay = c.model.layout;
+    var worldW = lay.width * CELL_W + 2 * PAD;
+    var worldH = lay.height * CELL_H + 2 * PAD;
+    var canvas = svg("svg", {"class": "sm-canvas", tabindex: 0, role: "group",
+      "aria-label": "Path map: drag to pan, wheel or + and - to zoom, 0 to reset, arrow keys to pan"});
+    var world = svg("g", {"class": "sm-world"});
+    canvas.appendChild(world);
+    container.appendChild(canvas);
+
+    var byId = {};
+    lay.nodes.forEach(function (n) { byId[n.id] = n; });
+    var edgeLayer = svg("g", {"class": "sm-edges"});
+    var nodeLayer = svg("g", {"class": "sm-nodes"});
+    world.appendChild(edgeLayer);
+    world.appendChild(nodeLayer);
+    lay.edges.forEach(function (e) {
+      var p = edgePath(byId[e.from], byId[e.to]);
+      var cls = (e.critical ? " is-critical" : "") +
+        (c.nodeVisible(e.from) && c.nodeVisible(e.to) ? "" : " is-dimmed");
+      var path = svg("path", {d: p.d, "class": "sm-edge sm-edge--" + e.kind + cls});
+      var t = svg("title");
+      t.textContent = e.from + " " + ARROW + " " + e.to + " (" + e.kind + (e.critical ? ", critical path" : "") + ")";
+      path.appendChild(t);
+      edgeLayer.appendChild(path);
+      edgeLayer.appendChild(svg("path", {d: p.arrow, "class": "sm-arrow" + cls}));
+    });
+    lay.nodes.forEach(function (n) { nodeLayer.appendChild(drawNode(n, nodeBox(n), c)); });
+
+    // pan and zoom: world transform translate(tx ty) scale(k)
+    var view = {k: 1, tx: 0, ty: 0};
+    function apply() {
+      world.setAttribute("transform", "translate(" + view.tx + " " + view.ty + ") scale(" + view.k + ")");
+    }
+    function fit() {
+      var r = canvas.getBoundingClientRect();
+      var w = r.width || worldW;
+      var h = r.height || worldH;
+      view.k = Math.max(ZOOM_MIN, Math.min(1, w / worldW, h / worldH));
+      view.tx = (w - worldW * view.k) / 2;
+      view.ty = (h - worldH * view.k) / 2;
+      apply();
+    }
+    function zoomAt(factor, px, py) {
+      var k = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, view.k * factor));
+      view.tx = px - (px - view.tx) * (k / view.k);
+      view.ty = py - (py - view.ty) * (k / view.k);
+      view.k = k;
+      apply();
+    }
+    function zoomCentre(factor) {
+      var r = canvas.getBoundingClientRect();
+      zoomAt(factor, r.width / 2, r.height / 2);
+    }
+
+    var drag = null;
+    var justDragged = false;  // the click that ends a drag selects nothing
+    canvas.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== 0) { return; }
+      justDragged = false;
+      drag = {x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty, moved: false, id: ev.pointerId};
+    });
+    canvas.addEventListener("pointermove", function (ev) {
+      if (!drag || ev.pointerId !== drag.id) { return; }
+      var dx = ev.clientX - drag.x;
+      var dy = ev.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) { return; }
+      if (!drag.moved) { drag.moved = true; canvas.setPointerCapture(ev.pointerId); canvas.classList.add("is-dragging"); }
+      view.tx = drag.tx + dx;
+      view.ty = drag.ty + dy;
+      apply();
+    });
+    function endDrag(ev) {
+      if (!drag || ev.pointerId !== drag.id) { return; }
+      var moved = drag.moved;
+      drag = null;
+      canvas.classList.remove("is-dragging");
+      if (moved) {
+        justDragged = true;
+        if (canvas.hasPointerCapture(ev.pointerId)) { canvas.releasePointerCapture(ev.pointerId); }
+      }
+    }
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("wheel", function (ev) {
+      ev.preventDefault();
+      var r = canvas.getBoundingClientRect();
+      zoomAt(ev.deltaY < 0 ? 1.1 : 1 / 1.1, ev.clientX - r.left, ev.clientY - r.top);
+    }, {passive: false});
+
+    // selecting a node: click, or Enter / Space while it has focus
+    function nodeOf(target) {
+      var t = target;
+      while (t && t !== canvas) {
+        if (t.getAttribute && t.getAttribute("data-id") !== null) { return t; }
+        t = t.parentNode;
+      }
+      return null;
+    }
+    canvas.addEventListener("click", function (ev) {
+      if (justDragged) { justDragged = false; return; }
+      var n = nodeOf(ev.target);
+      if (n) { c.select(n.getAttribute("data-id")); }
+    });
+    canvas.addEventListener("keydown", function (ev) {
+      var n = nodeOf(ev.target);
+      if (n && (ev.key === "Enter" || ev.key === " ")) {
+        ev.preventDefault();
+        c.select(n.getAttribute("data-id"));
+        return;
+      }
+      var step = 40;
+      var handled = true;
+      if (ev.key === "+" || ev.key === "=") { zoomCentre(1.2); }
+      else if (ev.key === "-") { zoomCentre(1 / 1.2); }
+      else if (ev.key === "0") { fit(); }
+      else if (ev.key === "ArrowLeft") { view.tx += step; apply(); }
+      else if (ev.key === "ArrowRight") { view.tx -= step; apply(); }
+      else if (ev.key === "ArrowUp") { view.ty += step; apply(); }
+      else if (ev.key === "ArrowDown") { view.ty -= step; apply(); }
+      else { handled = false; }
+      if (handled) { ev.preventDefault(); }
+    });
+
+    var onResize = function () { fit(); };
+    window.addEventListener("resize", onResize);
+    window.requestAnimationFrame(fit);
+    apply();
+
+    var legend = el("span", "sm-legend");
+    legend.appendChild(el("span", "is-critical", "thick: critical path"));
+    legend.appendChild(document.createTextNode("; dashed: covers a success criterion"));
+    return {
+      tools: [legend,
+        button("+", "", function () { zoomCentre(1.2); }, "Zoom in"),
+        button("−", "", function () { zoomCentre(1 / 1.2); }, "Zoom out"),
+        button("Reset", "", fit, "Reset the zoom and fit the map")],
+      destroy: function () { window.removeEventListener("resize", onResize); }
+    };
+  }
+
+  registerView("path", "Path map", renderPathMap);
+
+  /* ------------------------------------------------------------ start */
+  function start() {
+    try {
+      ctx.model = readModel();
+      ctx.index = buildIndex(ctx.model);
+    } catch (err) {
+      var main = document.getElementById("sm-main");
+      clear(main);
+      main.appendChild(el("p", "sm-error", "The map could not be read: " + err.message));
+      return;
+    }
+    drawHeader(ctx.model);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && ctx.state.selected !== null) { ev.preventDefault(); ctx.select(null); }
+    });
+    showView(views[0].id);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+}());
+</script>
+</body>
+</html>

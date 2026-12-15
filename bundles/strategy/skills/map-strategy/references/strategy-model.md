@@ -20,15 +20,17 @@ python3 scripts/render-strategy.py --facts "$SCRATCH/facts.json" --model "$SCRAT
 |---|---|
 | `--facts F`, `--model M` | required: the facts and the map |
 | `--check` | refuse a closing keyword in the map's text instead of rewriting it; alone (no `--out-dir`, no `--save`) it validates and writes nothing |
-| `--out-dir DIR` | write `strategy.json` and `strategy.md` into DIR, which must be under the system temp directory (else exit 2, nothing written) |
-| `--save --store STORE --slug SLUG` | write `strategy.json`, `strategy.md` and `strategy.v<N>.json` into `realpath(STORE)/SLUG/` (see Saving) |
-| `--date YYYY-MM-DD` | the only way a date reaches the output: a `Drafted YYYY-MM-DD.` line in `strategy.md`; without it neither file carries a date or a timestamp |
+| `--out-dir DIR` | write `strategy.json`, `strategy.md` and `strategy.html` into DIR, which must be under the system temp directory (else exit 2, nothing written) |
+| `--save --store STORE --slug SLUG` | write `strategy.json`, `strategy.md`, `strategy.html` and `strategy.v<N>.json` into `realpath(STORE)/SLUG/` (see Saving) |
+| `--date YYYY-MM-DD` | the only way a date reaches the output: a `Drafted YYYY-MM-DD.` line in `strategy.md` and, as text, in `strategy.html`; without it no file carries a date or a timestamp |
 
-Exit 0 prints the path of each `strategy.md` written (and the version file with `--save`);
+Exit 0 prints the path of each `strategy.md` and `strategy.html` written (and the version file
+with `--save`);
 exit 1 is a refusal (every line on stderr starts with `strategy:` and names the JSON path to
 fix), and nothing is written; exit 2 is a usage or confinement error (nothing to do, a bad
 `--date`, an `--out-dir` outside the system temp directory, a bad or mismatched `--slug`, a
-save target that leaves the store), and nothing is written.
+save target that leaves the store, a viewer file that is missing or could end its inline
+element, see The page), and nothing is written.
 
 ## The facts the renderer reads
 
@@ -155,6 +157,8 @@ any depth (compared without case, `_`, `-` or spaces), and so is a calendar date
   questions**, **Sources**, **Hand-off** (one row per now-horizon step: step, deliverable, next
   skill as `/name` or `manual`; the commands are printed, not run), **Notes** (every closing
   keyword rewritten) and a footer saying the map is a draft.
+- **`strategy.html`**: the same normalised map as one self-contained page that works offline
+  from disk (see The page).
 - **`strategy.v<N>.json`** (`--save` only): a copy of `strategy.json`.
 
 ## The path map
@@ -210,15 +214,66 @@ its horizon, the goal reads `Goal: <goal>`), at most 60 characters, with `"`, `#
 thick (`==>`), other phase and dependency edges `-->`, covers edges dotted (`-.->`), and the
 critical steps carry `classDef critical`. A `Critical path: S1 → S2 → S4` line follows.
 
+## The page (`strategy.html`)
+
+One file, no network: it loads nothing and runs only its own inline viewer, so it can be opened
+from disk, attached or published as it is. Its bytes are deterministic (same map, same viewer,
+same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph in the header.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta charset="utf-8">  <meta name="viewport" …>  <meta name="referrer" content="no-referrer">
+<title>Strategy map: <slug></title>
+<style> scripts/viewer/viewer.css </style>
+</head>
+<body>
+<header id="sm-header"> kicker (slug, draft line) [Drafted <date>.] </header>
+<nav id="sm-nav"></nav>  <main id="sm-main"><noscript>…</noscript></main>  <aside id="sm-panel" hidden></aside>
+<script type="application/json" id="strategy-data"> strategy.json, escaped </script>
+<script> scripts/viewer/viewer.js </script>
+</body>
+</html>
+```
+
+- **The CSP meta is the first element of `<head>`** and is exactly
+  `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'` (the renderer's
+  `CSP` constant): no request of any kind (scripts, styles, images, fonts, frames, connections,
+  forms) leaves the page.
+- **The map is data, never markup**: the JSON block holds the text of `strategy.json` with `<`,
+  `>`, `&`, U+2028 and U+2029 written as `\u003c`, `\u003e`, `\u0026`, `\u2028` and `\u2029`,
+  so no text of the map can end the block, open a tag or a comment; `JSON.parse` of the block
+  gives the same object as `strategy.json`. The page carries no other text of the map: the viewer
+  writes every label with `textContent`.
+- **The viewer** is `scripts/viewer/viewer.css` and `scripts/viewer/viewer.js`, read from beside
+  the renderer and inlined as they are (no build step). A viewer file that cannot be read, or that
+  contains `</script`, `</style` (any case) or `<!--`, exits 2 naming the file, and nothing is
+  written. `--check` alone writes no page and does not read the viewer.
+- **What the viewer shows** (v1): a header with the goal, the end state, the counts, the
+  recommended option and the critical path; a nav bar of views (only **Path map** so far); the
+  path map drawn as inline SVG from the layout (cells of 260 x 100 px, boxes of 220 x 64 px;
+  edges from the right side of a box to the left side of the next as Bézier curves, an edge that
+  skips layers routed along the gap between two rows; phase and dependency edges solid, covers
+  edges dashed, the critical path thick and its steps outlined); pan by dragging or with the
+  arrow keys, zoom with the wheel, `+` / `-` or the buttons, `0` or Reset to fit. Every node is
+  focusable: click, Enter or Space opens the detail panel (title, kind, rationale, deliverable,
+  exit criteria, depends on and needed by, covers, relied-on assumptions with their confidence
+  and test step, linked risks, next skill as `/name` or manual, horizon); Escape closes it and
+  returns the focus. Long labels are cut on the map; the panel and the node's tooltip carry the
+  full text. Light and dark follow `prefers-color-scheme`; `data-theme` on the root forces one.
+
 ## Saving
 
 `--save --store STORE --slug SLUG` writes only below `realpath(STORE)/SLUG/`:
 
 - `SLUG` matches `[a-z0-9][a-z0-9-]{0,62}` and equals `map.slug` (else exit 2);
-- a `SLUG` directory that is a symlink is refused, and so is a `strategy.json` or `strategy.md`
-  that is a symlink or resolves outside the directory (the write would leave the store); the
+- a `SLUG` directory that is a symlink is refused, and so is a `strategy.json`, `strategy.md` or
+  `strategy.html` that is a symlink or resolves outside the directory (the write would leave the store); the
   store itself may be a symlink, it is resolved first;
-- `strategy.json` and `strategy.md` are replaced through a temporary file and a rename;
+- `strategy.json`, `strategy.md` and `strategy.html` are replaced through a temporary file and a
+  rename;
 - `strategy.v<N>.json` takes `N` one above the highest version kept (1 for the first save),
   created exclusively: a version file is never overwritten.
 

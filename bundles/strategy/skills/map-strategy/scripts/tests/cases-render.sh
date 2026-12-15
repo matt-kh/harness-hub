@@ -3,10 +3,12 @@
 # The facts fixture fixtures/render/facts.json follows the strategy_facts 1 contract by hand (the
 # renderer reads only config.max_options and next_skills); the maps are fixtures/render/*.json and
 # refusal variants are made with jq into the sandbox. Goldens are golden/render-NAME/{strategy.json,
-# strategy.md}. Invariants: every refusal exits 1 with `strategy:` lines and writes nothing, a path
+# strategy.md,strategy.html}. Invariants: every refusal exits 1 with `strategy:` lines and writes nothing, a path
 # outside its confinement exits 2 and writes nothing, the output is byte-stable and a fixed point,
 # no date without --date, the renderer runs no command (PATH is empty), the inlined core blocks are
-# byte-identical to bundles/core/lib.
+# byte-identical to bundles/core/lib. strategy.html is checked as a safety sensor (section "strategy.html"):
+# CSP first, no external reference, the JSON block escaped and equal to strategy.json, an injection
+# fixture inert, viewer.js free of markup and network sinks, a refused viewer file, a size bound.
 SR="$S/render-strategy.py"
 SF="$here/fixtures/render"
 SFACTS="$SF/facts.json"
@@ -18,10 +20,10 @@ mkdir -p "$tmp/nopath"
 # srender ARGS...: the renderer with an empty PATH, so any command it tried to run would fail
 srender() { PATH="$tmp/nopath" "$SPY" "$SR" "$@"; }
 
-# sgold NAME DIR: compare DIR/{strategy.json,strategy.md} with golden/render-NAME/ (UPDATE=1 rewrites them)
+# sgold NAME DIR: compare DIR/{strategy.json,strategy.md,strategy.html} with golden/render-NAME/ (UPDATE=1 rewrites them)
 sgold() {
   local name=$1 dir=$2 f
-  for f in strategy.json strategy.md; do
+  for f in strategy.json strategy.md strategy.html; do
     cases=$((cases + 1))
     if [ ! -f "$dir/$f" ]; then echo "FAIL render-$name/$f (not written)"; fail=1; continue; fi
     if [ "${UPDATE:-0}" = 1 ]; then mkdir -p "$here/golden/render-$name"; cp "$dir/$f" "$here/golden/render-$name/$f"
@@ -69,6 +71,7 @@ srun full     "$SFULL"
 srun revision "$SREV"
 srun dated    "$SMIN" --date 2026-01-31
 for n in linear diamond disconnected fanout tie; do srun "layout-$n" "$SF/layout-$n.json"; done
+srun injection "$SF/injection.json"
 D="$tmp/srender"
 grep -qF '| **O1 Template plus bootstrap (recommended)** |' "$D/full/strategy.md" && grep -qF 'Recommended: O1 Template plus bootstrap.' "$D/full/strategy.md"
 ok $? "render: the recommended option is marked"
@@ -87,18 +90,23 @@ ok $? "render: decisions are owned by the human"
 grep -qF 'Thanks to `@alice`' "$D/full/strategy.md"
 ok $? "render: an @mention is written as code"
 srender --facts "$SFACTS" --model "$SFULL" --out-dir "$tmp/srender/full-2" --check > /dev/null 2>&1
-cmp -s "$D/full/strategy.md" "$tmp/srender/full-2/strategy.md" && cmp -s "$D/full/strategy.json" "$tmp/srender/full-2/strategy.json"
+cmp -s "$D/full/strategy.md" "$tmp/srender/full-2/strategy.md" && cmp -s "$D/full/strategy.json" "$tmp/srender/full-2/strategy.json" \
+  && cmp -s "$D/full/strategy.html" "$tmp/srender/full-2/strategy.html"
 ok $? "render: two runs give identical bytes"
-for m in minimal full revision layout-linear layout-diamond layout-disconnected layout-fanout layout-tie; do
+for m in minimal full revision layout-linear layout-diamond layout-disconnected layout-fanout layout-tie injection; do
   srender --facts "$SFACTS" --model "$D/$m/strategy.json" --out-dir "$tmp/srender/$m-again" --check > /dev/null 2>&1 \
-    && cmp -s "$D/$m/strategy.json" "$tmp/srender/$m-again/strategy.json" && cmp -s "$D/$m/strategy.md" "$tmp/srender/$m-again/strategy.md"
+    && cmp -s "$D/$m/strategy.json" "$tmp/srender/$m-again/strategy.json" && cmp -s "$D/$m/strategy.md" "$tmp/srender/$m-again/strategy.md" \
+    && cmp -s "$D/$m/strategy.html" "$tmp/srender/$m-again/strategy.html"
   ok $? "render: the normalised $m strategy.json is a valid map and renders to the same bytes"
 done
-! grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|Drafted|[0-9]{2}:[0-9]{2}' "$D/minimal/strategy.md" "$D/minimal/strategy.json" "$D/full/strategy.md" "$D/full/strategy.json"
+! grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|Drafted|[0-9]{2}:[0-9]{2}' "$D/minimal/strategy.md" "$D/minimal/strategy.json" "$D/full/strategy.md" "$D/full/strategy.json" \
+  "$D/minimal/strategy.html" "$D/full/strategy.html"
 ok $? "render: no date or timestamp without --date"
 grep -qxF 'Drafted 2026-01-31.' "$D/dated/strategy.md" && cmp -s "$D/dated/strategy.json" "$D/minimal/strategy.json" \
   && [ "$(diff "$D/minimal/strategy.md" "$D/dated/strategy.md" | grep -c '^[<>]')" = 1 ]
 ok $? "render: --date adds only the Drafted line to strategy.md"
+[ "$(diff "$D/minimal/strategy.html" "$D/dated/strategy.html" | grep '^[<>]')" = '> <p class="sm-drafted">Drafted 2026-01-31.</p>' ]
+ok $? "render: --date adds only the Drafted line to strategy.html, as text"
 srender --facts "$SFACTS" --model "$SFULL" --check > "$tmp/scheck.out" 2>&1
 [ $? = 0 ] && grep -qF 'strategy: self-serve-onboarding passes the checks (nothing written)' "$tmp/scheck.out"
 ok $? "render: --check alone validates and writes nothing"
@@ -171,8 +179,9 @@ for m in full layout-tie layout-fanout; do
   python3 "$tmp/shuffle.py" keys 7 "$SF/$m.json" > "$tmp/shk-$m.json"
   python3 "$tmp/shuffle.py" all 11 "$SF/$m.json" > "$tmp/sha-$m.json"
   srender --facts "$SFACTS" --model "$tmp/shk-$m.json" --out-dir "$tmp/srender/shk-$m" --check > /dev/null 2>&1 \
-    && cmp -s "$D/$m/strategy.json" "$tmp/srender/shk-$m/strategy.json" && cmp -s "$D/$m/strategy.md" "$tmp/srender/shk-$m/strategy.md"
-  ok $? "render: $m with dict keys and reference lists shuffled gives byte-identical strategy.json and strategy.md"
+    && cmp -s "$D/$m/strategy.json" "$tmp/srender/shk-$m/strategy.json" && cmp -s "$D/$m/strategy.md" "$tmp/srender/shk-$m/strategy.md" \
+    && cmp -s "$D/$m/strategy.html" "$tmp/srender/shk-$m/strategy.html"
+  ok $? "render: $m with dict keys and reference lists shuffled gives byte-identical strategy.json, strategy.md and strategy.html"
   srender --facts "$SFACTS" --model "$tmp/sha-$m.json" --out-dir "$tmp/srender/sha-$m" --check > /dev/null 2>&1 \
     && ! cmp -s "$tmp/shk-$m.json" "$tmp/sha-$m.json" \
     && cmp -s <(jq .layout "$D/$m/strategy.json") <(jq .layout "$tmp/srender/sha-$m/strategy.json") \
@@ -334,17 +343,21 @@ susage store-alone     '--store and --slug go with --save' "" --facts "$SFACTS" 
 ST="$tmp/store"
 srender --facts "$SFACTS" --model "$SMIN" --save --store "$ST" --slug invoice-export > "$tmp/save1.out" 2>&1
 [ $? = 0 ] && cmp -s "$ST/invoice-export/strategy.json" "$D/minimal/strategy.json" && cmp -s "$ST/invoice-export/strategy.md" "$D/minimal/strategy.md" \
-  && cmp -s "$ST/invoice-export/strategy.v1.json" "$D/minimal/strategy.json" && grep -qxF "$ST/invoice-export/strategy.v1.json" "$tmp/save1.out"
-ok $? "render: --save writes strategy.json, strategy.md and strategy.v1.json under STORE/SLUG"
+  && cmp -s "$ST/invoice-export/strategy.html" "$D/minimal/strategy.html" \
+  && cmp -s "$ST/invoice-export/strategy.v1.json" "$D/minimal/strategy.json" && grep -qxF "$ST/invoice-export/strategy.v1.json" "$tmp/save1.out" \
+  && grep -qxF "$ST/invoice-export/strategy.html" "$tmp/save1.out"
+ok $? "render: --save writes strategy.json, strategy.md, strategy.html and strategy.v1.json under STORE/SLUG"
 cp "$ST/invoice-export/strategy.v1.json" "$tmp/v1.copy"
 srender --facts "$SFACTS" --model "$SREV" --save --store "$ST" --slug invoice-export > /dev/null 2>&1
 [ $? = 0 ] && cmp -s "$ST/invoice-export/strategy.v2.json" "$D/revision/strategy.json" && cmp -s "$ST/invoice-export/strategy.v1.json" "$tmp/v1.copy" \
-  && cmp -s "$ST/invoice-export/strategy.json" "$D/revision/strategy.json" && cmp -s "$ST/invoice-export/strategy.md" "$D/revision/strategy.md"
+  && cmp -s "$ST/invoice-export/strategy.json" "$D/revision/strategy.json" && cmp -s "$ST/invoice-export/strategy.md" "$D/revision/strategy.md" \
+  && cmp -s "$ST/invoice-export/strategy.html" "$D/revision/strategy.html"
 ok $? "render: a second --save writes strategy.v2.json and leaves strategy.v1.json unchanged"
-[ "$(cd "$ST/invoice-export" && find . -type f | sort | tr '\n' ' ')" = "./strategy.json ./strategy.md ./strategy.v1.json ./strategy.v2.json " ]
+[ "$(cd "$ST/invoice-export" && find . -type f | sort | tr '\n' ' ')" = "./strategy.html ./strategy.json ./strategy.md ./strategy.v1.json ./strategy.v2.json " ]
 ok $? "render: --save leaves no temporary file behind"
 srender --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/store-out" --slug invoice-export --out-dir "$tmp/srender/both" --check > /dev/null 2>&1
-[ $? = 0 ] && cmp -s "$tmp/store-out/invoice-export/strategy.md" "$tmp/srender/both/strategy.md"
+[ $? = 0 ] && cmp -s "$tmp/store-out/invoice-export/strategy.md" "$tmp/srender/both/strategy.md" \
+  && cmp -s "$tmp/store-out/invoice-export/strategy.html" "$tmp/srender/both/strategy.html"
 ok $? "render: --save and --out-dir together write the same files"
 susage save-bad-slug   '--slug "Invoice_Export" is not a slug' "$tmp/st1" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st1" --slug Invoice_Export
 susage save-dotdot     '--slug "\.\./escape" is not a slug' "$tmp/escape" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st1" --slug ../escape
@@ -364,6 +377,153 @@ cp -p "$tmp/st4/invoice-export/strategy.v1.json" "$tmp/st4-v1.copy"; : > "$tmp/s
 srender --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st4" --slug invoice-export > /dev/null 2>&1
 [ -s "$tmp/st4/invoice-export/strategy.v8.json" ] && [ ! -s "$tmp/st4/invoice-export/strategy.v7.json" ] && cmp -s "$tmp/st4/invoice-export/strategy.v1.json" "$tmp/st4-v1.copy"
 ok $? "render: the next version is one above the highest kept, earlier versions untouched"
+
+# ------------------------------------------------------------------ strategy.html (safety sensor)
+# The page is opened from disk in a browser, so it must load nothing and run nothing but its own
+# viewer: the CSP is pinned, every external reference is absent, the map's text can never leave
+# the JSON block, and viewer.js uses no markup or network sink. No test runs JavaScript.
+SCSP="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+SV="$S/viewer"
+SHTMLS="minimal full revision dated layout-linear layout-diamond layout-disconnected layout-fanout layout-tie injection rewrite"
+cat > "$tmp/html-check.py" <<'PY'
+import json, re, sys
+mode, csp = sys.argv[1], sys.argv[2]
+OPEN = '<script type="application/json" id="strategy-data">\n'
+def parts(path):
+    page = open(path, encoding="utf-8").read()
+    start = page.index(OPEN) + len(OPEN)
+    end = page.index("\n</script>", start)
+    return page, page[start:end], page[:start] + page[end:]
+def unescape(block):
+    for raw, esc in (("&", "\\u0026"), ("<", "\\u003c"), (">", "\\u003e"), (" ", "\\u2028"), (" ", "\\u2029")):
+        block = block.replace(esc, raw)
+    return block
+bad = []
+for d in sys.argv[3:]:
+    page, block, outside = parts(d + "/strategy.html")
+    data = open(d + "/strategy.json", encoding="utf-8").read()
+    if mode == "csp":
+        # the CSP meta is the first element of <head>, verbatim, and the only one
+        m = re.match(r'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta http-equiv="Content-Security-Policy" content="([^"]*)">\n', page)
+        if not m or m.group(1) != csp or page.lower().count("content-security-policy") != 1 or page.count("<head>") != 1:
+            bad.append(d + ": the CSP meta is not the first element of <head> with the pinned policy")
+    elif mode == "external":
+        low = page.lower()
+        for pat in (r'''\b(?:src|href|action|formaction|xlink:href|poster|data)\s*=\s*["']?\s*(?:[a-z][a-z0-9+.-]*:|//)''',
+                    r"url\s*\(", r"@import", r"<\s*(?:link|iframe|object|embed|base|form|img|frame|meta\s+http-equiv=.refresh)\b"):
+            m = re.search(pat, low)
+            if m:
+                bad.append("%s: external reference %r" % (d, m.group(0)))
+    elif mode == "structure":
+        # exactly the page's own elements: two script, one style; no comment, no raw line separator
+        low = page.lower()
+        counts = {"<script": 2, "</script": 2, "<style": 1, "</style": 1, "<!--": 0, "-->": 0, " ": 0, " ": 0}
+        for k, want in counts.items():
+            if low.count(k) != want:
+                bad.append("%s: %r occurs %d times, want %d" % (d, k, low.count(k), want))
+        if re.search(r"[<>&  ]", block):
+            bad.append(d + ": the JSON block carries a raw < > & U+2028 or U+2029")
+        if json.loads(block) != json.loads(data) or unescape(block) + "\n" != data:
+            bad.append(d + ": the JSON block is not strategy.json (escaped)")
+    elif mode == "injection":
+        model = json.loads(data)
+        text = json.dumps(model, ensure_ascii=False)
+        needles = ["</script>", "<img src=x onerror=alert(1)>", "javascript:alert(1)", "-->", "<!--", " ", " ",
+                   "</style>", "</SCRIPT >", "onerror", "alert(1)"]
+        for n in needles:
+            if n not in text:
+                bad.append("%s: the fixture lost %r (the row would prove nothing)" % (d, n))
+            # the page's own closing tags are pinned by count in the structure check (and below)
+            if n.lower() in outside.lower() and n.lower() not in ("</script>", "</style>"):
+                bad.append("%s: %r appears outside the JSON block" % (d, n))
+            if any(c in n for c in "<>&  ") and n in block:
+                bad.append("%s: %r appears unescaped in the JSON block" % (d, n))
+        # the page's own closing script tags are the only ones outside the block
+        if outside.lower().count("</script") != 2 or outside.lower().count("</style") != 1:
+            bad.append(d + ": an extra closing script or style tag outside the JSON block")
+        if json.loads(block) != model:
+            bad.append(d + ": the JSON block does not parse back to strategy.json")
+for b in bad:
+    print(b)
+sys.exit(1 if bad else 0)
+PY
+shtml() { local mode=$1 desc=$2 dirs="" n; for n in $SHTMLS; do dirs="$dirs $D/$n"; done
+  # shellcheck disable=SC2086  # one argument per render directory
+  python3 "$tmp/html-check.py" "$mode" "$SCSP" $dirs > "$tmp/shtml-$mode.out" 2>&1; ok $? "render: $desc"
+  [ -s "$tmp/shtml-$mode.out" ] && sed 's/^/  /' "$tmp/shtml-$mode.out"; }
+shtml csp       "every strategy.html starts its <head> with the pinned CSP meta"
+shtml external  "no strategy.html carries an external reference (src/href with a scheme or //, url(, @import, link, iframe, object, embed, base, form, img)"
+shtml structure "every strategy.html has only its own script and style elements and a JSON block that is strategy.json, escaped"
+python3 "$tmp/html-check.py" injection "$SCSP" "$D/injection" > "$tmp/shtml-inj.out" 2>&1
+ok $? "render: an injected </script>, <img onerror>, javascript:, <!--, --> and U+2028 stay escaped inside the JSON block and parse back to strategy.json"
+[ -s "$tmp/shtml-inj.out" ] && sed 's/^/  /' "$tmp/shtml-inj.out"
+grep -qF "CSP = \"$SCSP\"" "$SR"; ok $? "render: the renderer's CSP constant is the pinned policy"
+size=$(wc -c < "$D/full/strategy.html" | tr -d ' ')
+[ "$size" -lt 300000 ]; ok $? "render: the full fixture's strategy.html stays under 300 kB ($size bytes)"
+
+# viewer.js and viewer.css: a static scan for markup and network sinks (no JavaScript is run)
+cat > "$tmp/viewer-scan.py" <<'PY'
+import re, sys
+JS = [r"innerHTML", r"outerHTML", r"insertAdjacentHTML", r"document\s*\.\s*write", r"\beval\s*\(", r"\bnew\s+Function\b",
+      r"\bFunction\s*\(", r"\bset(?:Timeout|Interval)\s*\(\s*[\"'`]", r"\bfetch\s*\(", r"XMLHttpRequest", r"WebSocket",
+      r"EventSource", r"sendBeacon", r"\bimport\s*\(", r"importScripts", r"\blocation\s*(?:\.\s*\w+\s*)?=(?!=)",
+      r"\blocation\s*\.\s*(?:assign|replace|reload)\s*\(", r"\bwindow\s*\.\s*open\s*\(", r"\bopen\s*\(", r"javascript:",
+      r"DOMParser", r"createContextualFragment", r"srcdoc", r"setAttribute\s*\(\s*[\"'](?:on|href|src|xlink)",
+      r"\.on[a-z]+\s*=(?!=)", r"\bWorker\s*\(", r"postMessage", r"localStorage|sessionStorage|indexedDB|document\s*\.\s*cookie"]
+CSS = [r"url\s*\(", r"@import", r"expression\s*\(", r"javascript:", r"@font-face"]
+bad = []
+for path in sys.argv[1:]:
+    text = open(path, encoding="utf-8").read()
+    for pat in (CSS if path.endswith(".css") else JS):
+        for m in re.finditer(pat, text):
+            bad.append("%s:%d: %r" % (path, text.count("\n", 0, m.start()) + 1, m.group(0)))
+for b in bad:
+    print(b)
+sys.exit(1 if bad else 0)
+PY
+python3 "$tmp/viewer-scan.py" "$SV/viewer.js" "$SV/viewer.css" > "$tmp/vscan.out" 2>&1
+ok $? "render: viewer.js uses no markup, eval, timer-string, network, storage or navigation sink; viewer.css no url( or @import"
+[ -s "$tmp/vscan.out" ] && sed 's/^/  /' "$tmp/vscan.out"
+# the scan itself fires on each sink (a sensor that never fires proves nothing)
+: > "$tmp/vscan-probe.out"
+for probe in 'n.innerHTML = s;' 'document.write(s);' 'eval(s);' 'setTimeout("go()", 1);' 'fetch(u);' 'new XMLHttpRequest();' \
+    'navigator.sendBeacon(u, s);' 'import(u);' 'location = u;' 'location.href = u;' 'window.open(u);' 'new Function(s);' \
+    'n.onclick = f;'; do
+  printf '%s\n' "$probe" > "$tmp/probe.js"
+  python3 "$tmp/viewer-scan.py" "$tmp/probe.js" > /dev/null 2>&1 || continue
+  echo "$probe" >> "$tmp/vscan-probe.out"
+done
+printf 'a { background: url(x.png); }\n' > "$tmp/probe.css"; python3 "$tmp/viewer-scan.py" "$tmp/probe.css" > /dev/null 2>&1 && echo url >> "$tmp/vscan-probe.out"
+printf '@import "x.css";\n' > "$tmp/probe.css"; python3 "$tmp/viewer-scan.py" "$tmp/probe.css" > /dev/null 2>&1 && echo import >> "$tmp/vscan-probe.out"
+[ ! -s "$tmp/vscan-probe.out" ]; ok $? "render: the viewer scan flags every planted sink"
+[ -s "$tmp/vscan-probe.out" ] && sed 's/^/  missed: /' "$tmp/vscan-probe.out"
+grep -qF '"use strict";' "$SV/viewer.js" && grep -qF 'createElementNS' "$SV/viewer.js" && grep -qF 'textContent' "$SV/viewer.js" \
+  && grep -qF 'getElementById("strategy-data")' "$SV/viewer.js" && grep -qF 'registerView("path", "Path map", renderPathMap);' "$SV/viewer.js" \
+  && [ "$(head -c 2 "$SV/viewer.js")" = '/*' ] && tail -1 "$SV/viewer.js" | grep -qxF '}());'
+ok $? "render: viewer.js is one strict IIFE that reads #strategy-data, draws with createElementNS and textContent, and registers the path map"
+
+# a viewer file that could end its inline element is refused (exit 2, nothing written): a copy of the
+# renderer beside a copy of the viewer, so the real files stay untouched
+svbad() {
+  local name=$1 file=$2 text=$3 want=$4 vr="$tmp/vr-$1" rc
+  cases=$((cases + 1))
+  mkdir -p "$vr"; cp "$SR" "$vr/render-strategy.py"; cp -R "$SV" "$vr/viewer"
+  if [ "$text" = DELETE ]; then rm -f "$vr/viewer/$file"; else printf '%s\n' "$text" >> "$vr/viewer/$file"; fi
+  PATH="$tmp/nopath" "$SPY" "$vr/render-strategy.py" --facts "$SFACTS" --model "$SMIN" --out-dir "$tmp/srender/vbad-$name" --check \
+    > /dev/null 2> "$tmp/svbad-$name.err"; rc=$?
+  if [ "$rc" = 2 ] && grep -qE -- "$want" "$tmp/svbad-$name.err" && [ ! -e "$tmp/srender/vbad-$name" ]; then
+    echo "PASS render refuses a viewer file with $name (exit 2)"
+  else echo "FAIL render refuses a viewer file with $name (exit $rc)"; sed 's/^/  /' "$tmp/svbad-$name.err"; fail=1; fi
+}
+svbad close-script viewer.js  'var s = "</SCRIPT>";' 'strategy: the viewer file .*/viewer/viewer\.js contains "</SCRIPT", which would end its inline element'
+svbad close-style  viewer.css '/* </style> */'      'the viewer file .*/viewer/viewer\.css contains "</style"'
+svbad comment-js   viewer.js  'var c = "<!--";'     'the viewer file .*/viewer/viewer\.js contains "<!--"'
+svbad missing-css  viewer.css DELETE                'strategy: cannot read the viewer file .*/viewer/viewer\.css'
+mkdir -p "$tmp/vr-store"
+PATH="$tmp/nopath" "$SPY" "$tmp/vr-close-script/render-strategy.py" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/vr-store" --slug invoice-export > /dev/null 2>&1
+[ $? = 2 ] && [ -z "$(ls -A "$tmp/vr-store")" ]; ok $? "render: --save with a refused viewer file writes nothing in the store"
+PATH="$tmp/nopath" "$SPY" "$tmp/vr-close-script/render-strategy.py" --facts "$SFACTS" --model "$SMIN" --check > /dev/null 2>&1
+ok $? "render: --check alone writes no page, so it does not read the viewer"
 
 # ------------------------------------------------------------------ invariants
 core="$here/../../../../../core/lib"

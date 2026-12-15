@@ -24,13 +24,18 @@ Writes (into DIR with --out-dir, into STORE/SLUG/ with --save; --check alone wri
                      the path map as a Mermaid flowchart with the critical path,
                      risks, assumptions, decisions for the human, open questions, sources and the
                      Hand-off table of now-horizon steps (commands printed, never run)
+  strategy.html      the same normalised map as one self-contained offline page: a CSP meta
+                     first in <head> (no network, inline style and script only), the viewer's
+                     scripts/viewer/viewer.css and viewer.js inlined, the map in a JSON block
+                     with <, >, &, U+2028 and U+2029 escaped; the viewer draws the path map
   strategy.vN.json   --save only: a copy of strategy.json, N one above the highest kept version;
                      a version file is never overwritten
 
 --save writes only below realpath(STORE)/SLUG/: SLUG is [a-z0-9][a-z0-9-]{0,62} and equals
 map.slug, a symlinked SLUG directory or a written file that resolves outside it exits 2.
---date is the only way a date reaches the output (a "Drafted" line in strategy.md); without it
-both files carry no date or timestamp.
+--date is the only way a date reaches the output (a "Drafted" line in strategy.md and in
+strategy.html); without it no file carries a date or a timestamp. A viewer file that contains a
+closing script or style tag or an HTML comment opener exits 2 and nothing is written.
 
 Refused (exit 1, every line prefixed `strategy:`, nothing written): facts that are not
 strategy_facts 1 or whose config.max_options / next_skills are malformed; a map that is not
@@ -43,11 +48,12 @@ transitive dependency of) every step relying on it; a next_skill not in facts.ne
 exactly one recommended option; fewer than 2 or more than config.max_options options; with
 --check, a closing keyword in the map's text. Without --check a closing keyword is rewritten to
 the bare reference and reported on stderr and in the Notes. @mentions are written as code.
-The renderer reads two files and writes at most three; it runs no command.
+The renderer reads two files and its two viewer files and writes at most four; it runs no command.
 """
 import argparse
 import datetime
 import fractions
+import html
 import json
 import os
 import re
@@ -196,6 +202,16 @@ DATE_RE = re.compile(
     r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{4}/\d{1,2}/\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b"
     r"|\b\d{4}-\d{2}\b(?!-?\d)|\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH
     + r"(?![a-z])|\b" + _MONTH + r",?\s+\d{4}\b|\b[QH][1-4]\s*(?:FY\s*)?(?:'\d{2}|\d{4})\b|\b(?:FY\s*)?\d{4}\s*-?\s*[QH][1-4]\b")
+# strategy.html: the first element of <head>; the page loads nothing (default-src 'none') and runs only
+# its own inline style and script (no network, no form, no frame); cases-render.sh pins this string
+CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+VIEWER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer")
+VIEWER_FILES = ("viewer.css", "viewer.js")
+# text that would end the inline <style> or <script> early or switch the HTML parser's script state
+VIEWER_FORBIDDEN = re.compile(r"</script|</style|<!--", re.IGNORECASE)
+# characters escaped in the JSON block: < > & cannot open a tag or entity, U+2028/9 are line breaks in old JS
+JSON_HTML_ESCAPES = (("&", "\\u0026"), ("<", "\\u003c"), (">", "\\u003e"), ("\u2028", "\\u2028"),
+                     ("\u2029", "\\u2029"))
 FOOTER = ("A strategy map is a draft written by an agent (map-strategy): the human chooses the option and decides "
           "priorities, dates and commitments; no hand-off command runs without your yes.")
 
@@ -822,6 +838,56 @@ def dump(result: Dict[str, Any]) -> str:
     return json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
 
 
+def load_viewer(directory: str = VIEWER_DIR) -> Tuple[Optional[str], Dict[str, str]]:
+    """(error, {name: text}) for the viewer files inlined into strategy.html; read before anything is written."""
+    out: Dict[str, str] = {}
+    for name in VIEWER_FILES:
+        path = os.path.join(directory, name)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, ValueError) as exc:
+            return ("cannot read the viewer file %s (%s); restore it from the hub checkout"
+                    % (path, getattr(exc, "strerror", None) or exc)), {}
+        m = VIEWER_FORBIDDEN.search(text)
+        if m:
+            return ("the viewer file %s contains %s, which would end its inline element in strategy.html; remove "
+                    "it (build such strings from parts, e.g. \"<\" + \"/script\")" % (path, json.dumps(m.group(0)))), {}
+        out[name] = text
+    return None, out
+
+
+def json_for_html(text: str) -> str:
+    """JSON text safe inside <script type="application/json">: no character that can end the element."""
+    for raw, esc in JSON_HTML_ESCAPES:
+        text = text.replace(raw, esc)
+    return text
+
+
+def render_html(result: Dict[str, Any], data: str, date: Optional[str], viewer: Dict[str, str]) -> str:
+    """strategy.html: CSP first, the viewer inlined, the normalised map (DATA, strategy.json's text) as JSON."""
+    lines = ["<!DOCTYPE html>", '<html lang="en">', "<head>",
+             '<meta http-equiv="Content-Security-Policy" content="%s">' % CSP,   # no " < > & in it: verbatim
+             '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             '<meta name="referrer" content="no-referrer">',
+             "<title>%s</title>" % html.escape("Strategy map: %s" % result["slug"]),
+             "<style>", viewer["viewer.css"].rstrip("\n"), "</style>", "</head>", "<body>",
+             '<header class="sm-header" id="sm-header">',
+             '<p class="sm-kicker">%s</p>' % html.escape("Strategy map: %s. A draft: the human chooses the option "
+                                                         "and decides priorities, dates and commitments."
+                                                         % result["slug"])]
+    if date:
+        lines.append('<p class="sm-drafted">Drafted %s.</p>' % html.escape(date))
+    lines += ["</header>", '<nav class="sm-nav" id="sm-nav" aria-label="Views"></nav>',
+              '<main class="sm-main" id="sm-main">',
+              '<noscript><p class="sm-noscript">This page draws the map with its inline script; strategy.md beside it '
+              "carries the same map as text.</p></noscript>", "</main>",
+              '<aside class="sm-panel" id="sm-panel" aria-label="Details" hidden></aside>',
+              '<script type="application/json" id="strategy-data">', json_for_html(data).rstrip("\n"), "</script>",
+              "<script>", viewer["viewer.js"].rstrip("\n"), "</script>", "</body>", "</html>", ""]
+    return "\n".join(lines)
+
+
 def write_file(path: str, text: str) -> None:
     """Write through a temporary file and a rename, so a symlink at PATH is replaced, never followed."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".strategy-")
@@ -878,7 +944,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Validate a strategy map against the strategy facts and render it.")
     ap.add_argument("--facts", required=True)
     ap.add_argument("--model", required=True)
-    ap.add_argument("--out-dir", help="write strategy.json and strategy.md here (under the system temp directory)")
+    ap.add_argument("--out-dir", help="write strategy.json, strategy.md and strategy.html here (under the system temp "
+                    "directory)")
     ap.add_argument("--check", action="store_true",
                     help="refuse a closing keyword in the map's text instead of rewriting it; alone, write nothing")
     ap.add_argument("--date", help="YYYY-MM-DD: the only way a date reaches the output")
@@ -901,7 +968,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         if os.path.commonpath([tmp_root, out_real]) != tmp_root or out_real == tmp_root:
             return usage("--out-dir %s is not under the system temp directory %s; pass a scratch directory "
                          "(SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % (a.out_dir, tmp_root))
-    names = ["strategy.json", "strategy.md"]
+    names = ["strategy.json", "strategy.md", "strategy.html"]
+    viewer: Dict[str, str] = {}
+    if a.out_dir or a.save:
+        err, viewer = load_viewer()
+        if err:
+            return usage(err)
     target = ""
     if a.save:
         if not a.store or not a.slug:
@@ -931,17 +1003,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         refuse(["%s: closing keyword %r; write the bare %s" % (w, old, new) for w, old, new in rw.done])
     for w, old, new in rw.done:
         print("strategy: rewritten: %s: closing keyword %r -> %s" % (w, old, new), file=sys.stderr)
-    # the files the renderer writes; the interactive strategy.html joins them here
-    files = {"strategy.json": dump(result), "strategy.md": md}
+    # the files the renderer writes (names); strategy.html embeds the same text as strategy.json
+    data = dump(result)
+    files = {"strategy.json": data, "strategy.md": md}
+    if viewer:
+        files["strategy.html"] = render_html(result, data, a.date, viewer)
     if a.out_dir:
         os.makedirs(a.out_dir, exist_ok=True)
         for name, text in files.items():
             with open(os.path.join(a.out_dir, name), "w", encoding="utf-8") as fh:
                 fh.write(text)
         print(os.path.join(a.out_dir, "strategy.md"))
+        print(os.path.join(a.out_dir, "strategy.html"))
     if a.save:
         vpath = save(target, files)
         print(os.path.join(target, "strategy.md"))
+        print(os.path.join(target, "strategy.html"))
         print(vpath)
     if not (a.out_dir or a.save):
         print("strategy: %s passes the checks (nothing written)" % model["slug"])
