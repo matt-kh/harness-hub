@@ -62,6 +62,12 @@ Pick the bundles you need; each one is a capability with its own docs page.
   each hands to the next, the gaps and the open questions) that a script has checked against
   what is installed; the first skill runs only after your yes. When the path itself is unclear
   it points at `/map-strategy` and names the `strategy` bundle.
+- When you know where you are and where you want to be but not how to get there, the
+  experimental [`strategy`](docs/bundles/strategy.md) bundle has `/map-strategy` draft a
+  strategy map: options with one recommended, now / next / later steps, assumptions and risks,
+  checked by a script and drawn as an offline `strategy.html` path map. You choose the option
+  and decide priorities and dates; the map is saved after your yes, and a PR/MR or an artifact
+  each wait for their own.
 - Every bundle pairs **guides**, which steer the agent before it acts (rules, skills,
   permissions, agent definitions), with **sensors**, which check at or after the action
   (guard sections, doctor checks, test rows, a code-review agent), after Martin Fowler's
