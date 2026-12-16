@@ -35,8 +35,10 @@ fi
 
 # 1b. section 35 (an awk lexer) must run on every POSIX awk: rerun its rows with each other awk
 #     found on PATH (mawk, busybox awk, original-awk / nawk when not gawk) first on PATH as `awk`.
-#     None installed: nothing to run.
+#     None installed: nothing to run. The engine's flat_code (another awk matcher, read by
+#     sections 20 and 25) is checked the same way with its rows.
 sed -n '/^# ---- shell hygiene (35)/,/^# ---- end shell hygiene (35)/p' "$core/guard.d/tests.sh" > "$tmp/rows35.sh"
+sed -n '/^# ---- flat_code (20\/25)/,/^# ---- end flat_code (20\/25)/p' "$core/guard.d/tests.sh" >> "$tmp/rows35.sh"
 for alt in mawk "busybox awk" original-awk nawk; do
   a1=${alt%% *}
   command -v "$a1" >/dev/null 2>&1 || continue
@@ -50,7 +52,7 @@ for alt in mawk "busybox awk" original-awk nawk; do
     pass=0; fail=0; . "$1/guard/tests/lib.sh"; . "$2"
     rm -rf "$ghd" "$rpd" "$tjd"; echo "passed=$pass failed=$fail"; [ "$fail" -eq 0 ]' _ "$core" "$tmp/rows35.sh" \
     > "$tmp/rows35-$a1.log" 2>&1; rc=$?
-  ck "section 35 rows under $alt ($(tail -1 "$tmp/rows35-$a1.log"))" [ "$rc" = 0 ]
+  ck "section 35 and flat_code rows under $alt ($(tail -1 "$tmp/rows35-$a1.log"))" [ "$rc" = 0 ]
   [ "$rc" = 0 ] || grep -A1 '^FAIL' "$tmp/rows35-$a1.log" | head -20
 done
 
