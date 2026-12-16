@@ -181,6 +181,40 @@ T_AGENT_NULL=1    t ask  'git push --all origin'
 T_AGENT_TYPE=reviewer t deny 'git push origin master'
 T_AGENT=a1 TJ_SESSION=s1 tj on deny 'git push origin master'  # journal line unchanged (7 fields, session kept)
 T_AGENT=a1        tj off ask 'git push --all origin'
+# ---- human_decision helpers: the optional SUBAGENT_NOTE (engine.sh) ------------------------
+# No section passes a note yet, so the rows run a probe guard: engine.sh + one probe section +
+# engine-flush.sh, assembled like build.sh does. The default text stays when the note is absent
+# or empty; a note replaces it in the subagent deny only; the main thread asks / defers as before.
+hd_dir=$(mktemp -d); hd_core=$(cd "$GUARD_TESTS_DIR/.." && pwd)
+{ cat "$hd_core/engine.sh"
+  printf '%s\n' 'guard_section_probe_99_hd() {' 'case "$cmd" in' \
+    "  'hd-probe ask') human_decision 'probe decision' ;;" \
+    "  'hd-probe ask-note') human_decision 'probe decision' 'probe note: hand it back' ;;" \
+    "  'hd-probe ask-empty') human_decision 'probe decision' '' ;;" \
+    "  'hd-probe defer') human_decision_defer 'probe decision' ;;" \
+    "  'hd-probe defer-note') human_decision_defer 'probe decision' 'probe note: hand it back' ;;" \
+    "  'hd-probe defer-deny') human_decision_defer 'probe decision' 'probe note'; deny 'probe later deny' ;;" \
+    'esac' '}' 'guard_section_probe_99_hd'
+  cat "$hd_core/engine-flush.sh"; } > "$hd_dir/guard.sh"
+hd_H=$H; H="$hd_dir/guard.sh"
+t ask  'hd-probe ask'
+t ask  'hd-probe ask-note'
+t ask  'hd-probe defer'
+t ask  'hd-probe defer-note'
+t deny 'hd-probe defer-deny'                                         # a later deny still wins
+tr '^guard-bash\(user\): probe decision — requires explicit user confirmation$' 'hd-probe ask-note'    # main thread: no note
+tr '^guard-bash\(user\): probe decision — requires explicit user confirmation$' 'hd-probe defer-note'
+T_AGENT=a1 t deny 'hd-probe ask'
+T_AGENT=a1 t deny 'hd-probe ask-note'
+T_AGENT=a1 t deny 'hd-probe defer'
+T_AGENT=a1 t deny 'hd-probe defer-note'
+T_AGENT=a1 tr 'probe decision — a subagent never merges, approves or changes PR/MR, issue or ticket state — hand the command back' 'hd-probe ask'
+T_AGENT=a1 tr 'probe decision — a subagent never merges, approves or changes PR/MR, issue or ticket state — hand the command back' 'hd-probe defer'
+T_AGENT=a1 tr 'probe decision — a subagent never merges' 'hd-probe ask-empty'          # empty note = default
+T_AGENT=a1 tr '^guard-bash\(user\): probe decision — probe note: hand it back$' 'hd-probe ask-note'
+T_AGENT=a1 tr '^guard-bash\(user\): probe decision — probe note: hand it back$' 'hd-probe defer-note'
+T_AGENT=a1 tr '^guard-bash\(user\): probe decision — probe note$' 'hd-probe defer-deny'  # the subagent deny comes first
+H=$hd_H; rm -rf "$hd_dir"
 # ---- harness parameters: env overrides and the rendered guard.env ------------------
 WORK_TICKET_BASE_BRANCH_RE='^(trunk)$' t deny 'git push origin trunk'
 WORK_TICKET_BASE_BRANCH_RE='^(trunk)$' t pass 'git push origin master'

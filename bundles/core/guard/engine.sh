@@ -522,13 +522,16 @@ defer() {  # the first deferred reason wins; its rule site is kept for the journ
 # Human decisions (merge, approve, PR/MR, issue and ticket state; principle 2): a subagent caller
 # (IN_SUBAGENT, from the hook input's agent_id) is always denied; the main thread asks (or defers
 # the ask), so the user confirms a call they explicitly requested. Journaled like deny/ask/defer.
+# The optional SUBAGENT_NOTE replaces the default subagent text, so a bundle can route its own
+# human-approved actions (e.g. cloud changes) through the same mechanism with its own wording;
+# it must still say what to do instead. The main thread never sees the note.
 HUMAN_DECISION_SUBAGENT="a subagent never merges, approves or changes PR/MR, issue or ticket state — hand the command back to the main thread, which runs it only on the user's explicit request"
-human_decision() {  # REASON -> deny in a subagent, else ask
-  [ "$IN_SUBAGENT" != true ] || deny "$1 — $HUMAN_DECISION_SUBAGENT"
+human_decision() {  # REASON [SUBAGENT_NOTE] -> deny in a subagent (REASON — NOTE), else ask
+  [ "$IN_SUBAGENT" != true ] || deny "$1 — ${2:-$HUMAN_DECISION_SUBAGENT}"
   ask "$1"
 }
-human_decision_defer() {  # REASON -> deny in a subagent, else defer (a later deny still wins)
-  [ "$IN_SUBAGENT" != true ] || deny "$1 — $HUMAN_DECISION_SUBAGENT"
+human_decision_defer() {  # REASON [SUBAGENT_NOTE] -> deny in a subagent, else defer (a later deny still wins)
+  [ "$IN_SUBAGENT" != true ] || deny "$1 — ${2:-$HUMAN_DECISION_SUBAGENT}"
   defer "$1"
 }
 
