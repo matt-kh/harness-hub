@@ -229,6 +229,25 @@ prints every one between your applied version and the new one.
 
   `make lint-tools` installs the pinned tools into `.venv-lint`. See CONTRIBUTING "Python
   lint and types".
+- **`aws` bundle** (experimental, #123; the first per-provider cloud bundle). It ships the
+  stdlib `awsx` CLI and the `awsx` skill.
+  - `awsx whoami [--profile P] [--region R]` shows the identity, account alias, region and a
+    `profile=<p> account=<id> [PROD]` banner.
+  - `awsx profiles` lists the configured profiles and their non-secret settings.
+  - Every AWS CLI call goes through one allow-listed, time-bounded chokepoint. It refuses the
+    credential `configure get` keys and every mutating operation, and never opens a file
+    under `~/.aws`. A suite against a fake `aws` proves both.
+  - The bundle also brings the permission `Bash(awsx:*)`, doctor checks, manual steps
+    (install, SSO login, a read-only default profile), `docs/bundles/aws.md` and the
+    credential rotation runbook.
+  - The guard section (`27-aws`), `awsx redact`, `awsx classify` and the `aws-triage` agent
+    follow in later parts. The roadmap reserves `28-gcp` and `29-azure`.
+
+  **Migration:** new config keys `aws.prod_re` (default
+  `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
+  `aws.redact_extra_re` (default empty). The first two are exported as `HARNESS_AWS_PROD_RE`
+  and `HARNESS_AWS_DEFAULT_PROFILE`. Nothing changes for an install that does not enable the
+  `aws` bundle, and no existing default or guard decision changes.
 
 ### Taxonomy
 

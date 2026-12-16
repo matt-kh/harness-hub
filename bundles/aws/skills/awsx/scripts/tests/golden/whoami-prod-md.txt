@@ -1,0 +1,22 @@
+# exit=0
+# stderr:
+profile=example-prod account=111122223333 [PROD]
+# stdout:
+# awsx whoami — example-prod [PROD]
+
+| field | value |
+|---|---|
+| profile_source | flag |
+| account | 111122223333 |
+| account_aliases | example-prod |
+| arn | arn:aws:sts::111122223333:assumed-role/ExampleRole/dev@example.com |
+| user_id | AROAEXAMPLEID0000001:dev@example.com |
+| region | us-east-1 |
+| configured_region | us-east-1 |
+
+[PROD]: reads are free; every remediation is a suggestion for the human.
+# calls:
+aws configure list-profiles --no-cli-pager
+aws sts get-caller-identity --profile example-prod --no-cli-pager --output json
+aws iam list-account-aliases --profile example-prod --no-cli-pager --output json
+aws configure get region --profile example-prod --no-cli-pager

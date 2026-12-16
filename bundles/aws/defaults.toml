@@ -1,0 +1,8 @@
+# Defaults for bundle `aws`.
+
+[aws]
+# POSIX ERE (grep -E), matched case-insensitively against the profile name
+prod_re = "(^|[-_.])(prod|production)($|[-_.])"
+default_profile = ""
+# Python regex, compiled on its own (a leading (?i) is fine)
+redact_extra_re = ""

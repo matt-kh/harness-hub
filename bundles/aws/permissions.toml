@@ -1,0 +1,11 @@
+# Claude Code permission rules contributed by bundle `aws` (merged into settings.json
+# `permissions` by the claude provider; other providers translate what they can).
+# The awsx CLI is allowed: every AWS CLI call it makes is allow-listed and read-only.
+# Raw `aws` commands get their decisions from the guard section a later part adds.
+
+[permissions]
+allow = [
+  "Bash(awsx:*)",
+]
+ask = []
+deny = []

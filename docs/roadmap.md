@@ -45,7 +45,9 @@ ARCHITECTURE §3 is updated when a band is first used.
 | `15` | `15-lessons` | lessons | in use: asks on `harness lessons confirm|retire|propose` (human decisions); before `20` so a credential deny still wins |
 | `22` | `22-secrets` | secrets | credential-class denies; must run before any later `ask` |
 | `26` | `26-iac` | iac | next to `25-k8s-rules`, which already asks on `terraform apply` and `pulumi up`; same decisions, first wins |
-| `27` | `27-cloud` | cloud | after `25`, so the k8s deny on `aws eks update-kubeconfig` fires before cloud's generic `update-* -> ask` |
+| `27` | `27-aws` | aws | after `25`, so the k8s deny on `aws eks update-kubeconfig` fires before aws's generic `update-* -> ask`; per-provider bundles (`aws` first, `gcp`/`azure` later) |
+| `28` | `28-gcp` | gcp | reserved: the per-provider bundle for Google Cloud, next to `27-aws` |
+| `29` | `29-azure` | azure | reserved: the per-provider bundle for Azure, next to `28-gcp` |
 | `31` | `31-git-hygiene` | core | git family, after `30-git` |
 | `32` | `32-obs` | obs | observability backends: after `25`–`27` so the k8s, iac and cloud credential denies win |
 | `33` | `33-slo` | slo | reserved; no section in v1 (nothing it wraps mutates) |
@@ -149,7 +151,7 @@ extensions to `k8s` and `core`. **Status: in progress.**
 | **`incident`** | new bundle | operations / label-gated / workflow | `34` (reserved) | S5 |
 | **`slo`** | new bundle | operations / read-only / client (+ `sre-reviewer`, `dr-auditor` review) | `33` (reserved) | S6 |
 | `iac` (P3 spec + `plan-summary` for `pulumi preview --json`) | pull-forward | infrastructure | `26` | S7 |
-| `cloud` (P3 spec + `cloud backups`, `cloud eks`) | pull-forward | infrastructure | `27` | S8 |
+| per-provider bundles (`aws` first, `gcp`/`azure` later): the P3 cloud spec + backups and EKS reads | pull-forward | infrastructure | `27` (`28`, `29`) | S8 |
 | `profiles/sre.toml` | profile | — | — | S9 |
 | `k8s` v2b: `rbac`, `deprecations`, `images`, `diff` | roadmap items (P2, P3) | kubernetes | — | later |
 | org overlay (`local/bundles/<org>`) | private | — | — | after S2, S5, S6 |
@@ -279,8 +281,8 @@ membership and specifications above are unchanged, the track only adds:
   -json` (counts, stateful resources via `iac.stateful_types_re`, IAM diff, network widening,
   blast-radius line); `iac-reviewer` is the architect's second reviewer next to
   `chart-reviewer`. Domain `infrastructure` (first used by `linux`); every k8s `pass` row stays green.
-- **`cloud`** (S8): adds `cloud backups` (database retention and snapshot age, bucket
-  versioning and lifecycle, volume snapshot policies) and `cloud eks` (plain reads), the
+- **per-provider bundles, `aws` first** (S8): adds backups reads (database retention and snapshot age, bucket
+  versioning and lifecycle, volume snapshot policies) and `aws eks describe-*` (plain reads), the
   sources `dr-auditor` needs outside the cluster.
 
 `secrets`, `db`, `hosts`, `containers` and `release` stay where they are.
@@ -332,7 +334,7 @@ data store. The org notes rule gains a short SRE subsection pointing at them.
 | S5 | `incident-bundle` | the `incident` bundle | CHANGELOG; docs page; README; this page (`34`) | S1, S2 |
 | S6 | `slo-bundle` | the `slo` bundle | CHANGELOG; docs page; README; this page (`33`) | S2 (S3 for the k8s source) |
 | S7 | `iac-bundle` | the P3 `iac` spec plus the additions above | rows (`26`); CHANGELOG `### Taxonomy`; docs page; README | S0a |
-| S8 | `cloud-bundle` | the P3 `cloud` spec plus the additions above | rows (`27`); CHANGELOG; docs page; README | S0a |
+| S8 | `aws-bundle` | per-provider bundles (`aws` first, `gcp`/`azure` later): the P3 cloud spec plus the additions above | rows (`27`); CHANGELOG; docs page; README | S0a |
 | S9 | `sre-profile` | profile and getting-started row | CHANGELOG; `profile-sane` lint | S1–S8 |
 
 The first delivery is A, S0a and S2. Until the scaffolder lands, each new-bundle PR copies the
@@ -476,7 +478,7 @@ free, mutations handed to the human, secret values never printed. **Status: plan
 | Item | Where | Components | Effort | Who benefits |
 |---|---|---|---|---|
 | k8s `diff` | `k8s` CLI | live object vs last-applied vs the owning ArgoCD application, normalised; pointer into the GitOps root | M | GitOps operators |
-| **`cloud` bundle** | `bundles/cloud` (`infrastructure`, read-only; guard `27`) | deny credential printing (`aws configure export-credentials`, `gcloud auth print-access-token`, `az account get-access-token`, secret-manager reads not piped through the redactor); deny switching the shared default profile, project or subscription; ask mutating verbs with `[PROD]`; `cloud whoami|accounts|redact|cost`; `aws eks describe-*` is a plain read here (k8s stays Kubernetes-API-only) | M | SRE, platform, data |
+| **per-provider bundles (`aws` first, `gcp`/`azure` later)** | `bundles/aws` (`infrastructure`, read-only; guard `27`; `gcp` `28`, `azure` `29`) | deny credential printing (`aws configure export-credentials`, `gcloud auth print-access-token`, `az account get-access-token`, secret-manager reads not piped through the redactor); deny switching the shared default profile, project or subscription; ask mutating verbs with `[PROD]`; `awsx whoami|profiles|redact|classify` (cost later); `aws eks describe-*` is a plain read here (k8s stays Kubernetes-API-only) | M | SRE, platform, data |
 | **`iac` bundle** | `bundles/iac` (`infrastructure`, read-only; guard `26`) | deny `terraform state pull|show` and `output -json` unless redacted, deny reading state files; ask apply, destroy, import, `state rm|mv`, `force-unlock`, `pulumi up|destroy|refresh`, `cdk deploy`, `ansible-playbook` without `--check`; `iac plan-summary|state-ls|redact|drift`; agent `iac-reviewer` (review: blast radius, destroys, IAM changes) | M | infra, platform, data |
 | **`db` bundle** | `bundles/db` (`infrastructure`, read-only; guard `37`) | read-only sessions by construction (`default_transaction_read_only`, `SET SESSION TRANSACTION READ ONLY`, `sqlite3 -readonly`); ask writing SQL and `FLUSHALL`-class commands, interactive prod sessions, dumps to stdout; deny passwords on the command line and reading `~/.pgpass`-class files; `db targets|query|schema|explain|stats|redact`; `db.targets` entries have no password field | M | app, data, QA |
 | ~~`hosts` bundle~~ | superseded by the `linux` bundle (#64: `bundles/linux`, `infrastructure`, read-only; guard `82`–`83`), which absorbs this row; the thin `provision` bundle (guard `85`) builds on it | was: ask `ssh HOST <mutating command>`, interactive sessions, tunnels, uploads, `ssh-copy-id`; deny `StrictHostKeyChecking=no` and copying private keys; `hosts ls|check|facts|logs` reading `~/.ssh/config` internally (aliases, never keys) | S | infra, platform, QA |
@@ -520,8 +522,8 @@ Cross-tranche items that make the hub easier to maintain and to extend.
   `ci.log_tail`, `ci.redact_extra_re`, `ci.flaky_re`, `k8s.registries_allow_re`,
   `secrets.extra_token_shapes_re`, `secrets.scan_exclude_re`, `containers.remote_re`,
   `containers.prod_re`, `containers.registries_re`, `release.changelog`, `release.version_file`,
-  `release.tag_prefix`, `release.tag_re`, `release.conventional_commits`, `cloud.prod_re`,
-  `cloud.accounts`, `iac.prod_re`, `iac.stateful_types_re`, `db.prod_re`, `db.targets`,
+  `release.tag_prefix`, `release.tag_re`, `release.conventional_commits`, `aws.prod_re`,
+  `aws.default_profile`, `aws.redact_extra_re`, `iac.prod_re`, `iac.stateful_types_re`, `db.prod_re`, `db.targets`,
   `db.row_limit`, `linux.prod_re`, `linux.inventory`, `linux.ssh_timeout` (were `hosts.*`,
   superseded by the `linux` bundle, #64), `digest.repos`, `digest.since`, `digest.mail`, `obs.default`, `obs.backends`, `obs.hosts_re`,
   `obs.prod_re`, `obs.log_tail`, `obs.max_bytes`, `obs.redact_extra_re`,
