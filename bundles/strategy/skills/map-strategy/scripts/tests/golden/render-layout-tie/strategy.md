@@ -55,32 +55,32 @@ Layers run left to right: goal, phases, steps by dependency, success criteria. T
 
 ```mermaid
 flowchart LR
-  _goal["Goal: Let finance export invoices as CSV"]
-  P1["P1 Phase P1 (now)"]
-  P2["P2 Phase P2 (next)"]
-  S1["S1 Step S1"]
-  S10["S10 Step S10"]
-  S9["S9 Step S9"]
-  S11["S11 Step S11"]
-  S13["S13 Step S13"]
-  S12["S12 Step S12"]
-  S14["S14 Step S14"]
-  SC1["SC1 Criterion SC1 holds"]
-  SC2["SC2 Criterion SC2 holds"]
-  _goal --> P1
-  _goal --> P2
-  P1 --> S1
-  P1 --> S9
-  P2 --> S10
-  S9 ==> S13
-  S10 --> S11
-  S1 -.-> SC1
-  S11 --> S12
-  S13 ==> S14
-  S12 -.-> SC2
-  S14 -.-> SC2
+  n__5Fgoal["Goal: Let finance export invoices as CSV"]
+  n_P1["P1 Phase P1 (now)"]
+  n_P2["P2 Phase P2 (next)"]
+  n_S1["S1 Step S1"]
+  n_S10["S10 Step S10"]
+  n_S9["S9 Step S9"]
+  n_S11["S11 Step S11"]
+  n_S13["S13 Step S13"]
+  n_S12["S12 Step S12"]
+  n_S14["S14 Step S14"]
+  n_SC1["SC1 Criterion SC1 holds"]
+  n_SC2["SC2 Criterion SC2 holds"]
+  n__5Fgoal --> n_P1
+  n__5Fgoal --> n_P2
+  n_P1 --> n_S1
+  n_P1 --> n_S9
+  n_P2 --> n_S10
+  n_S9 ==> n_S13
+  n_S10 --> n_S11
+  n_S1 -.-> n_SC1
+  n_S11 --> n_S12
+  n_S13 ==> n_S14
+  n_S12 -.-> n_SC2
+  n_S14 -.-> n_SC2
   classDef critical stroke-width:3px
-  class S9,S13,S14 critical
+  class n_S9,n_S13,n_S14 critical
 ```
 
 Critical path: S9 → S13 → S14

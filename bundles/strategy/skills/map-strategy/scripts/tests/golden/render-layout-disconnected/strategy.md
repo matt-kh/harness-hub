@@ -53,27 +53,27 @@ Layers run left to right: goal, phases, steps by dependency, success criteria. T
 
 ```mermaid
 flowchart LR
-  _goal["Goal: Let finance export invoices as CSV"]
-  P1["P1 Phase P1 (now)"]
-  P2["P2 Phase P2 (next)"]
-  S1["S1 Step S1"]
-  S3["S3 Step S3"]
-  S2["S2 Step S2"]
-  S4["S4 Step S4"]
-  S5["S5 Step S5"]
-  SC1["SC1 Criterion SC1 holds"]
-  SC2["SC2 Criterion SC2 holds"]
-  _goal --> P1
-  _goal --> P2
-  P1 --> S1
-  P2 --> S3
-  S1 --> S2
-  S3 ==> S4
-  S4 ==> S5
-  S2 -.-> SC1
-  S5 -.-> SC2
+  n__5Fgoal["Goal: Let finance export invoices as CSV"]
+  n_P1["P1 Phase P1 (now)"]
+  n_P2["P2 Phase P2 (next)"]
+  n_S1["S1 Step S1"]
+  n_S3["S3 Step S3"]
+  n_S2["S2 Step S2"]
+  n_S4["S4 Step S4"]
+  n_S5["S5 Step S5"]
+  n_SC1["SC1 Criterion SC1 holds"]
+  n_SC2["SC2 Criterion SC2 holds"]
+  n__5Fgoal --> n_P1
+  n__5Fgoal --> n_P2
+  n_P1 --> n_S1
+  n_P2 --> n_S3
+  n_S1 --> n_S2
+  n_S3 ==> n_S4
+  n_S4 ==> n_S5
+  n_S2 -.-> n_SC1
+  n_S5 -.-> n_SC2
   classDef critical stroke-width:3px
-  class S3,S4,S5 critical
+  class n_S3,n_S4,n_S5 critical
 ```
 
 Critical path: S3 → S4 → S5

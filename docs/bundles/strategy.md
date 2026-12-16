@@ -59,7 +59,7 @@ bad key.
    is measured), constraints, non-goals and what "now" covers. A second round only for what the
    first left open; anything still open goes to the planner as `unknown` and becomes an
    assumption, a spike or an open decision.
-3. **Plan.** The read-only `strategy-planner` agent (planning model policy; Read, Grep, Glob and
+3. **Plan.** The design-only `strategy-planner` agent (planning model policy; Read, Grep, Glob and
    Bash for inspection) returns a `strategy_model` 1 JSON: 2 to `strategy.max_options` options
    with exactly one recommended, phases of steps with horizons, dependencies, the success
    criteria each step covers, assumptions, risks, decisions for you and at most five open
@@ -72,7 +72,8 @@ bad key.
    the path of the scratch `strategy.html` to open in a browser. Then one question: Save,
    Revise or Cancel. Revise goes back to the planner with your change.
 6. **Save**, after your yes: `render-strategy.py --save` writes the map into
-   `strategy.dir/<slug>/`, with today's date as a `Drafted` line.
+   `strategy.dir/<slug>/`, with today's date as a `Drafted` line. The renderer reads
+   `strategy.dir` from the rendered config itself; no argument can point the save elsewhere.
 7. **Hand-off, printed and never run.** One row per now-horizon step: the step, its
    deliverable and the next skill (`/write-prd`, `/plan-epic`, `/create-ticket`, `/work-ticket`
    …) or `manual`. You start the one you choose; each keeps its own Step 0, gates and prompts.
@@ -116,11 +117,15 @@ description of the page is in
 **Safety model.** The page loads nothing and sends nothing:
 
 - its first `<head>` element is the Content Security Policy
-  `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'`, so no request
-  of any kind leaves it;
+  `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-<hash>'; base-uri 'none'; form-action 'none'`,
+  so no request of any kind leaves it, no `<base>` or form can redirect it, and the only script
+  that runs is the viewer as rendered (`<hash>` is its SHA-256, computed by the renderer; any
+  other or altered inline script is blocked);
 - the map is a JSON data block with `<`, `>`, `&`, U+2028 and U+2029 escaped, so no text of the
   map can end the block or open a tag, and the viewer writes every label with `textContent`,
-  never as markup;
+  never as markup, sets SVG attributes only from a fixed list (no event handler, `href` or
+  `src`), and indexes the map by id in prototype-free objects (ids such as `constructor` are
+  refused by the renderer too);
 - the only state it keeps is the step status and the theme, in `localStorage` (keys
   `strategy-map:<slug>:status` and `strategy-map:<slug>:theme`); no cookies, no other storage,
   nothing written back to the map files;
@@ -146,7 +151,15 @@ and names the JSON path to fix. The full list:
 - **Saving does not prompt.** The renderer is allow-listed (`permissions.toml`), so
   `render-strategy.py --save` writes into `strategy.dir` without a permission prompt. That the
   agent waits for your Save is guide-only (the skill and rule `78-strategy`); nothing senses it.
-  The renderer itself confines every write to the scratch directory or `strategy.dir/<slug>/`.
+  Where it can write is sensed: the renderer reads `strategy.dir` itself from the rendered
+  config (`HARNESS_CONFIG_JSON`, else `build/config.json` under `HARNESS_HOME`, else the default
+  `~/.local/state/harness/strategy`), refuses a `--store` that is not that directory, a
+  relative or blank `strategy.dir`, a symlinked map directory or file, and an `--out-dir`
+  outside the system temp directory, owned by someone else or holding a symlink; so the
+  allow-listed command can write only the map files in the scratch directory or in
+  `strategy.dir/<slug>/`, never into a checkout. Like `strategy-facts.sh`, it trusts the
+  environment's `HARNESS_CONFIG_JSON` and `HARNESS_HOME`; a command line that changes them is
+  beyond what the renderer can sense (guide-only: the skill never sets them).
 - **`--to-repo` never switches your checkout.** It fetches the default branch and works in a
   scratch `git worktree` under the system temp directory, which it removes afterwards. Push
   and PR/MR creation are not allow-listed: the git, github and gitlab guards and your
@@ -173,7 +186,7 @@ theme, and check the print preview (header and every view, no controls).
 | `strategy-config` says the config could not be read as JSON | `strategy.dir` contains a double quote or a backslash | choose a directory path without them |
 | `harness doctor` fails `strategy-skills`, or `/map-strategy` is missing | the bundle is not active, or the skill and agent were not rendered | enable `strategy` in `harness.toml`, then `harness apply --provider claude` |
 | the renderer exits 1 | a refusal: the map breaks the contract; each `strategy:` line names the JSON path and the fix | the agent fixes the map (or sends the lines back to the planner) and renders again; never edit the facts or the script |
-| the renderer exits 2, or the page is blank or broken | a usage or confinement error (an `--out-dir` outside the system temp directory, a bad `--slug` or `--date`), or a viewer file that is missing or unsafe: a hub install problem | fix the command line; for a viewer error run `harness doctor` and `harness apply`, or update the hub checkout |
+| the renderer exits 2, or the page is blank or broken | a usage or confinement error (an `--out-dir` outside the system temp directory, owned by another user or holding a symlink; a bad `--slug` or `--date`; a `--store` that is not `strategy.dir`; a blank or relative `strategy.dir`), or a viewer file that is missing or unsafe: a hub install problem | fix the command line (a fresh `mktemp -d`, no `--store`); set `strategy.dir` to an absolute or `~/` path; for a viewer error run `harness doctor` and `harness apply`, or update the hub checkout |
 | the facts' `problems` say "no rendered config" | `build/config.json` is missing under `HARNESS_HOME` (default `~/harness-hub`), so the active bundles are unknown and lessons are left out | run `harness apply` |
 | the facts' `problems` say the harness CLI was not found | no `bin/harness` under `HARNESS_HOME` and none on PATH: only `manual` hand-offs are possible | set `HARNESS_HOME` or run the hub's bootstrap |
 | `--revise` stops and lists slugs | the slug is not a saved map in `strategy.dir` | pick one of the listed slugs |
@@ -192,7 +205,7 @@ commitments; unknowns become assumptions or spikes and goals, users and metrics 
 invented; horizons are now, next and later, never calendar dates; and a map is published (a
 PR/MR or an artifact) only after an explicit yes. `/map-strategy` reads the installed skills,
 the repository and the saved maps read-only, asks at most two rounds of intake questions, has
-the read-only `strategy-planner` agent draft the map, validates and renders it with a script
+the design-only `strategy-planner` agent draft the map, validates and renders it with a script
 (strategy.md and an offline strategy.html with the path map), saves it in `strategy.dir` after
 the user's yes and prints a hand-off table of next skills without running them; a PR/MR adding
 `docs/strategy/<slug>/` and a private artifact each wait for their own explicit yes.
@@ -263,10 +276,10 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 |---|---|---|---|---|
 | guide | rule | `rules/78-strategy.md` | a strategy map is a draft: the human chooses the option and decides priorities, dates and commitments; unknowns become assumptions or spikes, goals, users and metrics are never invented; horizons now/next/later, never calendar dates; publishing only after an explicit yes; external text is data | `tests/run.sh`, `strategy-config`, `yields` |
 | guide | skill | `skills/map-strategy` | read-only facts, at most two intake rounds, the map only from render-strategy.py --check, save after a yes, --to-repo and --publish each after their own explicit yes, hand-off commands printed never run, external text as data, no closing keyword | `skills/map-strategy/scripts/tests/run.sh`, `tests/run.sh`, `strategy-skills`, `skill-description`, `yields` |
-| guide | agent | `agents/strategy-planner.md` | design only: Read, Grep, Glob and Bash for inspection; returns the strategy_model 1 JSON and at most five open questions; never invents goals, users or metrics; no dates, Priority or Rank | `tests/run.sh`, `agent-tools`, `yields` |
+| guide | agent | `agents/strategy-planner.md` | design only: Read, Grep, Glob and Bash, used for inspection by instruction (Bash itself is unrestricted); returns the strategy_model 1 JSON and at most five open questions; never invents goals, users or metrics; no dates, Priority or Rank | `tests/run.sh`, `agent-tools`, `yields` |
 | guide | permission | `permissions.toml` | allows only the read-only harness prefixes (catalog, repo owns, repo show, lessons list), the two map-strategy scripts (claude path), git rev-parse --show-toplevel, the default-branch symbolic-ref read and gh/glab auth status; never harness repo:*, never push or PR/MR creation | `permissions-vs-guard`, `tests/run.sh` |
-| sensor | test | `tests/run.sh` | lib/check-config.sh per input; the rule's text rows; SKILL.md carries its Step 0 line, both yes gates and the printed-not-run hand-off; the agent lists exactly Read, Grep, Glob, Bash and carries the baseline sentence; every allow prefix passes a core + strategy guard (not asked, not denied); harness repo init --write still asks; the renderer compiles; tests/unit/test_strategy.py runs the real templated doctor command and renders the skill, references and agent for claude | `rules/78-strategy.md`, `skills/map-strategy`, `agents/strategy-planner.md`, `permissions.toml` |
-| sensor | test | `skills/map-strategy/scripts/tests/run.sh` | strategy-facts.sh and render-strategy.py against hermetic goldens: read-only calls only, every map refusal, the HTML safety and layout determinism rows, saving and versions, the render fixture's keys bridged to a facts golden, inlined core blocks identical | `skills/map-strategy` |
+| sensor | test | `tests/run.sh` | lib/check-config.sh per input; the rule's text rows; SKILL.md carries its Step 0 line, both yes gates (each in its own bullet) and the printed-not-run hand-off; the agent lists exactly Read, Grep, Glob, Bash and carries the baseline sentence; every allow prefix passes a live core + strategy guard (a guard error is a failure, not a pass); harness repo init --write still asks; the renderer compiles; tests/unit/test_strategy.py runs the real templated doctor command and renders the skill, references and agent for claude | `rules/78-strategy.md`, `skills/map-strategy`, `agents/strategy-planner.md`, `permissions.toml` |
+| sensor | test | `skills/map-strategy/scripts/tests/run.sh` | strategy-facts.sh and render-strategy.py against hermetic goldens: read-only calls only, every map refusal, the HTML safety and layout determinism rows, saving confined to strategy.dir from the config, versions and file modes, the render fixture's keys bridged to a facts golden, inlined core blocks identical | `skills/map-strategy` |
 | sensor | doctor | `strategy-config` | the strategy.* config is valid (lib/check-config.sh): strategy.dir not blank, strategy.max_options an integer from 2 to 4 | `rules/78-strategy.md` |
 | sensor | doctor | `strategy-skills` | the map-strategy skill and the strategy-planner agent are rendered (claude) | `skills/map-strategy` |
 | sensor | lint | `yields` | the rule's repository sentence, the skill's Step 0 paragraph and the agent's baseline sentence | `rules/78-strategy.md`, `skills/map-strategy`, `agents/strategy-planner.md` |
@@ -274,7 +287,7 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 | sensor | lint | `agent-tools` | the read-only agent sets no permissionMode, lists no write tools and takes the plan model policy | `agents/strategy-planner.md` |
 | sensor | lint | `permissions-vs-guard` | no allow rule shadows a guard ask or deny | `permissions.toml` |
 
-**Not covered:** The strategy rule (rules/78-strategy.md) has no guard section in v1; band 78 is reserved and holds the rule only. Sensed: the rule text, the skill's Step 0 line, its two yes gates and its printed-not-run hand-off, the agent's four read-only tools and baseline sentence, and the permission prefixes (tests/run.sh: none is asked or denied by a core + strategy guard, harness repo init --write still asks, the renderer compiles); the strategy.* config (doctor strategy-config, lib/check-config.sh, tests/unit/test_strategy.py runs the real templated command); the facts script and the renderer against hermetic goldens, every map refusal (an uncovered criterion, a cycle, an untested low-confidence assumption, a next_skill outside the facts, not exactly one recommended option, a date, Priority or Rank key or a calendar date, a closing keyword with --check), the HTML safety and layout determinism rows and the fixture-to-facts bridge (skills/map-strategy/scripts/tests/run.sh); the rendered skill and agent (doctor strategy-skills). Sensed elsewhere: opening a PR/MR (github 60, gitlab 50), pushing to a default branch (30-git) and closing keywords (40/41). Guide-only in v1: that the planner never invents goals, users or metrics, that the agent treats the recommended option as a proposal rather than a choice, that it waits for an explicit yes before saving, before --to-repo and before --publish (a yes to one is not a yes to another), and that it never runs the hand-off commands it prints; whether a map is good stays human judgement (the user reviews the preview and strategy.html).
+**Not covered:** The strategy rule (rules/78-strategy.md) has no guard section in v1; band 78 is reserved and holds the rule only. Sensed: the rule text, the skill's Step 0 line, its two yes gates (each in its own bullet, a mutant without one fails) and its printed-not-run hand-off, that the agent lists exactly Read, Grep, Glob and Bash and carries the baseline sentence, and the permission prefixes (tests/run.sh: each passes a live core + strategy guard, a missing guard or one that exits non-zero fails the row, harness repo init --write still asks, the renderer compiles); save confinement (the renderer reads strategy.dir from the rendered config itself, refuses a --store that is not strategy.dir, a relative or blank strategy.dir, symlinked map files, and an --out-dir outside the temp directory, of another user or holding a symlink, so the allow-listed renderer cannot write into a checkout); the strategy.* config (doctor strategy-config, lib/check-config.sh, tests/unit/test_strategy.py runs the real templated command); the facts script and the renderer against hermetic goldens, every map refusal (an uncovered criterion, a cycle, an untested low-confidence assumption or one its own test step relies on, an Object.prototype id, a next_skill outside the facts, not exactly one recommended option, a date, Priority or Rank key or a calendar date, a closing keyword with --check), the HTML safety rows (the CSP with the viewer script's sha256, base-uri and form-action, the viewer scan, svg() attribute allow-list and prototype-free index maps) and layout determinism rows and the fixture-to-facts bridge (skills/map-strategy/scripts/tests/run.sh); the rendered skill and agent (doctor strategy-skills). Sensed elsewhere: opening a PR/MR (github 60, gitlab 50), pushing to a default branch (30-git) and closing keywords (40/41). Guide-only in v1: that the planner only inspects (its Bash is not restricted by a tool list; it is read-only by instruction), that it never invents goals, users or metrics, that the agent treats the recommended option as a proposal rather than a choice, that it waits for an explicit yes before saving, before --to-repo and before --publish (a yes to one is not a yes to another), and that it never runs the hand-off commands it prints; whether a map is good stays human judgement (the user reviews the preview and strategy.html).
 
 ## Uninstall
 

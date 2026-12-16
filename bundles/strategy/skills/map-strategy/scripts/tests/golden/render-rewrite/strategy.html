@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-DiWbVStVeAFKDQWBYiBzcK8AOHE6HohdKuOMUIRM8ag='; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -614,7 +614,7 @@ button { font: inherit; color: inherit; }
   var nodeDecorators = [];
   var globalTools = [];
   var detailSections = [];
-  var printRenderers = {};
+  var printRenderers = Object.create(null);
 
   /* ------------------------------------------------------------ DOM helpers */
   function el(tag, cls, text) {
@@ -624,9 +624,17 @@ button { font: inherit; color: inherit; }
     return e;
   }
 
+  // the only attribute names svg() sets: no event handler (on*), no href, src or xlink:href, so no
+  // map text can become a link or a script (cases-render.sh pins this list)
+  var SVG_ATTRS = ["aria-label", "class", "cx", "cy", "d", "data-from", "data-id", "data-to", "height", "r",
+    "role", "rx", "ry", "tabindex", "transform", "width", "x", "y"];
+
   function svg(tag, attrs) {
     var e = document.createElementNS(SVG_NS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, String(attrs[k])); });
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (SVG_ATTRS.indexOf(k) < 0) { throw new Error("svg(): attribute " + k + " is not in SVG_ATTRS"); }
+      e.setAttribute(k, String(attrs[k]));
+    });
     return e;
   }
 
@@ -652,7 +660,7 @@ button { font: inherit; color: inherit; }
   /* ------------------------------------------------------------ browser storage (localStorage only)
      Every line that touches localStorage is a one-line try block (cases-render.sh checks it):
      storage may be disabled for file:// pages, and then the values live in `memory`. */
-  var memory = {};
+  var memory = Object.create(null);
   var storageOk = false;
 
   function storeKey(name) { return STORE_PREFIX + ctx.model.slug + ":" + name; }
@@ -687,14 +695,16 @@ button { font: inherit; color: inherit; }
     return m;
   }
 
-  // entries by id: {id, kind, item, phase?, label, title}; plus reverse links
+  // entries by id: {id, kind, item, phase?, label, title}; plus reverse links. Every map keyed by an id
+  // is made with Object.create(null), so an id such as constructor or toString never reads a prototype
+  // member (the renderer refuses those ids too; cases-render.sh checks every index map here)
   function buildIndex(m) {
-    var byId = {};
-    var coveredBy = {};
-    var reliedBy = {};
-    var dependents = {};
-    var risksByStep = {};
-    var assumptions = {};
+    var byId = Object.create(null);
+    var coveredBy = Object.create(null);
+    var reliedBy = Object.create(null);
+    var dependents = Object.create(null);
+    var risksByStep = Object.create(null);
+    var assumptions = Object.create(null);
     byId._goal = {id: "_goal", kind: "goal", item: m, label: "Goal", title: m.goal};
     m.phases.forEach(function (ph) {
       byId[ph.id] = {id: ph.id, kind: "phase", item: ph, label: ph.id + " · " + ph.horizon, title: ph.title};
@@ -711,7 +721,7 @@ button { font: inherit; color: inherit; }
     });
     m.assumptions.forEach(function (a) { assumptions[a.id] = a; });
     m.risks.forEach(function (r) { (risksByStep[r.step] = risksByStep[r.step] || []).push(r); });
-    var critical = {};
+    var critical = Object.create(null);
     m.layout.critical_path.forEach(function (id) { critical[id] = true; });
     return {byId: byId, coveredBy: coveredBy, reliedBy: reliedBy, dependents: dependents,
       risksByStep: risksByStep, assumptions: assumptions, critical: critical};
@@ -937,13 +947,13 @@ button { font: inherit; color: inherit; }
   });
 
   /* ------------------------------------------------------------ step status (todo / doing / done) */
-  var statuses = {};  // step id -> "doing" | "done"; "todo" is the default and is not kept
+  var statuses = Object.create(null);  // step id -> "doing" | "done"; "todo" is the default and is not kept
 
   function loadStatuses() {
     var raw = storeGet("status");
     var parsed = {};
     try { parsed = JSON.parse(raw || "{}"); } catch (e) { parsed = {}; }
-    statuses = {};
+    statuses = Object.create(null);
     if (!parsed || typeof parsed !== "object") { return; }
     Object.keys(parsed).forEach(function (id) {
       var entry = ctx.index.byId[id];
@@ -1174,7 +1184,7 @@ button { font: inherit; color: inherit; }
       "aria-label": "Path map: drag to pan, wheel or + and - to zoom, 0 to reset, arrow keys to pan"});
     var world = svg("g", {"class": "sm-world"});
     canvas.appendChild(world);
-    var byId = {};
+    var byId = Object.create(null);
     lay.nodes.forEach(function (n) { byId[n.id] = n; });
     var edgeLayer = svg("g", {"class": "sm-edges"});
     var nodeLayer = svg("g", {"class": "sm-nodes"});

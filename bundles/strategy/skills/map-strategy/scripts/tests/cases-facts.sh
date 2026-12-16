@@ -23,6 +23,11 @@ mkdir -p "$HOME/strategy/broken" "$HOME/strategy/two-values"
 printf '%s\n' '{"goal": "half written' > "$HOME/strategy/broken/strategy.json"
 printf '%s\n' '{"goal": "a"} {"goal": "b"}' > "$HOME/strategy/two-values/strategy.json"
 : > "$HOME/strategy/alpha/strategy.vX.json"
+# version files the renderer would not read: a leading zero, a zero (latest_version stays 10)
+: > "$HOME/strategy/alpha/strategy.v011.json"; : > "$HOME/strategy/alpha/strategy.v0.json"
+# a map directory whose name is not a slug (the renderer can never write it): left out, counted in problems
+mkdir -p "$HOME/strategy/Not_A_Slug"
+cp "$FX/maps/beta/strategy.json" "$HOME/strategy/Not_A_Slug/strategy.json"
 maps_before=$(tree_sum "$HOME")
 for r in plain owns; do
   mkdir -p "$tmp/repos/$r"
@@ -103,6 +108,10 @@ done
 body "$here/golden/facts-plain.txt" | jq -e '(.maps[] | select(.slug == "injected") | .goal | contains("</script><script>alert(1)</script>") and contains("\"quoted\""))
   and (.lessons.entries[] | select(.id == "strategy-001") | .lesson | contains("</script>"))' >/dev/null
 ok $? "strategy-facts: injected quotes and </script> survive as data"
+body "$here/golden/facts-plain.txt" | jq -e '(.maps | map(.slug) | index("Not_A_Slug") == null)
+  and (.maps[] | select(.slug == "alpha") | .latest_version) == 10
+  and any(.problems[]; startswith("1 map directory in ") and contains("the name is not a slug"))' >/dev/null
+ok $? "strategy-facts: a non-slug map directory is left out and counted, strategy.v011.json and v0 are no versions (alpha stays 10)"
 bash -n "$F"; ok $? "bash -n strategy-facts.sh"
 keys='["agents","config","lessons","maps","next_skills","problems","publish","repo","schema","skills","skills_source","version"]'
 for g in "$here"/golden/facts-*.txt; do

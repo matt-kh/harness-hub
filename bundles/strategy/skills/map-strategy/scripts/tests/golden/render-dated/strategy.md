@@ -45,17 +45,17 @@ Layers run left to right: goal, phases, steps by dependency, success criteria. T
 
 ```mermaid
 flowchart LR
-  _goal["Goal: Let finance export invoices as CSV"]
-  P1["P1 Ship the export (now)"]
-  S1["S1 Ticket the export"]
-  S2["S2 Build the button"]
-  SC1["SC1 A month's invoices download as one CSV"]
-  _goal --> P1
-  P1 --> S1
-  S1 ==> S2
-  S2 -.-> SC1
+  n__5Fgoal["Goal: Let finance export invoices as CSV"]
+  n_P1["P1 Ship the export (now)"]
+  n_S1["S1 Ticket the export"]
+  n_S2["S2 Build the button"]
+  n_SC1["SC1 A month's invoices download as one CSV"]
+  n__5Fgoal --> n_P1
+  n_P1 --> n_S1
+  n_S1 ==> n_S2
+  n_S2 -.-> n_SC1
   classDef critical stroke-width:3px
-  class S1,S2 critical
+  class n_S1,n_S2 critical
 ```
 
 Critical path: S1 → S2

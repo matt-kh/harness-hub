@@ -24,7 +24,9 @@
 #                    repo_owns true when the repository's .harness.toml owns strategy/skills/map-strategy
 #                    or the domain strategy (the inlined hrepo block, same rule as `harness repo owns`)
 #   maps             [{slug, latest_version, goal}] for every <strategy.dir>/<slug>/strategy.json, by
-#                    slug: latest_version is the highest N of strategy.v<N>.json (1 when there is none),
+#                    slug (a directory whose name is not a slug [a-z0-9][a-z0-9-]{0,62} is left out and
+#                    counted in problems): latest_version is the highest N of strategy.v<N>.json, N
+#                    from 1 to 999999 without leading zeros as the renderer reads it (1 when there is none),
 #                    goal is .goal (a string, or .goal.statement) whitespace-collapsed, at most 300
 #                    chars, data. A strategy.json that is not a readable JSON object is left out and
 #                    named in problems. A listing only: no map is opened beyond its goal
@@ -275,12 +277,19 @@ if [ -n "$root" ]; then
 fi
 
 # --- maps: <dir>/<slug>/strategy.json, a listing only
-maps=""
+maps=""; notslug=0
+is_slug() {  # NAME -> rc 0 for [a-z0-9][a-z0-9-]{0,62}, the renderer's SLUG_RE (LC_ALL=C ranges)
+  [ "${#1}" -ge 1 ] && [ "${#1}" -le 63 ] || return 1
+  case "$1" in [a-z0-9]*) ;; *) return 1 ;; esac
+  case "$1" in *[!a-z0-9-]*) return 1 ;; esac
+  return 0
+}
 if [ -d "$sdir" ]; then
   for d in "$sdir"/*/; do
     [ -d "$d" ] || continue
     d=${d%/}; slug=${d##*/}
     [ -f "$d/strategy.json" ] || continue
+    if ! is_slug "$slug"; then notslug=$((notslug + 1)); continue; fi
     g=$(jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0]
           | (if (.goal | type) == "string" then .goal elif (.goal | type) == "object" then (.goal.statement // "" | strings) else "" end)
         else error("not one object") end' "$d/strategy.json" 2>/dev/null) || g=""
@@ -292,7 +301,7 @@ if [ -d "$sdir" ]; then
     for f in "$d"/strategy.v*.json; do
       [ -f "$f" ] || continue
       n=${f##*/strategy.v}; n=${n%.json}
-      case "$n" in ''|*[!0-9]*) continue ;; esac
+      case "$n" in ''|*[!0-9]*|0*) continue ;; esac   # the renderer's VERSION_FILE_RE: [1-9][0-9]{0,5}
       [ "${#n}" -le 6 ] || continue
       [ "$((10#$n))" -le "$v" ] || v=$((10#$n))
     done
@@ -301,6 +310,7 @@ if [ -d "$sdir" ]; then
         | if length > 300 then .[:297] + "..." else . end)}')$nl"
   done
 fi
+[ "$notslug" -eq 0 ] || prob "$notslug map director$([ "$notslug" -eq 1 ] && echo y || echo ies) in $sdir left out: the name is not a slug ([a-z0-9][a-z0-9-]{0,62}); rename it to a slug or move it out of strategy.dir"
 
 # --- lessons
 ldir=$(hcfg lessons.dir "")

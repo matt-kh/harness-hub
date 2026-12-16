@@ -66,30 +66,30 @@ Layers run left to right: goal, phases, steps by dependency, success criteria. T
 
 ```mermaid
 flowchart LR
-  _goal["Goal: Cut the time a new team needs to deploy its first s..."]
-  P1["P1 Prove the template (now)"]
-  P2["P2 Build and adopt (next)"]
-  S1["S1 Spike: interview two new teams"]
-  S2["S2 Write the PRD"]
-  S3["S3 Plan the epic"]
-  S4["S4 Build the template"]
-  S5["S5 Onboard a pilot team"]
-  SC1["SC1 A team deploys its first service without a ticket"]
-  SC2["SC2 The onboarding steps are documented in one place"]
-  SC3["SC3 Template repositories pass the standard checks"]
-  _goal --> P1
-  _goal --> P2
-  P1 --> S1
-  S1 ==> S2
-  S2 ==> S3
-  S2 -.-> SC2
-  S3 ==> S4
-  S4 ==> S5
-  S4 -.-> SC1
-  S4 -.-> SC3
-  S5 -.-> SC1
+  n__5Fgoal["Goal: Cut the time a new team needs to deploy its first s..."]
+  n_P1["P1 Prove the template (now)"]
+  n_P2["P2 Build and adopt (next)"]
+  n_S1["S1 Spike: interview two new teams"]
+  n_S2["S2 Write the PRD"]
+  n_S3["S3 Plan the epic"]
+  n_S4["S4 Build the template"]
+  n_S5["S5 Onboard a pilot team"]
+  n_SC1["SC1 A team deploys its first service without a ticket"]
+  n_SC2["SC2 The onboarding steps are documented in one place"]
+  n_SC3["SC3 Template repositories pass the standard checks"]
+  n__5Fgoal --> n_P1
+  n__5Fgoal --> n_P2
+  n_P1 --> n_S1
+  n_S1 ==> n_S2
+  n_S2 ==> n_S3
+  n_S2 -.-> n_SC2
+  n_S3 ==> n_S4
+  n_S4 ==> n_S5
+  n_S4 -.-> n_SC1
+  n_S4 -.-> n_SC3
+  n_S5 -.-> n_SC1
   classDef critical stroke-width:3px
-  class S1,S2,S3,S4,S5 critical
+  class n_S1,n_S2,n_S3,n_S4,n_S5 critical
 ```
 
 Critical path: S1 → S2 → S3 → S4 → S5

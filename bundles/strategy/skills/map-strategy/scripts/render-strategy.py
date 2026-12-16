@@ -2,7 +2,7 @@
 """Validate a strategy map deterministically against the strategy facts and render it.
 
 Usage: render-strategy.py --facts facts.json --model map.json [--check] [--date YYYY-MM-DD]
-                          [--out-dir DIR] [--save --store STORE --slug SLUG]
+                          [--out-dir DIR] [--save --slug SLUG [--store STORE]]
 (DIR must be under the system temp directory; anything else exits 2 and writes nothing)
 
 facts.json   the output of strategy-facts.sh ("schema": "strategy_facts", "version": 1); the
@@ -13,7 +13,7 @@ map.json     the map the planner wrote (references/strategy-model.md, "schema": 
              steps on the now / next / later horizons, risks, decisions for the human, sources
              and open questions
 
-Writes (into DIR with --out-dir, into STORE/SLUG/ with --save; --check alone writes nothing):
+Writes (into DIR with --out-dir, into STRATEGY_DIR/SLUG/ with --save; --check alone writes nothing):
   strategy.json      the normalised map: keys sorted, defaults filled (a step's horizon is its
                      phase's, missing lists are []), id lists sorted, 2-space indent, plus the
                      renderer's `layout` (the path map: layered nodes on an integer grid, edges and
@@ -25,14 +25,23 @@ Writes (into DIR with --out-dir, into STORE/SLUG/ with --save; --check alone wri
                      risks, assumptions, decisions for the human, open questions, sources and the
                      Hand-off table of now-horizon steps (commands printed, never run)
   strategy.html      the same normalised map as one self-contained offline page: a CSP meta
-                     first in <head> (no network, inline style and script only), the viewer's
-                     scripts/viewer/viewer.css and viewer.js inlined, the map in a JSON block
-                     with <, >, &, U+2028 and U+2029 escaped; the viewer draws the path map
+                     first in <head> (no network, inline style, and only the inlined viewer
+                     script by its sha256), the viewer's scripts/viewer/viewer.css and viewer.js
+                     inlined, the map in a JSON block with <, >, &, U+2028 and U+2029 escaped; the
+                     viewer draws the path map
   strategy.vN.json   --save only: a copy of strategy.json, N one above the highest kept version;
                      a version file is never overwritten
+Every file is written through a temporary file and a rename, with mode 0644 less the umask.
 
---save writes only below realpath(STORE)/SLUG/: SLUG is [a-z0-9][a-z0-9-]{0,62} and equals
-map.slug, a symlinked SLUG directory or a written file that resolves outside it exits 2.
+--save writes only below STRATEGY_DIR/SLUG/. STRATEGY_DIR is strategy.dir read by the renderer
+itself from the rendered config (HARNESS_CONFIG_JSON, default
+${HARNESS_HOME:-~/harness-hub}/build/config.json; the default ~/.local/state/harness/strategy
+when the file or the key is missing, as strategy-facts.sh does), ~ expanded, resolved with
+realpath; a non-string, blank or relative strategy.dir exits 2. --store, when given, must
+resolve to the same directory (else exit 2): the command line cannot move the store. SLUG is
+[a-z0-9][a-z0-9-]{0,62} and equals map.slug; a symlinked SLUG directory or a written file that
+resolves outside it exits 2. --out-dir refuses a directory owned by another user and a map file
+in it that is a symlink (exit 2).
 --date is the only way a date reaches the output (a "Drafted" line in strategy.md and in
 strategy.html); without it no file carries a date or a timestamp. A viewer file that contains a
 closing script or style tag or an HTML comment opener exits 2 and nothing is written.
@@ -41,18 +50,23 @@ Refused (exit 1, every line prefixed `strategy:`, nothing written): facts that a
 strategy_facts 1 or whose config.max_options / next_skills are malformed; a map that is not
 strategy_model 1, or carries a layout that differs from the one the renderer computes, a Priority, Rank, due, deadline,
 milestone or date key at any depth, a date in any text, or the wrong shape; duplicate ids (ids
-are unique across the whole map); an unknown or self dependency, a dependency cycle; a covers,
-relies_on, test or risk step that names no such id; a success criterion no step covers; a
-low-confidence assumption that a step relies on without a test step that comes before (is a
-transitive dependency of) every step relying on it; a next_skill not in facts.next_skills; not
+are unique across the whole map) or an id that is an Object.prototype name (constructor,
+toString, ...); an unknown or self dependency, a dependency cycle; a covers, relies_on, test or
+risk step that names no such id; a success criterion no step covers; a low-confidence
+assumption that a step relies on without a test step that comes before (is a transitive
+dependency of) every step relying on it, or whose test step relies on it itself; a next_skill
+not in facts.next_skills; not
 exactly one recommended option; fewer than 2 or more than config.max_options options; with
 --check, a closing keyword in the map's text. Without --check a closing keyword is rewritten to
 the bare reference and reported on stderr and in the Notes. @mentions are written as code.
-The renderer reads two files and its two viewer files and writes at most four; it runs no command.
+The renderer reads two files, its two viewer files and (with --save) the rendered config, and writes at
+most four; it runs no command.
 """
 import argparse
+import base64
 import datetime
 import fractions
+import hashlib
 import html
 import json
 import os
@@ -187,7 +201,16 @@ MAX_OPTIONS = (2, 4)   # the bounds of strategy.max_options (defaults.toml, chec
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,39}$")
 DATE_ARG_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-VERSION_FILE_RE = re.compile(r"^strategy\.v([1-9][0-9]*)\.json$")
+# strategy.v<N>.json: N from 1 to 999999 without leading zeros, the same rule as strategy-facts.sh
+VERSION_FILE_RE = re.compile(r"^strategy\.v([1-9][0-9]{0,5})\.json$")
+VERSION_MAX = 999999
+VERSION_RETRIES = 50   # a version file created by a concurrent save: try the next N, this many times
+# the default of strategy.dir (defaults.toml), used when the rendered config or the key is missing
+DEFAULT_STRATEGY_DIR = "~/.local/state/harness/strategy"
+# ids that name an Object.prototype member: the viewer indexes maps by id, so they are refused
+PROTO_NAMES = ("__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+               "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString",
+               "toString", "valueOf")
 # keys that name a human decision or a calendar (rule 78-strategy), compared lower-case without _ - and spaces
 FORBIDDEN_KEYS = ("priority", "rank", "due", "duedate", "deadline", "date", "dates", "milestone",
                   "fixversion", "fixversions", "eta", "targetdate", "startdate", "enddate")
@@ -195,16 +218,25 @@ FORBIDDEN_KEYS = ("priority", "rank", "due", "duedate", "deadline", "date", "dat
 # (the normalised strategy.json read back) passes and is recomputed, anything else is refused
 RENDERER_KEYS = ("layout",)
 RULE78 = ("rule 78-strategy: horizons are now, next and later; dates, Priority and Rank stay human decisions")
-_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
-          r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
-# a calendar date in text: ISO and numeric forms, a month with a day or a year, a quarter or half with a year
+# month names in any case, except the lower-case modal verb "may" ("step 1 may fail" is no date)
+_MONTH = (r"(?:(?i:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?"
+          r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)|M(?i:ay))\.?")
+_YEAR = r"(?:19|20)\d{2}"   # a plausible year: a bare four-digit number is no year (8000-80, RFC 2119-01)
+# a calendar date in text: ISO and numeric forms, a year-month, a month with a day or a year, a quarter
+# or half with a year (Q3 2027, Q3 FY27, 2027-Q3, FY2027 Q3), and "by / before / until / end of Q3"
 DATE_RE = re.compile(
     r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{4}/\d{1,2}/\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b"
-    r"|\b\d{4}-\d{2}\b(?!-?\d)|\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH
-    + r"(?![a-z])|\b" + _MONTH + r",?\s+\d{4}\b|\b[QH][1-4]\s*(?:FY\s*)?(?:'\d{2}|\d{4})\b|\b(?:FY\s*)?\d{4}\s*-?\s*[QH][1-4]\b")
-# strategy.html: the first element of <head>; the page loads nothing (default-src 'none') and runs only
-# its own inline style and script (no network, no form, no frame); cases-render.sh pins this string
-CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    r"|\b" + _YEAR + r"-(?:0[1-9]|1[0-2])\b(?!-?\d)"
+    r"|\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH + r"(?![A-Za-z])"
+    r"|\b" + _MONTH + r",?\s+\d{4}\b"
+    r"|\b[QH][1-4]\s*(?:FY\s*(?:\d{2}|" + _YEAR + r")|'\d{2}|" + _YEAR + r")\b"
+    r"|\bFY\s*" + _YEAR + r"\s*-?\s*[QH][1-4]\b|\b" + _YEAR + r"-?[QH][1-4]\b"
+    r"|\b(?i:by|before|until|end\s+of)\s+(?:the\s+)?(?:(?i:end)\s+of\s+)?Q[1-4]\b")
+# strategy.html: the first element of <head>; the page loads nothing (default-src 'none'), runs only the
+# inlined viewer script (its sha256, computed by csp()), keeps its inline style, sets no <base> and
+# submits no form; cases-render.sh recomputes the hash and pins the rest of this string
+CSP_TEMPLATE = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-%s'; base-uri 'none'; "
+                "form-action 'none'")
 VIEWER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer")
 VIEWER_FILES = ("viewer.css", "viewer.js")
 # text that would end the inline <style> or <script> early or switch the HTML parser's script state
@@ -274,6 +306,8 @@ def load(path: str, what: str) -> Any:
         die("cannot read the %s %s: %s" % (what, path, exc.strerror))
     except ValueError as exc:
         die("the %s %s is not JSON: %s" % (what, path, exc))
+    except RecursionError:
+        die("the %s %s nests too deeply to read; a %s is a flat object of lists" % (what, path, what))
     return None
 
 
@@ -385,6 +419,9 @@ def check_ids(model: Dict[str, Any]) -> List[str]:
         if not ID_RE.match(i):
             problems.append("%s: %s is not an id; write a letter then letters, digits or _.- (at most 40)"
                             % (where, json.dumps(i)))
+        elif i in PROTO_NAMES:
+            problems.append("%s: %s is a reserved name (an Object.prototype member the page's viewer would "
+                            "confuse with its own); rename it, e.g. %s1" % (where, json.dumps(i), i[:1].upper()))
         elif i in seen:
             problems.append("%s: duplicate id %s (also %s); ids are unique across the map, rename one"
                             % (where, json.dumps(i), seen[i]))
@@ -400,47 +437,42 @@ def check_ids(model: Dict[str, Any]) -> List[str]:
 
 
 def find_cycle(deps: Dict[str, List[str]], order: List[str]) -> Optional[List[str]]:
-    """One dependency cycle as a list of ids (first id repeated at the end), or None; deterministic."""
+    """One dependency cycle as a list of ids (first id repeated at the end), or None; deterministic.
+    An explicit stack instead of recursion, so a chain of any length never hits the recursion limit."""
     state: Dict[str, int] = {}
-    stack: List[str] = []
-
-    def visit(n: str) -> Optional[List[str]]:
-        state[n] = 1
-        stack.append(n)
-        for d in deps[n]:
-            if state.get(d) == 1:
-                return stack[stack.index(d):] + [d]
-            if d not in state:
-                found = visit(d)
-                if found:
-                    return found
-        stack.pop()
-        state[n] = 2
-        return None
-
-    for n in order:
-        if n not in state:
-            found = visit(n)
-            if found:
-                return found
+    for root in order:
+        if root in state:
+            continue
+        state[root] = 1
+        path: List[str] = [root]
+        nxt: List[int] = [0]   # per path entry: the index of the next dependency to visit
+        while path:
+            n = path[-1]
+            if nxt[-1] < len(deps[n]):
+                d = deps[n][nxt[-1]]
+                nxt[-1] += 1
+                if state.get(d) == 1:
+                    return path[path.index(d):] + [d]
+                if d not in state:
+                    state[d] = 1
+                    path.append(d)
+                    nxt.append(0)
+            else:
+                state[n] = 2
+                path.pop()
+                nxt.pop()
     return None
 
 
 def ancestors(deps: Dict[str, List[str]], order: List[str]) -> Dict[str, Set[str]]:
-    """Every step's transitive dependencies (the graph is acyclic here)."""
+    """Every step's transitive dependencies (the graph is acyclic here), in dependency order: no recursion."""
     memo: Dict[str, Set[str]] = {}
-
-    def anc(n: str) -> Set[str]:
-        if n not in memo:
-            out: Set[str] = set()
-            for d in deps[n]:
-                out.add(d)
-                out |= anc(d)
-            memo[n] = out
-        return memo[n]
-
-    for n in order:
-        anc(n)
+    for n in topo_order(order, deps):
+        out: Set[str] = set()
+        for d in deps[n]:
+            out.add(d)
+            out |= memo[d]
+        memo[n] = out
     return memo
 
 
@@ -501,6 +533,11 @@ def check_graph(model: Dict[str, Any], facts: Dict[str, Any]) -> List[str]:
                             "tests it; add a spike step, name it in test and make the relying steps depend on it"
                             % (n, a["id"], ", ".join(relying)))
             continue
+        if t in relying:
+            problems.append("map.assumptions[%d].test: the test step %s relies on %s, the assumption it tests; the "
+                            "test step must not rely on the assumption it tests: drop %s from its relies_on, or name "
+                            "a separate spike step in test" % (n, t, a["id"], a["id"]))
+            relying = [s for s in relying if s != t]
         early = [s for s in relying if t not in anc[s]]
         if early:
             problems.append("map.assumptions[%d].test: the test step %s does not come before %s, which rel%s on the "
@@ -715,13 +752,11 @@ def check_layout(model: Dict[str, Any], layout: Dict[str, Any]) -> List[str]:
 
 
 def mermaid_id(i: str) -> str:
-    """The node id as a Mermaid id: letters and digits kept, any other character as _XX (hex), and a
-    leading e escaped when the id would read as the keyword end; injective, so ids never merge (the
-    goal's _goal stays as it is: no planner id starts with _, nor does its Mermaid id but for _65nd)."""
-    if i == GOAL_ID:
-        return i   # the only id with a leading _; a planner id never starts with one once written
-    out = "".join(c if c.isascii() and c.isalnum() else "_%02X" % ord(c) for c in i)
-    return "_%02X%s" % (ord(out[0]), out[1:]) if out.lower() == "end" else out
+    """The node id as a Mermaid id: n_ then the id with letters and digits kept and any other character as
+    _XX (hex). The prefix keeps every id clear of Mermaid keywords (end, class, style, click, subgraph,
+    classDef, graph, ...); injective, since an _ in the output always starts an escape (the goal's _goal
+    becomes n__5Fgoal)."""
+    return "n_" + "".join(c if c.isascii() and c.isalnum() else "_%02X" % ord(c) for c in i)
 
 
 def mermaid_label(text: str) -> str:
@@ -864,10 +899,21 @@ def json_for_html(text: str) -> str:
     return text
 
 
+def script_text(viewer: Dict[str, str]) -> str:
+    """The exact text content of the page's inline viewer script (what the browser hashes for the CSP)."""
+    return "\n" + viewer["viewer.js"].rstrip("\n") + "\n"
+
+
+def csp(viewer: Dict[str, str]) -> str:
+    """The page's CSP: CSP_TEMPLATE with the base64 sha256 of the inline viewer script (byte-stable)."""
+    digest = hashlib.sha256(script_text(viewer).encode("utf-8")).digest()
+    return CSP_TEMPLATE % base64.b64encode(digest).decode("ascii")
+
+
 def render_html(result: Dict[str, Any], data: str, date: Optional[str], viewer: Dict[str, str]) -> str:
     """strategy.html: CSP first, the viewer inlined, the normalised map (DATA, strategy.json's text) as JSON."""
     lines = ["<!DOCTYPE html>", '<html lang="en">', "<head>",
-             '<meta http-equiv="Content-Security-Policy" content="%s">' % CSP,   # no " < > & in it: verbatim
+             '<meta http-equiv="Content-Security-Policy" content="%s">' % csp(viewer),   # no " < > & in it: verbatim
              '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">',
              '<meta name="referrer" content="no-referrer">',
              "<title>%s</title>" % html.escape("Strategy map: %s" % result["slug"]),
@@ -884,14 +930,22 @@ def render_html(result: Dict[str, Any], data: str, date: Optional[str], viewer: 
               "carries the same map as text.</p></noscript>", "</main>",
               '<aside class="sm-panel" id="sm-panel" aria-label="Details" hidden></aside>',
               '<script type="application/json" id="strategy-data">', json_for_html(data).rstrip("\n"), "</script>",
-              "<script>", viewer["viewer.js"].rstrip("\n"), "</script>", "</body>", "</html>", ""]
+              "<script>" + script_text(viewer) + "</script>", "</body>", "</html>", ""]
     return "\n".join(lines)
+
+
+def file_mode() -> int:
+    """0644 less the process umask: the mode of every file the renderer writes."""
+    mask = os.umask(0o022)
+    os.umask(mask)
+    return 0o644 & ~mask
 
 
 def write_file(path: str, text: str) -> None:
     """Write through a temporary file and a rename, so a symlink at PATH is replaced, never followed."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".strategy-")
     try:
+        os.fchmod(fd, file_mode())   # mkstemp creates 0600; the map files are 0644 less the umask
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
         os.replace(tmp, path)
@@ -901,43 +955,119 @@ def write_file(path: str, text: str) -> None:
         raise
 
 
-def plan_save(store: str, slug: str, names: List[str]) -> Tuple[Optional[str], str]:
-    """(error, target directory) for --save; nothing is created here."""
+def expand_home(path: str) -> str:
+    """A leading ~ or ~/ expanded from $HOME, as strategy-facts.sh does (no ~user form)."""
+    home = os.environ.get("HOME", "")
+    if path == "~":
+        return home
+    if path.startswith("~/"):
+        return home + "/" + path[2:]
+    return path
+
+
+def config_path() -> str:
+    """The rendered config the facts script reads: HARNESS_CONFIG_JSON, else <HARNESS_HOME>/build/config.json."""
+    hub = os.environ.get("HARNESS_HOME") or os.path.join(os.environ.get("HOME", ""), "harness-hub")
+    return os.environ.get("HARNESS_CONFIG_JSON") or os.path.join(hub, "build", "config.json")
+
+
+def strategy_dir() -> Tuple[Optional[str], str]:
+    """(error, realpath of strategy.dir) from the rendered config, read by the renderer itself so the command
+    line cannot point --save elsewhere. A missing or unreadable config or key gives the default, as in
+    strategy-facts.sh (the facts' config.dir is then the same directory)."""
+    cfg = config_path()
+    value: Any = None
+    try:
+        with open(cfg, encoding="utf-8") as fh:
+            conf = json.load(fh, parse_constant=_no_constant)
+        sect = conf.get("strategy") if isinstance(conf, dict) else None
+        value = sect.get("dir") if isinstance(sect, dict) else None
+    except (OSError, ValueError, RecursionError):
+        value = None
+    fix = "set strategy.dir in harness.toml to an absolute path or one starting with ~/, then harness apply and " \
+          "harness doctor"
+    if value is None or value is False or value == "":
+        value = DEFAULT_STRATEGY_DIR
+    if not isinstance(value, str) or not value.strip():
+        return "strategy.dir in %s is %s, not a directory path; %s" % (cfg, json.dumps(value), fix), ""
+    path = expand_home(value)
+    if not os.path.isabs(path):
+        return ("strategy.dir in %s is %s, a relative path (it would resolve against the current directory, a "
+                "checkout perhaps); %s" % (cfg, json.dumps(value), fix)), ""
+    return None, os.path.realpath(path)
+
+
+def plan_save(root: str, store: Optional[str], slug: str, names: List[str]) -> Tuple[Optional[str], str]:
+    """(error, target directory) for --save below ROOT (the resolved strategy.dir); nothing is created here."""
+    if store is not None and os.path.realpath(expand_home(store)) != root:
+        return ("--store %s is not strategy.dir %s (from %s); --save writes only into strategy.dir: drop --store, "
+                "or change strategy.dir in harness.toml and run harness apply" % (store, root, config_path())), ""
     if not SLUG_RE.match(slug):
         return ("--slug %s is not a slug; pass lower-case letters, digits and dashes (at most 63, starting with a "
                 "letter or digit)" % json.dumps(slug)), ""
-    root = os.path.realpath(os.path.expanduser(store))
     target = os.path.join(root, slug)
     if os.path.islink(target):
-        return ("%s is a symlink; the map directory must be a real directory under the store %s: remove the link "
-                "or pass another --store" % (target, root)), ""
+        return ("%s is a symlink; the map directory must be a real directory under strategy.dir %s: remove the "
+                "link" % (target, root)), ""
     if os.path.exists(target) and not os.path.isdir(target):
         return "%s exists and is not a directory; move it away or pass another --slug" % target, ""
     if os.path.commonpath([root, os.path.realpath(target)]) != root:
-        return "%s resolves outside the store %s; pass another --store" % (target, root), ""
+        return "%s resolves outside strategy.dir %s; remove what redirects it" % (target, root), ""
     for name in names:
         p = os.path.join(target, name)
         if os.path.islink(p) or (os.path.exists(p) and os.path.dirname(os.path.realpath(p)) != target):
-            return ("%s is a symlink, so the write would leave the store %s; remove the link (the map files are "
+            return ("%s is a symlink, so the write would leave strategy.dir %s; remove the link (the map files are "
                     "regular files)" % (p, root)), ""
         if os.path.exists(p) and not os.path.isfile(p):
             return "%s exists and is not a file; move it away" % p, ""
     return None, target
 
 
+def plan_out_dir(out_dir: str, names: List[str]) -> Optional[str]:
+    """An error for an --out-dir owned by another user or holding a map file that is a symlink; None if fine."""
+    if os.path.lexists(out_dir):
+        if not os.path.isdir(out_dir):
+            return "--out-dir %s exists and is not a directory; pass a fresh scratch directory" % out_dir
+        getuid = getattr(os, "getuid", None)
+        if getuid is not None and os.stat(out_dir).st_uid != getuid():
+            return ("--out-dir %s is owned by another user; pass a scratch directory you made "
+                    "(SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % out_dir)
+        for name in names:
+            p = os.path.join(out_dir, name)
+            if os.path.islink(p):
+                return ("%s is a symlink; the renderer never writes through one: remove it or pass a fresh scratch "
+                        "directory" % p)
+            if os.path.exists(p) and not os.path.isfile(p):
+                return "%s exists and is not a file; pass a fresh scratch directory" % p
+    return None
+
+
 def save(target: str, files: Dict[str, str]) -> str:
-    """Write the files into TARGET and keep the JSON as strategy.v<N>.json; returns the version file's path."""
+    """Write the files into TARGET and keep the JSON as strategy.v<N>.json; returns the version file's path.
+    A version file that appears meanwhile (a concurrent save) moves N up, VERSION_RETRIES times at most."""
     os.makedirs(target, exist_ok=True)
     for name, text in files.items():
         write_file(os.path.join(target, name), text)
     have = [int(m.group(1)) for m in (VERSION_FILE_RE.match(f) for f in os.listdir(target)) if m]
     n = max(have) + 1 if have else 1
-    vpath = os.path.join(target, "strategy.v%d.json" % n)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(vpath, flags, 0o644)   # O_EXCL: a version file is never overwritten
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(files["strategy.json"])
-    return vpath
+    for _ in range(VERSION_RETRIES):
+        if n > VERSION_MAX:
+            break
+        vpath = os.path.join(target, "strategy.v%d.json" % n)
+        try:
+            fd = os.open(vpath, flags, 0o644)   # O_EXCL: a version file is never overwritten
+        except FileExistsError:
+            n += 1
+            continue
+        os.fchmod(fd, file_mode())
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(files["strategy.json"])
+        return vpath
+    print("strategy: no free strategy.v<N>.json in %s (N up to %d, %d tries); strategy.json, strategy.md and "
+          "strategy.html are saved, the version file is not: move old version files away and save again"
+          % (target, VERSION_MAX, VERSION_RETRIES), file=sys.stderr)
+    sys.exit(2)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -949,12 +1079,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--check", action="store_true",
                     help="refuse a closing keyword in the map's text instead of rewriting it; alone, write nothing")
     ap.add_argument("--date", help="YYYY-MM-DD: the only way a date reaches the output")
-    ap.add_argument("--save", action="store_true", help="write into STORE/SLUG/ and keep strategy.v<N>.json")
-    ap.add_argument("--store", help="the strategy directory (strategy.dir) for --save")
+    ap.add_argument("--save", action="store_true", help="write into strategy.dir/SLUG/ and keep strategy.v<N>.json "
+                    "(strategy.dir is read from the rendered config, never from the command line)")
+    ap.add_argument("--store", help="optional, for --save: must resolve to strategy.dir, else exit 2")
     ap.add_argument("--slug", help="the map's slug for --save (equals map.slug)")
     a = ap.parse_args(argv)
     if not (a.check or a.out_dir or a.save):
-        return usage("nothing to do; pass --check, --out-dir DIR or --save --store STORE --slug SLUG")
+        return usage("nothing to do; pass --check, --out-dir DIR or --save --slug SLUG")
     if a.date is not None:
         try:
             ok = bool(DATE_ARG_RE.match(a.date)) and bool(datetime.date.fromisoformat(a.date))
@@ -969,6 +1100,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             return usage("--out-dir %s is not under the system temp directory %s; pass a scratch directory "
                          "(SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % (a.out_dir, tmp_root))
     names = ["strategy.json", "strategy.md", "strategy.html"]
+    if a.out_dir:
+        err = plan_out_dir(a.out_dir, names)
+        if err:
+            return usage(err)
     viewer: Dict[str, str] = {}
     if a.out_dir or a.save:
         err, viewer = load_viewer()
@@ -976,9 +1111,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             return usage(err)
     target = ""
     if a.save:
-        if not a.store or not a.slug:
-            return usage("--save needs --store STORE (strategy.dir) and --slug SLUG")
-        err, target = plan_save(a.store, a.slug, names)
+        if not a.slug:
+            return usage("--save needs --slug SLUG (map.slug)")
+        err, root = strategy_dir()
+        if err:
+            return usage(err)
+        err, target = plan_save(root, a.store, a.slug, names)
         if err:
             return usage(err)
     elif a.store or a.slug:
@@ -986,7 +1124,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     facts = load(a.facts, "facts")
     model = load(a.model, "map")
     refuse(check_facts(facts, a.facts))
-    refuse(check_shape(model))
+    try:
+        shape = check_shape(model)
+    except RecursionError:
+        shape = ["map: nests too deeply to check; a map is a flat object of lists (references/strategy-model.md)"]
+    refuse(shape)
     refuse(check_ids(model))
     refuse(check_graph(model, facts))
     if a.save and a.slug != model["slug"]:
@@ -1011,8 +1153,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.out_dir:
         os.makedirs(a.out_dir, exist_ok=True)
         for name, text in files.items():
-            with open(os.path.join(a.out_dir, name), "w", encoding="utf-8") as fh:
-                fh.write(text)
+            write_file(os.path.join(a.out_dir, name), text)
         print(os.path.join(a.out_dir, "strategy.md"))
         print(os.path.join(a.out_dir, "strategy.html"))
     if a.save:

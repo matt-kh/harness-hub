@@ -61,10 +61,17 @@ susage() {
     echo "PASS render refuses $name (exit 2)"
   else echo "FAIL render refuses $name (exit $rc)"; sed 's/^/  /' "$tmp/susage-$name.err"; fail=1; fi
 }
-# smk JQ NAME [FILE]: a variant of FILE (default the minimal map) in the sandbox; prints its path
-smk() { jq "$1" "${3:-$SMIN}" > "$tmp/sv-$2.json"; printf '%s' "$tmp/sv-$2.json"; }
+# smk [--arg K V] JQ NAME [FILE]: a variant of FILE (default the minimal map) in the sandbox; prints its path
+smk() { if [ "$1" = --arg ]; then jq --arg "$2" "$3" "$4" "${6:-$SMIN}" > "$tmp/sv-$5.json"; printf '%s' "$tmp/sv-$5.json"
+  else jq "$1" "${3:-$SMIN}" > "$tmp/sv-$2.json"; printf '%s' "$tmp/sv-$2.json"; fi; }
 # sfx JQ NAME: a variant of the facts fixture; prints its path
 sfx() { jq "$1" "$SFACTS" > "$tmp/sf-$2.json"; printf '%s' "$tmp/sf-$2.json"; }
+# scfg DIR: a rendered config whose strategy.dir is DIR (the renderer reads --save's target from it); prints its path
+scfg_n=0
+scfg() { scfg_n=$((scfg_n + 1)); jq -n --arg d "$1" '{strategy: {dir: $d, max_options: 3}}' > "$tmp/cfg-$scfg_n.json"
+  printf '%s' "$tmp/cfg-$scfg_n.json"; }
+# ssave DIR ARGS...: the renderer with HARNESS_CONFIG_JSON naming strategy.dir DIR
+ssave() { local d=$1; shift; HARNESS_CONFIG_JSON="$(scfg "$d")" srender "$@"; }
 
 # ------------------------------------------------------------------ renders
 srun minimal  "$SMIN"
@@ -147,8 +154,8 @@ jq -e '[.layout.edges[] | select(.kind == "phase" and (.from == "P1" or .from ==
 ok $? "render: each phase's root steps hang off the phase"
 jq -e '[.layout.nodes[] | select(.kind == "criterion") | .layer] | unique == [5]' "$D/layout-disconnected/strategy.json" > /dev/null
 ok $? "render: the success criteria share the last layer"
-grep -qxF '  S9 ==> S13' "$D/layout-tie/strategy.md" && grep -qxF '  S10 --> S11' "$D/layout-tie/strategy.md" && grep -qxF '  S14 -.-> SC2' "$D/layout-tie/strategy.md" \
-  && grep -qxF '  class S9,S13,S14 critical' "$D/layout-tie/strategy.md" && grep -qxF '```mermaid' "$D/layout-tie/strategy.md"
+grep -qxF '  n_S9 ==> n_S13' "$D/layout-tie/strategy.md" && grep -qxF '  n_S10 --> n_S11' "$D/layout-tie/strategy.md" && grep -qxF '  n_S14 -.-> n_SC2' "$D/layout-tie/strategy.md" \
+  && grep -qxF '  class n_S9,n_S13,n_S14 critical' "$D/layout-tie/strategy.md" && grep -qxF '```mermaid' "$D/layout-tie/strategy.md"
 ok $? "render: the Mermaid fallback marks the critical edges thick, covers dotted, critical nodes classed"
 # determinism: shuffled keys and lists, two hash seeds
 cat > "$tmp/shuffle.py" <<'PY'
@@ -194,18 +201,21 @@ for m in full layout-tie layout-fanout; do
     && cmp -s "$tmp/srender/seed1-$m/strategy.md" "$tmp/srender/seed2-$m/strategy.md" && cmp -s "$D/$m/strategy.json" "$tmp/srender/seed1-$m/strategy.json"
   ok $? "render: $m renders to identical bytes under PYTHONHASHSEED 1 and 4242"
 done
-# Mermaid labels and ids: quotes, brackets, pipes, backticks and # stay inside one label; ids that are
-# not plain letters and digits, or read as the keyword end, are escaped
-SML=$(smk '.phases[0].steps[0].title = "Say \"hi\" [now] | a|b `code` #1 <b>&" | .phases[0].steps[0].id = "end" | .phases[0].steps[1].id = "S.2-x" | .phases[0].steps[1].depends_on = ["end"]' mlabel)
+# Mermaid labels and ids: quotes, brackets, pipes, backticks and # stay inside one label; every id is
+# prefixed n_ (never a bare keyword such as end, class or subgraph) and odd characters are escaped
+SML=$(smk '.phases[0].steps[0].title = "Say \"hi\" [now] | a|b `code` #1 <b>&" | .phases[0].steps[0].id = "end" | .phases[0].steps[1].id = "S.2-x" | .phases[0].steps[1].depends_on = ["end"] | .phases[0].id = "subgraph" | .options[0].id = "class" | .options[1].id = "click" | .end_state.success_criteria[0].id = "style" | .phases[0].steps[1].covers = ["style"]' mlabel)
 srender --facts "$SFACTS" --model "$SML" --out-dir "$tmp/srender/mlabel" --check > /dev/null 2>&1
 ok $? "render: a map with Mermaid-hostile labels and ids renders"
 ML="$tmp/srender/mlabel/strategy.md"
-grep -qxF '  _65nd["end Say #34;hi#34; [now] | a|b #96;code#96; #35;1 #60;b#62;#38;"]' "$ML" \
+grep -qxF '  n_end["end Say #34;hi#34; [now] | a|b #96;code#96; #35;1 #60;b#62;#38;"]' "$ML" \
   && [ "$(sed -n '/^```mermaid$/,/^```$/p' "$ML" | grep -c 'Say')" = 1 ] \
-  && [ "$(sed -n '/^```mermaid$/,/^```$/p' "$ML" | grep '^  [A-Za-z0-9_]*\[' | grep -vc '^  [A-Za-z0-9_]*\["[^"]*"\]$')" = 0 ] \
-  && grep -qxF '  S_2E2_2Dx["S.2-x Build the button"]' "$ML" && grep -qxF '  _65nd ==> S_2E2_2Dx' "$ML" \
+  && [ "$(sed -n '/^```mermaid$/,/^```$/p' "$ML" | grep '^  [A-Za-z0-9_]*\[' | grep -vc '^  n_[A-Za-z0-9_]*\["[^"]*"\]$')" = 0 ] \
+  && grep -qxF '  n_S_2E2_2Dx["S.2-x Build the button"]' "$ML" && grep -qxF '  n_end ==> n_S_2E2_2Dx' "$ML" \
+  && grep -qxF '  n_subgraph["subgraph Ship the export (now)"]' "$ML" && grep -qxF '  n__5Fgoal --> n_subgraph' "$ML" \
+  && grep -qxF '  n_S_2E2_2Dx -.-> n_style' "$ML" && grep -qxF '  class n_end,n_S_2E2_2Dx critical' "$ML" \
+  && [ "$(sed -n '/^```mermaid$/,/^```$/p' "$ML" | grep -E '^  ' | grep -vE '^  (n_|classDef critical |class n_)' | wc -l | tr -d ' ')" = 0 ] \
   && grep -qxF 'Critical path: end → S.2-x' "$ML"
-ok $? "render: a Mermaid label with quotes, brackets, a pipe, backticks and # stays one node; odd ids are escaped"
+ok $? "render: a Mermaid label with quotes, brackets, a pipe, backticks and # stays one node; every id is n_-prefixed (end, subgraph, style are never bare), odd ids escaped"
 # a 200-step synthetic map renders in about two seconds
 cat > "$tmp/big.py" <<'PY'
 import json, sys
@@ -235,6 +245,27 @@ PY
 ok $? "render: a 200-step map renders in under 2 s"
 jq -e '(.layout.nodes | length) == 206 and ([.layout.nodes[] | [.x, .y]] | unique | length) == 206' "$tmp/srender/big/strategy.json" > /dev/null
 ok $? "render: the 200-step map places 206 nodes in distinct cells"
+# a 1500-step chain listed last step first: the cycle search and the ancestors walk it without recursion,
+# so the renderer exits cleanly (0, or a strategy: refusal), never with a RecursionError traceback;
+# a low-confidence assumption tested by the first step makes the ancestors walk the whole chain
+"$SPY" - "$SMIN" > "$tmp/sv-chain.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+n = 1500
+steps = [{"id": "S%d" % k, "title": "Step %d" % k, "deliverable": "d", "exit_criteria": ["done"],
+          "depends_on": ["S%d" % (k - 1)] if k > 1 else [], "covers": ["SC1"] if k == n else [],
+          "relies_on": ["A1"] if k == n else [], "next_skill": "manual", "rationale": "r"} for k in range(n, 0, -1)]
+m["phases"] = [{"id": "P1", "title": "The long chain", "horizon": "later", "steps": steps}]
+m["assumptions"] = [{"id": "A1", "text": "x", "confidence": "low", "test": "S1"}]
+json.dump(m, sys.stdout)
+PY
+srender --facts "$SFACTS" --model "$tmp/sv-chain.json" --check > "$tmp/chain.out" 2> "$tmp/chain.err"; rc=$?
+{ [ "$rc" = 0 ] || { [ "$rc" = 1 ] && ! grep -qv '^strategy: ' "$tmp/chain.err"; }; } && ! grep -q 'Traceback' "$tmp/chain.err"
+ok $? "render: a 1500-step reverse-ordered chain exits cleanly (exit $rc$( [ -s "$tmp/chain.err" ] && printf ', %s' "$(tail -1 "$tmp/chain.err")"))"
+jq '.phases[0].steps[-1].depends_on = ["S1500"]' "$tmp/sv-chain.json" > "$tmp/sv-chain-cycle.json"
+srender --facts "$SFACTS" --model "$tmp/sv-chain-cycle.json" --check > /dev/null 2> "$tmp/chain-cycle.err"; rc=$?
+[ "$rc" = 1 ] && grep -q '^strategy: map\.phases: the dependencies form a cycle (S1500 -> S1499 -> ' "$tmp/chain-cycle.err" && ! grep -q 'Traceback' "$tmp/chain-cycle.err"
+ok $? "render: a 1500-step cycle is reported as a cycle, never a traceback (exit $rc)"
 
 # ------------------------------------------------------------------ refusals (exit 1, nothing written)
 # version
@@ -258,6 +289,21 @@ snok date-quarter     'map\.phases\[0\]\.steps\[0\]\.title: "Q3 2027" is a calen
 snok date-month       'map\.constraints\[0\]: "March 2027" is a calendar date' "$(smk '.constraints = ["Live before March 2027"]' dm)"
 snok date-numeric     'map\.current_state: "15/01/2027" is a calendar date' "$(smk '.current_state = "Manual since 15/01/2027."' dn)"
 snok date-day-month   'map\.questions\[0\]: "1st June" is a calendar date' "$(smk '.questions = ["Ready by the 1st June?"]' ddm)"
+snok date-year-month  'map\.goal: "2027-03" is a calendar date' "$(smk '.goal = "Export invoices from 2027-03 on"' dym)"
+snok date-month-lower 'map\.goal: "march 2027" is a calendar date' "$(smk '.goal = "Export invoices before march 2027"' dml)"
+snok date-may-upper   'map\.goal: "May 2027" is a calendar date' "$(smk '.goal = "Export invoices before May 2027"' dmu)"
+snok date-year-q      'map\.goal: "2027-Q3" is a calendar date' "$(smk '.goal = "Export invoices in 2027-Q3"' dyq)"
+snok date-fy-q        'map\.goal: "FY2027 Q3" is a calendar date' "$(smk '.goal = "Export invoices in FY2027 Q3"' dfq)"
+snok date-q-fy-short  'map\.goal: "Q3 FY27" is a calendar date' "$(smk '.goal = "Export invoices in Q3 FY27"' dqf)"
+snok date-half-year   'map\.goal: "H2 2027" is a calendar date' "$(smk '.goal = "Export invoices in H2 2027"' dhy)"
+snok date-end-of-q    'map\.goal: "by end of Q3" is a calendar date' "$(smk '.goal = "Export invoices by end of Q3"' deq)"
+snok date-before-q    'map\.goal: "before the end of Q4" is a calendar date' "$(smk '.goal = "Export invoices before the end of Q4"' dbq)"
+# numbers that only look like dates pass: no plausible year, or a modal "may"
+for fp in "Keep the port at 8000-80" "Latency stays at 1200-90 ms" "Follow RFC 2119-01 wording" "Buffers of 2048 H1 frames" \
+    "Step 1 may fail twice" "Teams may 2x their output" "Read Q3 of the survey"; do
+  srender --facts "$SFACTS" --model "$(smk --arg g "$fp" '.goal = $g' dfp)" --check > /dev/null 2> "$tmp/dfp.err"
+  ok $? "render: \"$fp\" is no calendar date$( [ -s "$tmp/dfp.err" ] && printf ' (%s)' "$(head -1 "$tmp/dfp.err")")"
+done
 # shape
 snok shape-unknown    'map\.phases\[0\]\.steps\[0\]: unknown key\(s\) owner' "$(smk '.phases[0].steps[0].owner = "me"' uk)"
 snok shape-horizon    'map\.phases\[0\]\.horizon: "soon" is not one of "now", "next", "later"' "$(smk '.phases[0].horizon = "soon"' hz)"
@@ -275,6 +321,12 @@ snok shape-test       'map\.assumptions\[0\]\.test: expected a step id or null, 
 snok dup-id           'map\.phases\[0\]\.steps\[1\]\.id: duplicate id "SC1" \(also map\.end_state\.success_criteria\[0\]\.id\)' "$(smk '.phases[0].steps[1].id = "SC1"' dup)"
 snok dup-in-list      'map\.phases\[0\]\.steps\[1\]\.depends_on\[1\]: duplicate id "S1" in the list' "$(smk '.phases[0].steps[1].depends_on = ["S1","S1"]' dupl)"
 snok bad-id           'map\.options\[1\]\.id: "2 nd" is not an id' "$(smk '.options[1].id = "2 nd"' badid)"
+# ids that name an Object.prototype member: the viewer's index maps must never read a prototype
+for pid in constructor toString valueOf hasOwnProperty isPrototypeOf toLocaleString; do
+  snok "proto-$pid" "map\\.phases\\[0\\]\\.steps\\[0\\]\\.id: \"$pid\" is a reserved name \\(an Object\\.prototype member" \
+    "$(smk ".phases[0].steps[0].id = \"$pid\" | .phases[0].steps[1].depends_on = [\"$pid\"]" "proto-$pid")"
+done
+snok proto-criterion  'map\.end_state\.success_criteria\[0\]\.id: "valueOf" is a reserved name' "$(smk '.end_state.success_criteria[0].id = "valueOf" | .phases[0].steps[1].covers = ["valueOf"]' protoc)"
 # dependencies
 snok dep-unknown      'map\.phases\[0\]\.steps\[1\]\.depends_on\[0\]: "S9" is not a step id; depend on one of S1, S2' "$(smk '.phases[0].steps[1].depends_on = ["S9"]' depu)"
 snok dep-self         'map\.phases\[0\]\.steps\[1\]\.depends_on\[0\]: step S2 depends on itself' "$(smk '.phases[0].steps[1].depends_on = ["S2"]' self)"
@@ -291,7 +343,8 @@ snok uncovered        'map\.end_state\.success_criteria\[1\]: SC2 is covered by 
 snok low-no-test      'map\.assumptions\[0\]\.test: A1 has low confidence and steps S2, S4 rely on it, but no step tests it' "$(smk '.assumptions[0].test = null' lnt "$SFULL")"
 snok low-test-late    'map\.assumptions\[0\]\.test: the test step S3 does not come before S4, which relies on the low-confidence A1; make S4 depend on S3' "$(smk '.phases[1].steps[1].depends_on = ["S2"]' late "$SREV")"
 snok low-test-after   'the test step S3 does not come before S2, which relies on the low-confidence A1' "$(smk '.phases[0].steps[1].relies_on = ["A1"]' after "$SREV")"
-snok low-test-self    'the test step S4 does not come before S4' "$(smk '.assumptions[0].test = "S4"' tself "$SREV")"
+snok low-test-self    'map\.assumptions\[0\]\.test: the test step S4 relies on A1, the assumption it tests; the test step must not rely on the assumption it tests' "$(smk '.assumptions[0].test = "S4"' tself "$SREV")"
+! grep -q 'make S4 depend on S4' "$tmp/snok-low-test-self.err"; ok $? "render: a test step relying on its own assumption is never told to depend on itself"
 # next skill
 snok next-skill       'map\.phases\[0\]\.steps\[0\]\.next_skill: "deploy-app" is not in facts\.next_skills; use one of create-ticket, plan-epic, work-ticket, write-prd, manual' "$(smk '.phases[0].steps[0].next_skill = "deploy-app"' ns)"
 snok next-skill-slash 'next_skill: "/create-ticket" is not in facts\.next_skills' "$(smk '.phases[0].steps[0].next_skill = "/create-ticket"' nss)"
@@ -342,52 +395,134 @@ susage store-alone     '--store and --slug go with --save' "" --facts "$SFACTS" 
 
 # ------------------------------------------------------------------ --save
 ST="$tmp/store"
-srender --facts "$SFACTS" --model "$SMIN" --save --store "$ST" --slug invoice-export > "$tmp/save1.out" 2>&1
+ssave "$ST" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > "$tmp/save1.out" 2>&1
 [ $? = 0 ] && cmp -s "$ST/invoice-export/strategy.json" "$D/minimal/strategy.json" && cmp -s "$ST/invoice-export/strategy.md" "$D/minimal/strategy.md" \
   && cmp -s "$ST/invoice-export/strategy.html" "$D/minimal/strategy.html" \
   && cmp -s "$ST/invoice-export/strategy.v1.json" "$D/minimal/strategy.json" && grep -qxF "$ST/invoice-export/strategy.v1.json" "$tmp/save1.out" \
   && grep -qxF "$ST/invoice-export/strategy.html" "$tmp/save1.out"
-ok $? "render: --save writes strategy.json, strategy.md, strategy.html and strategy.v1.json under STORE/SLUG"
+ok $? "render: --save writes strategy.json, strategy.md, strategy.html and strategy.v1.json under strategy.dir/SLUG"
 cp "$ST/invoice-export/strategy.v1.json" "$tmp/v1.copy"
-srender --facts "$SFACTS" --model "$SREV" --save --store "$ST" --slug invoice-export > /dev/null 2>&1
+ssave "$ST" --facts "$SFACTS" --model "$SREV" --save --slug invoice-export > /dev/null 2>&1
 [ $? = 0 ] && cmp -s "$ST/invoice-export/strategy.v2.json" "$D/revision/strategy.json" && cmp -s "$ST/invoice-export/strategy.v1.json" "$tmp/v1.copy" \
   && cmp -s "$ST/invoice-export/strategy.json" "$D/revision/strategy.json" && cmp -s "$ST/invoice-export/strategy.md" "$D/revision/strategy.md" \
   && cmp -s "$ST/invoice-export/strategy.html" "$D/revision/strategy.html"
 ok $? "render: a second --save writes strategy.v2.json and leaves strategy.v1.json unchanged"
 [ "$(cd "$ST/invoice-export" && find . -type f | sort | tr '\n' ' ')" = "./strategy.html ./strategy.json ./strategy.md ./strategy.v1.json ./strategy.v2.json " ]
 ok $? "render: --save leaves no temporary file behind"
-srender --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/store-out" --slug invoice-export --out-dir "$tmp/srender/both" --check > /dev/null 2>&1
+ssave "$tmp/store-out" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export --out-dir "$tmp/srender/both" --check > /dev/null 2>&1
 [ $? = 0 ] && cmp -s "$tmp/store-out/invoice-export/strategy.md" "$tmp/srender/both/strategy.md" \
   && cmp -s "$tmp/store-out/invoice-export/strategy.html" "$tmp/srender/both/strategy.html"
 ok $? "render: --save and --out-dir together write the same files"
-susage save-bad-slug   '--slug "Invoice_Export" is not a slug' "$tmp/st1" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st1" --slug Invoice_Export
-susage save-dotdot     '--slug "\.\./escape" is not a slug' "$tmp/escape" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st1" --slug ../escape
-susage save-mismatch   '--slug other-map is not map\.slug invoice-export' "$tmp/st1" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st1" --slug other-map
-susage save-no-store   '--save needs --store STORE' "" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export
+HARNESS_CONFIG_JSON="$(scfg "$tmp/st1")" susage save-bad-slug   '--slug "Invoice_Export" is not a slug' "$tmp/st1" --facts "$SFACTS" --model "$SMIN" --save --slug Invoice_Export
+HARNESS_CONFIG_JSON="$(scfg "$tmp/st1")" susage save-dotdot     '--slug "\.\./escape" is not a slug' "$tmp/escape" --facts "$SFACTS" --model "$SMIN" --save --slug ../escape
+HARNESS_CONFIG_JSON="$(scfg "$tmp/st1")" susage save-mismatch   '--slug other-map is not map\.slug invoice-export' "$tmp/st1" --facts "$SFACTS" --model "$SMIN" --save --slug other-map
+susage save-no-slug    '--save needs --slug SLUG' "" --facts "$SFACTS" --model "$SMIN" --save
 mkdir -p "$tmp/st2" "$tmp/elsewhere"; ln -s "$tmp/elsewhere" "$tmp/st2/invoice-export"
-susage save-symlink-dir 'st2/invoice-export is a symlink; the map directory must be a real directory under the store' "$tmp/elsewhere/strategy.json" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st2" --slug invoice-export
+HARNESS_CONFIG_JSON="$(scfg "$tmp/st2")" susage save-symlink-dir 'st2/invoice-export is a symlink; the map directory must be a real directory under strategy\.dir' "$tmp/elsewhere/strategy.json" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export
 [ -z "$(ls -A "$tmp/elsewhere")" ]; ok $? "render: a refused symlinked slug directory receives nothing"
 mkdir -p "$tmp/st3/invoice-export"; ln -s "$tmp/outside.json" "$tmp/st3/invoice-export/strategy.json"
-susage save-outside    'strategy\.json is a symlink, so the write would leave the store' "$tmp/outside.json" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st3" --slug invoice-export
+HARNESS_CONFIG_JSON="$(scfg "$tmp/st3")" susage save-outside    'strategy\.json is a symlink, so the write would leave strategy\.dir' "$tmp/outside.json" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export
 [ "$(ls -A "$tmp/st3/invoice-export")" = strategy.json ]; ok $? "render: a refused save outside the store writes nothing in the map directory"
 mkdir -p "$tmp/st4"; ln -s "$tmp/st4" "$tmp/st4-link"
-srender --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st4-link" --slug invoice-export > "$tmp/save4.out" 2>&1
+ssave "$tmp/st4-link" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > "$tmp/save4.out" 2>&1
 [ $? = 0 ] && [ -f "$tmp/st4/invoice-export/strategy.v1.json" ] && grep -qxF "$tmp/st4/invoice-export/strategy.md" "$tmp/save4.out"
 ok $? "render: --save resolves a symlinked store to its real path"
 cp -p "$tmp/st4/invoice-export/strategy.v1.json" "$tmp/st4-v1.copy"; : > "$tmp/st4/invoice-export/strategy.v7.json"
-srender --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st4" --slug invoice-export > /dev/null 2>&1
+ssave "$tmp/st4" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > /dev/null 2>&1
 [ -s "$tmp/st4/invoice-export/strategy.v8.json" ] && [ ! -s "$tmp/st4/invoice-export/strategy.v7.json" ] && cmp -s "$tmp/st4/invoice-export/strategy.v1.json" "$tmp/st4-v1.copy"
 ok $? "render: the next version is one above the highest kept, earlier versions untouched"
+# version files: N without leading zeros and at most six digits, as strategy-facts.sh reads them
+mkdir -p "$tmp/st6/invoice-export"
+: > "$tmp/st6/invoice-export/strategy.v2.json"; : > "$tmp/st6/invoice-export/strategy.v010.json"; : > "$tmp/st6/invoice-export/strategy.v1234567.json"
+ssave "$tmp/st6" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > /dev/null 2>&1
+[ $? = 0 ] && [ -s "$tmp/st6/invoice-export/strategy.v3.json" ] && [ ! -e "$tmp/st6/invoice-export/strategy.v11.json" ] \
+  && [ ! -e "$tmp/st6/invoice-export/strategy.v1234568.json" ]
+ok $? "render: strategy.v010.json and a seven-digit version are not versions; the next after v2 is v3"
+# a version file created by a concurrent save between the listing and the create: the next N, no traceback
+cat > "$tmp/race.py" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("render_strategy", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+target = os.path.join(sys.argv[2], "invoice-export")
+os.makedirs(target)
+for n in (1, 2):   # created "meanwhile": the listing below does not see them
+    with open(os.path.join(target, "strategy.v%d.json" % n), "w") as fh:
+        fh.write("kept %d\n" % n)
+real = os.listdir
+mod.os.listdir = lambda d: [f for f in real(d) if not f.startswith("strategy.v")]
+vpath = mod.save(target, {"strategy.json": "{}\n", "strategy.md": "m\n"})
+assert vpath == os.path.join(target, "strategy.v3.json"), vpath
+with open(os.path.join(target, "strategy.v1.json")) as fh:
+    assert fh.read() == "kept 1\n"
+with open(vpath) as fh:
+    assert fh.read() == "{}\n"
+PY
+PYTHONDONTWRITEBYTECODE=1 "$SPY" "$tmp/race.py" "$SR" "$tmp/st7" > "$tmp/race.out" 2>&1
+ok $? "render: a version file taken by a concurrent save moves N up (v1, v2 taken -> v3), never a traceback$( [ -s "$tmp/race.out" ] && printf ' (%s)' "$(tail -1 "$tmp/race.out")")"
+# file modes: the map files and the version file share 0644 less the umask
+(umask 022; ssave "$tmp/st8" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export --out-dir "$tmp/srender/modes" > /dev/null 2>&1)
+"$SPY" -c 'import os, sys; m = {oct(os.stat(p).st_mode & 0o777) for p in sys.argv[1:]}; sys.exit(0 if m == {"0o644"} else 1)' \
+  "$tmp/st8/invoice-export/strategy.json" "$tmp/st8/invoice-export/strategy.md" "$tmp/st8/invoice-export/strategy.html" \
+  "$tmp/st8/invoice-export/strategy.v1.json" "$tmp/srender/modes/strategy.json" "$tmp/srender/modes/strategy.html"
+ok $? "render: with umask 022 every saved and scratch file is 0644 (strategy.json, .md, .html, .v1.json)"
+
+# strategy.dir comes from the rendered config, never from the command line
+mkdir -p "$tmp/fakerepo/.git"; fr_before=$(tree_sum "$tmp/fakerepo")
+HARNESS_CONFIG_JSON="$(scfg "$tmp/st9")" susage save-store-outside \
+  "--store $tmp/fakerepo/docs/strategy is not strategy\.dir $tmp/st9 \(from .*\); --save writes only into strategy\.dir" "$tmp/st9" \
+  --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/fakerepo/docs/strategy" --slug invoice-export
+[ "$(tree_sum "$tmp/fakerepo")" = "$fr_before" ]; ok $? "render: a --store inside a checkout writes nothing there"
+ln -s "$tmp/st9" "$tmp/st9-link"
+ssave "$tmp/st9" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/st9-link" --slug invoice-export > /dev/null 2>&1
+[ $? = 0 ] && [ -f "$tmp/st9/invoice-export/strategy.v1.json" ]
+ok $? "render: a --store that resolves to strategy.dir is accepted"
+HARNESS_CONFIG_JSON="$tmp/no-such-config.json" srender --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > "$tmp/save-default.out" 2>&1
+[ $? = 0 ] && grep -qxF "$HOME/.local/state/harness/strategy/invoice-export/strategy.md" "$tmp/save-default.out"
+ok $? "render: without a rendered config --save uses the default strategy.dir, as strategy-facts.sh does"
+# shellcheck disable=SC2088  # a literal ~ in strategy.dir is what the renderer expands
+ssave "~/maps" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > "$tmp/save-tilde.out" 2>&1
+[ $? = 0 ] && grep -qxF "$HOME/maps/invoice-export/strategy.md" "$tmp/save-tilde.out"
+ok $? "render: strategy.dir ~/maps expands from HOME"
+mkdir -p "$tmp/hub/build"; jq -n --arg d "$tmp/st10" '{strategy: {dir: $d}}' > "$tmp/hub/build/config.json"
+(unset HARNESS_CONFIG_JSON; HARNESS_HOME="$tmp/hub" srender --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > /dev/null 2>&1)
+[ $? = 0 ] && [ -f "$tmp/st10/invoice-export/strategy.v1.json" ]
+ok $? "render: without HARNESS_CONFIG_JSON the config is <HARNESS_HOME>/build/config.json"
+mkdir -p "$tmp/rel"
+_pwd=$PWD; cd "$tmp/rel" || exit 1
+HARNESS_CONFIG_JSON="$(scfg maps)" susage save-dir-relative 'strategy\.dir in .* is "maps", a relative path' "$tmp/rel/maps" \
+  --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export
+cd "$_pwd" || exit 1
+jq -n '{strategy: {dir: 7}}' > "$tmp/cfg-num.json"
+HARNESS_CONFIG_JSON="$tmp/cfg-num.json" susage save-dir-number 'strategy\.dir in .* is 7, not a directory path' "" \
+  --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export
+HARNESS_CONFIG_JSON="$(scfg "   ")" susage save-dir-blank 'strategy\.dir in .* is "   ", not a directory path' "" \
+  --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export
+
+# --out-dir: a planted symlink is refused, never followed; a directory of another user is refused
+mkdir -p "$tmp/srender/planted"; ln -s "$tmp/victim.md" "$tmp/srender/planted/strategy.md"
+susage out-dir-symlink 'planted/strategy\.md is a symlink; the renderer never writes through one' "$tmp/victim.md" \
+  --facts "$SFACTS" --model "$SMIN" --out-dir "$tmp/srender/planted"
+[ "$(ls -A "$tmp/srender/planted")" = strategy.md ]; ok $? "render: a refused --out-dir with a planted symlink gets no file"
+sys_tmp=$("$SPY" -c 'import tempfile; print(tempfile.gettempdir())')
+foreign=""
+for d in "$sys_tmp/.X11-unix" "$sys_tmp/.ICE-unix"; do
+  if [ -d "$d" ] && [ ! -O "$d" ]; then foreign=$d; break; fi
+done
+if [ -n "$foreign" ]; then   # only where the system temp directory holds a directory of another user
+  susage out-dir-foreign 'is owned by another user' "" --facts "$SFACTS" --model "$SMIN" --out-dir "$foreign"
+fi
 
 # ------------------------------------------------------------------ strategy.html (safety sensor)
 # The page is opened from disk in a browser, so it must load nothing and run nothing but its own
 # viewer: the CSP is pinned, every external reference is absent, the map's text can never leave
 # the JSON block, and viewer.js uses no markup or network sink. No test runs JavaScript.
-SCSP="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+# the pinned policy; %s is the base64 sha256 of the page's inline viewer script, recomputed per page below
+SCSP="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-%s'; base-uri 'none'; form-action 'none'"
 SV="$S/viewer"
 SHTMLS="minimal full revision dated layout-linear layout-diamond layout-disconnected layout-fanout layout-tie injection rewrite"
 cat > "$tmp/html-check.py" <<'PY'
-import json, re, sys
+import base64, hashlib, json, re, sys
 mode, csp = sys.argv[1], sys.argv[2]
 OPEN = '<script type="application/json" id="strategy-data">\n'
 def parts(path):
@@ -406,8 +541,13 @@ for d in sys.argv[3:]:
     if mode == "csp":
         # the CSP meta is the first element of <head>, verbatim, and the only one
         m = re.match(r'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta http-equiv="Content-Security-Policy" content="([^"]*)">\n', page)
-        if not m or m.group(1) != csp or page.lower().count("content-security-policy") != 1 or page.count("<head>") != 1:
-            bad.append(d + ": the CSP meta is not the first element of <head> with the pinned policy")
+        # the hash the browser computes: the exact text between the viewer's <script> and </script>
+        scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.S)
+        want = csp % base64.b64encode(hashlib.sha256(scripts[-1].encode("utf-8")).digest()).decode() if scripts else None
+        if not m or m.group(1) != want or page.lower().count("content-security-policy") != 1 or page.count("<head>") != 1:
+            bad.append(d + ": the CSP meta is not the first element of <head> with the pinned policy and the viewer's hash")
+        if len(scripts) != 1 or (m and "'unsafe-inline'" in m.group(1).split("script-src")[1].split(";")[0]):
+            bad.append(d + ": the page must run exactly one inline script, allowed by its hash, never by 'unsafe-inline'")
     elif mode == "external":
         low = page.lower()
         for pat in (r'''\b(?:src|href|action|formaction|xlink:href|poster|data)\s*=\s*["']?\s*(?:[a-z][a-z0-9+.-]*:|//)''',
@@ -452,13 +592,21 @@ shtml() { local mode=$1 desc=$2 dirs="" n; for n in $SHTMLS; do dirs="$dirs $D/$
   # shellcheck disable=SC2086  # one argument per render directory
   python3 "$tmp/html-check.py" "$mode" "$SCSP" $dirs > "$tmp/shtml-$mode.out" 2>&1; ok $? "render: $desc"
   [ -s "$tmp/shtml-$mode.out" ] && sed 's/^/  /' "$tmp/shtml-$mode.out"; }
-shtml csp       "every strategy.html starts its <head> with the pinned CSP meta"
+shtml csp       "every strategy.html starts its <head> with the pinned CSP meta (script-src the viewer's sha256, base-uri and form-action 'none')"
 shtml external  "no strategy.html carries an external reference (src/href with a scheme or //, url(, @import, link, iframe, object, embed, base, form, img)"
 shtml structure "every strategy.html has only its own script and style elements and a JSON block that is strategy.json, escaped"
 python3 "$tmp/html-check.py" injection "$SCSP" "$D/injection" > "$tmp/shtml-inj.out" 2>&1
 ok $? "render: an injected </script>, <img onerror>, javascript:, <!--, --> and U+2028 stay escaped inside the JSON block and parse back to strategy.json"
 [ -s "$tmp/shtml-inj.out" ] && sed 's/^/  /' "$tmp/shtml-inj.out"
-grep -qF "CSP = \"$SCSP\"" "$SR"; ok $? "render: the renderer's CSP constant is the pinned policy"
+PYTHONDONTWRITEBYTECODE=1 "$SPY" -c 'import importlib.util, sys
+spec = importlib.util.spec_from_file_location("r", sys.argv[1]); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+sys.exit(0 if mod.CSP_TEMPLATE == sys.argv[2] else 1)' "$SR" "$SCSP"
+ok $? "render: the renderer's CSP_TEMPLATE is the pinned policy"
+# the planted-script probe: a page whose viewer script changed after rendering no longer matches its hash
+mkdir -p "$tmp/csp-probe"; sed 's/"use strict";/"use strict"; var injected = 1;/' "$D/minimal/strategy.html" > "$tmp/csp-probe/strategy.html"
+cp "$D/minimal/strategy.json" "$tmp/csp-probe/strategy.json"
+! python3 "$tmp/html-check.py" csp "$SCSP" "$tmp/csp-probe" > /dev/null 2>&1
+ok $? "render: the CSP check fails on a page whose inline script differs from its hash"
 size=$(wc -c < "$D/full/strategy.html" | tr -d ' ')
 [ "$size" -lt 300000 ]; ok $? "render: the full fixture's strategy.html stays under 300 kB ($size bytes)"
 
@@ -471,6 +619,7 @@ JS = [r"innerHTML", r"outerHTML", r"insertAdjacentHTML", r"document\s*\.\s*write
       r"\blocation\s*\.\s*(?:assign|replace|reload)\s*\(", r"\bwindow\s*\.\s*open\s*\(", r"\bopen\s*\(", r"javascript:",
       r"DOMParser", r"createContextualFragment", r"srcdoc", r"setAttribute\s*\(\s*[\"'](?:on|href|src|xlink)",
       r"\.on[a-z]+\s*=(?!=)", r"\bWorker\s*\(", r"postMessage",
+      r"\.\s*(?:src|href|action|formAction)\s*=(?!=)", r"\[\s*[\"'][^\"']*[\"']\s*\+", r"\bwindow\s*\[",
       r"sessionStorage|indexedDB|document\s*\.\s*cookie|\bcaches\s*\.|openDatabase"]
 CSS = [r"url\s*\(", r"@import", r"expression\s*\(", r"javascript:", r"@font-face"]
 bad = []
@@ -490,7 +639,9 @@ ok $? "render: viewer.js uses no markup, eval, timer-string, network, navigation
 : > "$tmp/vscan-probe.out"
 for probe in 'n.innerHTML = s;' 'document.write(s);' 'eval(s);' 'setTimeout("go()", 1);' 'fetch(u);' 'new XMLHttpRequest();' \
     'navigator.sendBeacon(u, s);' 'import(u);' 'location = u;' 'location.href = u;' 'window.open(u);' 'new Function(s);' \
-    'n.onclick = f;' 'document.cookie = s;' 'window.sessionStorage.setItem(k, v);' 'indexedDB.open(n);'; do
+    'n.onclick = f;' 'document.cookie = s;' 'window.sessionStorage.setItem(k, v);' 'indexedDB.open(n);' \
+    'a.href = u;' 'img.src = u;' 'f.action = u;' 'b.formAction = u;' 'n["on" + "click"] = f;' "n['inner' + 'HTML'] = s;" \
+    'window["ev" + "al"](s);' 'window[k](s);'; do
   printf '%s\n' "$probe" > "$tmp/probe.js"
   python3 "$tmp/viewer-scan.py" "$tmp/probe.js" > /dev/null 2>&1 || continue
   echo "$probe" >> "$tmp/vscan-probe.out"
@@ -503,6 +654,44 @@ grep -qF '"use strict";' "$SV/viewer.js" && grep -qF 'createElementNS' "$SV/view
   && grep -qF 'getElementById("strategy-data")' "$SV/viewer.js" && grep -qF 'registerView("path", "Path map", renderPathMap);' "$SV/viewer.js" \
   && [ "$(head -c 2 "$SV/viewer.js")" = '/*' ] && tail -1 "$SV/viewer.js" | grep -qxF '}());'
 ok $? "render: viewer.js is one strict IIFE that reads #strategy-data, draws with createElementNS and textContent, and registers the path map"
+# svg() sets only the attribute names of SVG_ATTRS, a list with no event handler, href, src or xlink:href,
+# and el() sets no attribute at all (class and text only)
+"$SPY" - "$SV/viewer.js" > "$tmp/svgattrs.out" 2>&1 <<'PY'
+import re, sys
+js = open(sys.argv[1], encoding="utf-8").read()
+bad = []
+m = re.search(r"var SVG_ATTRS = \[([^\]]*)\];", js)
+names = re.findall(r'"([^"]+)"', m.group(1)) if m else []
+if not names:
+    bad.append("no SVG_ATTRS list")
+for n in names:
+    if n.lower().startswith("on") or n.lower() in ("href", "src", "xlink:href", "style", "action", "formaction"):
+        bad.append("SVG_ATTRS allows %s" % n)
+f = re.search(r"\n  function svg\(tag, attrs\) \{\n(.*?)\n  \}\n", js, flags=re.S)
+if not f or "SVG_ATTRS.indexOf(k) < 0" not in f.group(1) or "throw new Error" not in f.group(1):
+    bad.append("svg() does not refuse an attribute outside SVG_ATTRS")
+e = re.search(r"\n  function el\(tag, cls, text\) \{\n(.*?)\n  \}\n", js, flags=re.S)
+if not e or "setAttribute" in e.group(1) or re.search(r"\.\s*(?!className|textContent)[A-Za-z]+\s*=(?!=)", e.group(1)):
+    bad.append("el() sets something other than className and textContent")
+used = set(re.findall(r'svg\("[a-z]+", \{([^}]*)\}', js, flags=re.S))
+keys = set()
+for u in used:
+    keys |= set(re.findall(r'"([a-z-]+)"\s*:', u))                       # quoted keys
+    keys |= set(re.findall(r'\b([a-z]+)\s*:', re.sub(r'"[^"]*"', '""', u)))   # bare keys, strings removed
+missing = sorted(keys - set(names))
+if missing:
+    bad.append("svg() is called with %s, not in SVG_ATTRS" % ", ".join(missing))
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+ok $? "render: viewer.js svg() sets only the SVG_ATTRS names (no on*, href, src, xlink:href) and el() no attribute$( [ -s "$tmp/svgattrs.out" ] && printf ' (%s)' "$(head -1 "$tmp/svgattrs.out")")"
+# every map keyed by an id is made with Object.create(null): an id such as constructor never reads a prototype
+idx_bad=""
+for v in byId coveredBy reliedBy dependents risksByStep assumptions critical statuses memory printRenderers; do
+  grep -qE "(var )?$v = Object\.create\(null\);" "$SV/viewer.js" || idx_bad="$idx_bad $v(not Object.create(null))"
+  grep -qE "\b$v = \{" "$SV/viewer.js" && idx_bad="$idx_bad $v(= {)"
+done
+[ -z "$idx_bad" ]; ok $? "render: viewer.js creates every id-keyed index map with Object.create(null)${idx_bad:+ —$idx_bad}"
 
 # localStorage is the viewer's only storage (step status, theme), and storage may be disabled for a
 # page opened from disk: a static heuristic, documented in viewer.js, requires every line that
@@ -586,7 +775,7 @@ svbad close-style  viewer.css '/* </style> */'      'the viewer file .*/viewer/v
 svbad comment-js   viewer.js  'var c = "<!--";'     'the viewer file .*/viewer/viewer\.js contains "<!--"'
 svbad missing-css  viewer.css DELETE                'strategy: cannot read the viewer file .*/viewer/viewer\.css'
 mkdir -p "$tmp/vr-store"
-PATH="$tmp/nopath" "$SPY" "$tmp/vr-close-script/render-strategy.py" --facts "$SFACTS" --model "$SMIN" --save --store "$tmp/vr-store" --slug invoice-export > /dev/null 2>&1
+HARNESS_CONFIG_JSON="$(scfg "$tmp/vr-store")" PATH="$tmp/nopath" "$SPY" "$tmp/vr-close-script/render-strategy.py" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export > /dev/null 2>&1
 [ $? = 2 ] && [ -z "$(ls -A "$tmp/vr-store")" ]; ok $? "render: --save with a refused viewer file writes nothing in the store"
 PATH="$tmp/nopath" "$SPY" "$tmp/vr-close-script/render-strategy.py" --facts "$SFACTS" --model "$SMIN" --check > /dev/null 2>&1
 ok $? "render: --check alone writes no page, so it does not read the viewer"

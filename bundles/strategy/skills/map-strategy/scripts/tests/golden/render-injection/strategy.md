@@ -49,17 +49,17 @@ Layers run left to right: goal, phases, steps by dependency, success criteria. T
 
 ```mermaid
 flowchart LR
-  _goal["Goal: Export invoices #60;/script#62;#60;script#62;alert(1)#60;/script#62;..."]
-  P1["P1 Prove #60;!-- escaping --#62; (now)"]
-  S1["S1 javascript:alert(1)"]
-  S2["S2 Render #60;/script#62;#60;!--"]
-  SC1["SC1 Text stays text: #60;/SCRIPT #62;#60;img src=x onerror=alert(1)#62;"]
-  _goal --> P1
-  P1 --> S1
-  S1 ==> S2
-  S2 -.-> SC1
+  n__5Fgoal["Goal: Export invoices #60;/script#62;#60;script#62;alert(1)#60;/script#62;..."]
+  n_P1["P1 Prove #60;!-- escaping --#62; (now)"]
+  n_S1["S1 javascript:alert(1)"]
+  n_S2["S2 Render #60;/script#62;#60;!--"]
+  n_SC1["SC1 Text stays text: #60;/SCRIPT #62;#60;img src=x onerror=alert(1)#62;"]
+  n__5Fgoal --> n_P1
+  n_P1 --> n_S1
+  n_S1 ==> n_S2
+  n_S2 -.-> n_SC1
   classDef critical stroke-width:3px
-  class S1,S2 critical
+  class n_S1,n_S2 critical
 ```
 
 Critical path: S1 → S2

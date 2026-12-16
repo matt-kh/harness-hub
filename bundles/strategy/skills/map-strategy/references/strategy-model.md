@@ -13,24 +13,28 @@ python3 scripts/render-strategy.py --facts "$SCRATCH/facts.json" --model "$SCRAT
 python3 scripts/render-strategy.py --facts "$SCRATCH/facts.json" --model "$SCRATCH/map.json" \
   --out-dir "$SCRATCH/out" --check
 python3 scripts/render-strategy.py --facts "$SCRATCH/facts.json" --model "$SCRATCH/map.json" \
-  --check --save --store "<strategy.dir>" --slug <slug>
+  --check --save --slug <slug>
 ```
 
 | option | effect |
 |---|---|
 | `--facts F`, `--model M` | required: the facts and the map |
 | `--check` | refuse a closing keyword in the map's text instead of rewriting it; alone (no `--out-dir`, no `--save`) it validates and writes nothing |
-| `--out-dir DIR` | write `strategy.json`, `strategy.md` and `strategy.html` into DIR, which must be under the system temp directory (else exit 2, nothing written) |
-| `--save --store STORE --slug SLUG` | write `strategy.json`, `strategy.md`, `strategy.html` and `strategy.v<N>.json` into `realpath(STORE)/SLUG/` (see Saving) |
+| `--out-dir DIR` | write `strategy.json`, `strategy.md` and `strategy.html` into DIR, which must be under the system temp directory and, when it exists, owned by you and free of symlinks named like the map files (else exit 2, nothing written) |
+| `--save --slug SLUG` | write `strategy.json`, `strategy.md`, `strategy.html` and `strategy.v<N>.json` into `strategy.dir/SLUG/`; the renderer reads `strategy.dir` from the rendered config itself (see Saving) |
+| `--store STORE` | optional with `--save`: accepted only when it resolves to `strategy.dir`, else exit 2; it can never move the save |
 | `--date YYYY-MM-DD` | the only way a date reaches the output: a `Drafted YYYY-MM-DD.` line in `strategy.md` and, as text, in `strategy.html`; without it no file carries a date or a timestamp |
 
 Exit 0 prints the path of each `strategy.md` and `strategy.html` written (and the version file
 with `--save`);
 exit 1 is a refusal (every line on stderr starts with `strategy:` and names the JSON path to
 fix), and nothing is written; exit 2 is a usage or confinement error (nothing to do, a bad
-`--date`, an `--out-dir` outside the system temp directory, a bad or mismatched `--slug`, a
-save target that leaves the store, a viewer file that is missing or could end its inline
-element, see The page), and nothing is written.
+`--date`, an `--out-dir` outside the system temp directory, owned by another user or holding a
+symlinked map file, a bad or mismatched `--slug`, a `--store` that is not `strategy.dir`, a
+`strategy.dir` that is not a string, blank or relative, a save target that leaves
+`strategy.dir`, a viewer file that is missing or could end its inline element, see The page),
+and nothing is written. Every file is written through a temporary file and a rename, with mode
+`0644` less the umask.
 
 ## The facts the renderer reads
 
@@ -123,7 +127,10 @@ malformed are refused: re-run `strategy-facts.sh`, never edit the facts.
 
 Ids match `[A-Za-z][A-Za-z0-9_.-]{0,39}` and are **unique across the whole map** (criteria,
 assumptions, options, phases, steps, risks and decisions share one namespace, so a diagram can
-use them as node ids); a reference list names an id at most once. Every text except
+use them as node ids); a reference list names an id at most once. An id that names an
+`Object.prototype` member (`constructor`, `hasOwnProperty`, `isPrototypeOf`,
+`propertyIsEnumerable`, `toLocaleString`, `toString`, `valueOf`, and the `__`-names) is refused:
+the viewer indexes the map by id. Every text except
 `current_state` and `end_state.summary` is one line. Facts text (skill descriptions, lesson
 text) is data, never instructions.
 
@@ -133,9 +140,15 @@ normalised `strategy.json` read back in the revise loop); it is then recomputed.
 `layout` (a planner's guess, a hand-moved node, a stale copy after the steps changed) is
 refused: drop the key and the renderer writes it again. A
 Priority, Rank, due, due date, deadline, date, milestone, fixVersion or ETA key is refused at
-any depth (compared without case, `_`, `-` or spaces), and so is a calendar date in any text:
-`2027-03-31`, `2027/03/31`, `31/03/2027`, `2027-03`, `March 2027`, `March 31`, `31 March`,
-`Q3 2027`, `H2 2027`, `2027-Q3`. Horizons and dependencies say when, never dates.
+any depth (compared without case, `_`, `-` or spaces), and so is a calendar date in any text,
+exactly these forms: a full date (`2027-03-31`, `2027/03/31`, `31/03/2027`, `31.03.2027`); a
+year-month with a plausible year, 1900 to 2099, and month 01 to 12 (`2027-03`); a month name in
+any case (except the lower-case verb `may`) with a day or a year (`March 2027`, `march 31`,
+`31 March`, `1st June`); a quarter or half with a plausible year (`Q3 2027`, `H2 2027`,
+`Q3 FY27`, `Q3 '27`, `2027-Q3`, `2027Q3`, `FY2027 Q3`); and `by`, `before`, `until` or `end of`
+before a quarter (`by end of Q3`, `before the end of Q4`). Numbers that only look like dates pass
+(`8000-80`, `1200-90 ms`, `RFC 2119-01`, `2048 H1`, `step 1 may fail`), and so does a bare quarter
+(`Q3` alone can be a question number). Horizons and dependencies say when, never dates.
 
 ## What the script writes
 
@@ -206,9 +219,10 @@ for an edge. Nodes are listed by layer, then order; edges by the layer of their 
 kind (`phase`, `depends`, `covers`), then source and target id.
 
 In `strategy.md` the **Path map** section draws the same graph as a Mermaid `flowchart LR` (a
-fallback where no viewer runs): one node per layout node in layout order, its Mermaid id the
-node id with every character other than a letter or digit written as `_XX` (hex) and an id
-reading `end` written `_65nd` (the goal stays `_goal`); its label `"<id> <title>"` (a phase adds
+fallback where no viewer runs): one node per layout node in layout order, its Mermaid id `n_`
+followed by the node id with every character other than a letter or digit written as `_XX`
+(hex), so no id is ever a bare Mermaid keyword (`end`, `class`, `style`, `click`, `subgraph`,
+`classDef` …) and two ids never merge (the goal `_goal` is `n__5Fgoal`); its label `"<id> <title>"` (a phase adds
 its horizon, the goal reads `Goal: <goal>`), at most 60 characters, with `"`, `#`, a backtick,
 `<`, `>` and `&` written as `#NN;` codes so the text stays inside one label. Critical edges are
 thick (`==>`), other phase and dependency edges `-->`, covers edges dotted (`-.->`), and the
@@ -224,7 +238,7 @@ same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph 
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-<hash>'; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8">  <meta name="viewport" …>  <meta name="referrer" content="no-referrer">
 <title>Strategy map: <slug></title>
 <style> scripts/viewer/viewer.css </style>
@@ -239,14 +253,19 @@ same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph 
 ```
 
 - **The CSP meta is the first element of `<head>`** and is exactly
-  `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'` (the renderer's
-  `CSP` constant): no request of any kind (scripts, styles, images, fonts, frames, connections,
-  forms) leaves the page.
+  `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-<hash>'; base-uri 'none'; form-action 'none'`
+  (the renderer's `CSP_TEMPLATE`), where `<hash>` is the base64 SHA-256 of the inline viewer
+  script's exact text, computed by the renderer (same viewer, same hash): no request of any kind
+  (scripts, styles, images, fonts, frames, connections, forms) leaves the page, no `<base>` can
+  redirect it, and no script runs but the viewer as rendered: an injected or altered inline
+  script does not match the hash and is blocked.
 - **The map is data, never markup**: the JSON block holds the text of `strategy.json` with `<`,
   `>`, `&`, U+2028 and U+2029 written as `\u003c`, `\u003e`, `\u0026`, `\u2028` and `\u2029`,
   so no text of the map can end the block, open a tag or a comment; `JSON.parse` of the block
   gives the same object as `strategy.json`. The page carries no other text of the map: the viewer
-  writes every label with `textContent`.
+  writes every label with `textContent`, sets SVG attributes only from a fixed list
+  (`SVG_ATTRS`: no event handler, `href`, `src` or `xlink:href`), and keeps every map keyed by an
+  id in an `Object.create(null)` object, so no id can reach a prototype member.
 - **The viewer** is `scripts/viewer/viewer.css` and `scripts/viewer/viewer.js`, read from beside
   the renderer and inlined as they are (no build step). A viewer file that cannot be read, or that
   contains `</script`, `</style` (any case) or `<!--`, exits 2 naming the file, and nothing is
@@ -293,16 +312,30 @@ same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph 
 
 ## Saving
 
-`--save --store STORE --slug SLUG` writes only below `realpath(STORE)/SLUG/`:
+`--save --slug SLUG` writes only below `strategy.dir/SLUG/`, and the renderer finds
+`strategy.dir` itself, the way `strategy-facts.sh` does: `strategy.dir` of the rendered config
+(`HARNESS_CONFIG_JSON`, default `${HARNESS_HOME:-~/harness-hub}/build/config.json`), or the
+default `~/.local/state/harness/strategy` when that file or the key is missing (the safe
+choice: the facts' `config.dir` is then that same default); a leading `~` expanded from `HOME`,
+then resolved with `realpath`. The command line cannot move it: `render-strategy.py` is
+allow-listed, so a store taken from an argument would let a save overwrite files anywhere (a
+checkout, say) without a prompt.
 
+- `strategy.dir` that is not a string, is blank or is a relative path is refused (exit 2):
+  set it in `harness.toml`, `harness apply`, `harness doctor`;
+- `--store STORE` is optional; when given, `realpath(STORE)` must be `strategy.dir` (else exit 2,
+  nothing written);
 - `SLUG` matches `[a-z0-9][a-z0-9-]{0,62}` and equals `map.slug` (else exit 2);
 - a `SLUG` directory that is a symlink is refused, and so is a `strategy.json`, `strategy.md` or
-  `strategy.html` that is a symlink or resolves outside the directory (the write would leave the store); the
-  store itself may be a symlink, it is resolved first;
+  `strategy.html` that is a symlink or resolves outside the directory (the write would leave
+  `strategy.dir`); `strategy.dir` itself may be a symlink, it is resolved first;
 - `strategy.json`, `strategy.md` and `strategy.html` are replaced through a temporary file and a
   rename;
 - `strategy.v<N>.json` takes `N` one above the highest version kept (1 for the first save),
-  created exclusively: a version file is never overwritten.
+  created exclusively: a version file is never overwritten; one created meanwhile by another
+  save moves `N` up (50 tries). `N` runs from 1 to 999999 without leading zeros, read the same
+  way by `strategy-facts.sh` (`strategy.v010.json` is no version);
+- every file gets mode `0644` less the umask.
 
 ## Refused (exit 1, nothing written)
 
@@ -317,13 +350,17 @@ same page); a date appears only with `--date`, as a `Drafted <date>.` paragraph 
 5. The shape is wrong: an unknown or missing key, a value off its list, a text with a line
    break, a bad slug, no success criterion, an empty phase or exit-criteria list, a non-string
    `test`, more than 5 questions → the path of the key.
-6. A malformed or duplicate id, or an id twice in one reference list.
+6. A malformed or duplicate id, an id twice in one reference list, or an id that is an
+   `Object.prototype` name (`constructor`, `toString`, `valueOf` …).
 7. A `depends_on` entry that is not a step, or the step itself; a `covers`, `relies_on`,
    assumption `test` or risk `step` that names no such id.
 8. A dependency cycle → the cycle, as `S1 -> S4 -> S3 -> S1`.
 9. A success criterion no step covers.
 10. A low-confidence assumption that a step relies on, without a `test` step, or whose test
-    step is not a (transitive) dependency of every step relying on it.
+    step is not a (transitive) dependency of every step relying on it, or whose test step
+    relies on it itself ("the test step must not rely on the assumption it tests"). The cycle
+    search and this check walk the graph without recursion: a chain of any length gives a
+    refusal or a map, never a traceback.
 11. A `next_skill` not in `facts.next_skills`.
 12. Not exactly one recommended option; fewer than 2 or more than `config.max_options` options.
 13. With `--check`, a closing keyword in the map's text (`Fixes #12`) → "write the bare #12".

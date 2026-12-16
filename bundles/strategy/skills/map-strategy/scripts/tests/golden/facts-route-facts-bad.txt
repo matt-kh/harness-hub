@@ -141,7 +141,8 @@
   "problems": [
     "route-facts.sh of the route-task skill gave no skills (exit 3): falling back to harness catalog; run it by hand to see why",
     "map broken: strategy.json is not a readable JSON object, left out; open TMP/u/strategy/broken/strategy.json or re-render it with the map-strategy renderer",
-    "map two-values: strategy.json is not a readable JSON object, left out; open TMP/u/strategy/two-values/strategy.json or re-render it with the map-strategy renderer"
+    "map two-values: strategy.json is not a readable JSON object, left out; open TMP/u/strategy/two-values/strategy.json or re-render it with the map-strategy renderer",
+    "1 map directory in TMP/u/strategy left out: the name is not a slug ([a-z0-9][a-z0-9-]{0,62}); rename it to a slug or move it out of strategy.dir"
   ]
 }
 # calls:

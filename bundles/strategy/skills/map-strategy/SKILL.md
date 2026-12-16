@@ -69,11 +69,12 @@ repository declares and any `.claude/skills|agents` name collisions.
 ## Procedure
 
 ### Step 1 — Facts (read-only)
-Pass `--artifacts-mcp yes` when this session has the claude-artifacts publish tools (for
-example `publish_files` or `publish_version`), else `--artifacts-mcp no`:
+Replace `<yes|no>` before running: `yes` when this session has the claude-artifacts publish
+tools (for example `publish_files` or `publish_version` in your tool list), else `no`. A script
+cannot see MCP servers, so this is your answer, not a guess it makes:
 ```bash
 SCRATCH=$(mktemp -d); echo "$SCRATCH"   # note this literal path: shell variables do not survive between calls
-bash {{ provider.skills_dir }}/map-strategy/scripts/strategy-facts.sh --artifacts-mcp no > "$SCRATCH/facts.json" \
+bash {{ provider.skills_dir }}/map-strategy/scripts/strategy-facts.sh --artifacts-mcp <yes|no> > "$SCRATCH/facts.json" \
   || echo "strategy-facts.sh failed (exit $?)"
 jq '{config, skills_source, next_skills, repo, maps, lessons: [.lessons.entries[]? | {id, domain, status}], publish, problems}' "$SCRATCH/facts.json"
 ```
@@ -83,8 +84,9 @@ Use the literal scratch path from the first line in every later command.
 - `problems` → carry on and repeat them in the preview (no rendered config: the active bundles
   are unknown; no harness CLI: only `manual` hand-offs; a broken saved map: named, left out).
 - `--revise SLUG`: the slug must be in `maps`; else name the saved slugs and stop. Copy the
-  saved map into scratch (a read of `{{ strategy.dir }}`):
-  `cp '<config.dir>/<SLUG>/strategy.json' "$SCRATCH/map.json"` (`config.dir` is
+  saved map into scratch without its `layout` (a read of `{{ strategy.dir }}`; the layout is
+  renderer output and would be refused once the planner changes a step):
+  `jq 'del(.layout)' '<config.dir>/<SLUG>/strategy.json' > "$SCRATCH/map.json"` (`config.dir` is
   `{{ strategy.dir }}` with `~` expanded; quote it).
 
 ### Step 2 — Intake (at most two rounds)
@@ -117,9 +119,11 @@ python3 {{ provider.skills_dir }}/map-strategy/scripts/render-strategy.py --fact
   planner) and run both again until they pass. A line about the facts → re-run Step 1, never
   edit the facts. A date, Priority or Rank refusal is rule 78-strategy: write a horizon or a
   dependency instead.
-- Exit 2: a usage or confinement error (an `--out-dir` outside the system temp directory, a bad
-  slug) or a missing or unsafe viewer file → fix the command line; a viewer error is a hub
-  install problem: quote it and stop (suggest `harness doctor`).
+- Exit 2: a usage or confinement error (an `--out-dir` outside the system temp directory, owned
+  by another user or holding a symlink; a bad slug; a `strategy.dir` that is blank or relative
+  in the rendered config) or a missing or unsafe viewer file → fix the command line (a fresh
+  `mktemp -d`); a config or viewer error is a hub install problem: quote it and stop (suggest
+  `harness doctor`).
 
 ### Step 5 — Preview
 Show a summary of `$SCRATCH/out/strategy.md` (the goal, the end state with its criteria, the
@@ -133,10 +137,12 @@ of option, the priorities and any dates are the user's. Then ask ONE question: *
 - **Revise** → take the change (and any answers to the open questions) back to Step 3 with the
   current `map.json`, then Step 4 and Step 5 again.
 - **Cancel** → stop: "The draft is in `<SCRATCH>/out`; nothing was saved."
-- **Save** (the user's yes) → write the map into `{{ strategy.dir }}`, passing `config.dir` from
-  the facts as a literal quoted path, the map's slug, and today's date for the `Drafted` line:
+- **Save** (the user's yes) → write the map into `{{ strategy.dir }}`, passing the map's slug
+  and today's date for the `Drafted` line. The renderer reads `strategy.dir` from the rendered
+  config itself (the same directory as the facts' `config.dir`); never pass `--store` or point
+  the save anywhere else:
 ```bash
-python3 {{ provider.skills_dir }}/map-strategy/scripts/render-strategy.py --facts "$SCRATCH/facts.json" --model "$SCRATCH/map.json" --check --save --store '<config.dir>' --slug <slug> --date <YYYY-MM-DD>
+python3 {{ provider.skills_dir }}/map-strategy/scripts/render-strategy.py --facts "$SCRATCH/facts.json" --model "$SCRATCH/map.json" --check --save --slug <slug> --date <YYYY-MM-DD>
 ```
   It prints the saved `strategy.md`, `strategy.html` and `strategy.v<N>.json`; earlier versions
   are kept. Exit codes as in Step 4.
@@ -153,26 +159,37 @@ Offer only what the arguments asked for or the user requests, and ask once per p
   `docs/strategy/<slug>/` to `<repo>`?" Only on a yes, on a new branch off the default branch
   (`repo.default_branch`; when null, `git symbolic-ref --quiet --short refs/remotes/origin/HEAD`
   in the checkout, or ask), never on the default branch itself, in a scratch worktree so the
-  user's checkout is not touched:
+  user's checkout is not touched. `<branch>` is `strategy-<slug>`; when that branch already
+  exists (locally: `git -C '<repo.root>' rev-parse --verify --quiet refs/heads/strategy-<slug>`,
+  or on the remote: `git -C '<repo.root>' ls-remote --heads origin strategy-<slug>`), tell the
+  user and take `strategy-<slug>-2` (then `-3` …), the first that is free in both; never reuse,
+  reset or force-push an existing branch.
   ```bash
   git -C '<repo.root>' fetch origin '<default>'
-  git -C '<repo.root>' worktree add -b strategy-<slug> "$SCRATCH/repo" 'origin/<default>'
+  git -C '<repo.root>' worktree add -b <branch> "$SCRATCH/repo" 'origin/<default>'
+  git -C "$SCRATCH/repo" ls-files docs/strategy/<slug>    # any output: the map is already merged, this is an update
   mkdir -p "$SCRATCH/repo/docs/strategy/<slug>"
   cp '<config.dir>/<slug>/strategy.json' '<config.dir>/<slug>/strategy.md' '<config.dir>/<slug>/strategy.html' "$SCRATCH/repo/docs/strategy/<slug>/"
   git -C "$SCRATCH/repo" add docs/strategy/<slug>
   git -C "$SCRATCH/repo" commit -m "Add the <slug> strategy map"
-  git -C "$SCRATCH/repo" push -u origin strategy-<slug>
+  git -C "$SCRATCH/repo" push -u origin <branch>
   ```
+  When `docs/strategy/<slug>/` is already on the default branch, the change is an update of that
+  map: write the commit subject and the title as "Update the <slug> strategy map" and say in the
+  PR/MR body that it replaces the map merged before (name the saved `strategy.v<N>.json`).
   Commit subject and branch carry no ticket key; the body may mention one bare. Then open the
   PR/MR labelled `agent-worked`, its body naming the issue or ticket the user gave as a mention
   only (`#12`, `PROJ-123`) — never a closing keyword:
-  - GitHub: `gh pr create -R <owner/repo> -H strategy-<slug> -B <default> -t "Add the <slug> strategy map" -F "$SCRATCH/pr-body.md" -l agent-worked`
-  - GitLab: `glab mr create --source-branch strategy-<slug> --target-branch <default> --title "<KEY> Add the <slug> strategy map" --description-file "$SCRATCH/pr-body.md" --label agent-worked --squash-before-merge --remove-source-branch`
+  - GitHub: `gh pr create -R <owner/repo> -H <branch> -B <default> -t "Add the <slug> strategy map" -F "$SCRATCH/pr-body.md" -l agent-worked`
+  - GitLab: `glab mr create --source-branch <branch> --target-branch <default> --title "<KEY> Add the <slug> strategy map" --description-file "$SCRATCH/pr-body.md" --label agent-worked --squash-before-merge --remove-source-branch`
     (the title starts with the ticket key when there is one; without one the guard asks).
 
   Needs `publish.gh` or `publish.glab` `authenticated`; else name the login (`gh auth status`,
-  `glab auth status`) and stop after the push. Then `git -C '<repo.root>' worktree remove
-  "$SCRATCH/repo"`. The merge is the human's.
+  `glab auth status`) and stop after the push. **Cleanup, last and always:** once the PR/MR is
+  open, or as soon as the flow stops after `worktree add` (no login, a refused push, the user
+  says stop), remove the scratch worktree: `git -C '<repo.root>' worktree remove
+  "$SCRATCH/repo"` (it holds only the copied map files; when git refuses because they are
+  uncommitted, add `--force`). The branch stays for the PR/MR. The merge is the human's.
 - **`--publish`** (a private artifact): only when `publish.artifacts_mcp` is `yes` and the
   artifacts publish tools are in this session; else say it is unavailable and stop. Ask:
   "Publish `strategy.html` as a private artifact?" Only on a yes, publish the saved

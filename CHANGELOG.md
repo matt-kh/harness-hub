@@ -38,21 +38,29 @@ prints every one between your applied version and the new one.
   hand-off targets), the repository and its declaration, the saved maps, the lesson index and
   whether `gh`/`glab` are logged in, read-only (one `strategy_facts 1` JSON object); at most two
   intake rounds settle the start, the measurable end state, constraints, non-goals and the
-  horizon; the new read-only `strategy-planner` agent (planning model policy; Read, Grep, Glob,
-  Bash) returns a `strategy_model 1` JSON (2 to `strategy.max_options` options with exactly one
+  horizon; the new design-only `strategy-planner` agent (planning model policy; Read, Grep, Glob,
+  and Bash for inspection) returns a `strategy_model 1` JSON (2 to `strategy.max_options` options with exactly one
   recommended, phases and steps with horizons and dependencies, assumptions, risks, decisions
   for the human, at most five questions). `render-strategy.py --check` is the only way a map is
   made: it refuses (exit 1, nothing written) a wrong shape or id, a planner-supplied layout, a
   dangling reference, a dependency cycle, an uncovered success criterion, a low-confidence
-  assumption relied on without an earlier test step, a hand-off to a skill that is not
-  installed, not exactly one recommended option, a date, Priority, Rank or due key or a calendar
-  date, and a closing keyword; it computes a deterministic layered layout and the critical path
+  assumption relied on without an earlier test step (or relied on by its own test step), an id
+  that is an `Object.prototype` name, a hand-off to a skill that is not installed, not exactly
+  one recommended option, a date, Priority, Rank or due key or a calendar date (named forms with
+  a plausible year; `8000-80` or `RFC 2119-01` pass), and a closing keyword; it walks the graph
+  without recursion, computes a deterministic layered layout and the critical path
   (independent of input order and `PYTHONHASHSEED`) and writes `strategy.json`, `strategy.md`
-  (with a Mermaid fallback and a hand-off table) and `strategy.html` to a scratch directory under
-  the system temp directory, or with `--save` to `strategy.dir/<slug>/` plus a never-overwritten
-  `strategy.v<N>.json` per revision; `--date` is the only way a date reaches the output.
-  `strategy.html` is one offline page (CSP `default-src 'none'`, the map as an escaped JSON data
-  block, every label written with `textContent`, only status and theme in `localStorage`) with
+  (with a Mermaid fallback whose node ids are `n_`-prefixed and a hand-off table) and
+  `strategy.html`, mode 0644 through a temporary file and a rename, to a scratch directory under
+  the system temp directory (yours, no symlinked map file), or with `--save` to
+  `strategy.dir/<slug>/` plus a never-overwritten `strategy.v<N>.json` per revision. The renderer
+  is allow-listed, so it reads `strategy.dir` itself from the rendered config (the default when
+  there is none, as the facts script does) and refuses a `--store` that is not that directory:
+  no argument can point a save into a checkout. `--date` is the only way a date reaches the output.
+  `strategy.html` is one offline page (CSP `default-src 'none'`, `script-src` only the inlined
+  viewer by its SHA-256, `base-uri` and `form-action 'none'`; the map as an escaped JSON data
+  block, every label written with `textContent`, SVG attributes from a fixed list, prototype-free
+  index maps, only status and theme in `localStorage`) with
   four views (path map with pan, zoom, filters and a detail panel; options; a risk matrix; an
   assumptions board), step status, a theme switch and a print layout. Hand-off commands are
   printed, never run; `--to-repo` (a PR/MR adding `docs/strategy/<slug>/` from a scratch

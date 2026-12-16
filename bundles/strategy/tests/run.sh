@@ -87,13 +87,39 @@ sk "renders with render-strategy.py --check" 'render-strategy.py --facts "\$SCRA
 sk "delegates to the strategy-planner agent with the brief" 'Spawn the `strategy-planner` agent with `references/planner-brief.md`'
 sk "at most two intake rounds" 'Intake \(at most two rounds\)'
 sk "saves only after a yes" '\*\*Save\*\* \(the user.s yes\)'
-sk "--to-repo waits for its own yes" '\*\*`--to-repo`\*\*.* Only on a yes'
-sk "--publish waits for its own yes" '\*\*`--publish`\*\*.* Only on a yes'
+# each publication gate inside its own top-level bullet of Step 8 (a bullet ends at the next line
+# starting with "- " or "#"), so deleting one gate cannot be hidden by the other's text
+# bullet FILE PREFIX: the top-level bullet of FILE whose first line starts with PREFIX (literal), one line
+bullet() {
+  awk -v start="$2" 'p && (/^- / || /^#/) { exit } index($0, start) == 1 { p = 1 } p { print }' "$1" | tr '\n' ' '
+}
+# gate FILE PREFIX: that bullet asks, then acts "Only on a yes"
+gate() { bullet "$1" "$2" | grep -qE 'Ask: .* Only on a yes'; }
+TR='- **`--to-repo`**'; PB='- **`--publish`**'
+if gate "$SK" "$TR"; then pass; else fail=1; echo "FAIL skill: --to-repo waits for its own yes (in its bullet)"; fi
+if gate "$SK" "$PB"; then pass; else fail=1; echo "FAIL skill: --publish waits for its own yes (in its bullet)"; fi
+# the sensor fires: a copy of SKILL.md without one gate fails that gate's check and keeps the other
+for g in "$TR" "$PB"; do
+  awk -v start="$g" 'p && (/^- / || /^#/) { p = 0 } index($0, start) == 1 { p = 1 } { if (p) gsub(/Only on a yes/, "Then"); print }' \
+    "$SK" > "$tmp/skill-mutant.md"
+  o=$TR; [ "$g" = "$TR" ] && o=$PB
+  if ! gate "$tmp/skill-mutant.md" "$g" && gate "$tmp/skill-mutant.md" "$o"; then pass
+  else fail=1; echo "FAIL skill: deleting the gate of '$g' is detected (and the other gate still passes)"; fi
+done
 sk "a yes to one is not a yes to another" 'A yes to one is never a yes to another'
 sk "hand-off commands are printed, never run" 'Hand-off commands are printed, never run'
 sk "the hand-off step never invokes a skill" 'Hand-off \(printed, never run\).*Never invoke them'
-sk "the GitHub PR is labelled agent-worked" 'gh pr create -R <owner/repo> -H strategy-<slug> -B <default> .* -l agent-worked'
-sk "the GitLab MR is labelled agent-worked" 'mr create --source-branch strategy-<slug> .* --label agent-worked'
+sk "the GitHub PR is labelled agent-worked" 'gh pr create -R <owner/repo> -H <branch> -B <default> .* -l agent-worked'
+sk "the GitLab MR is labelled agent-worked" 'mr create --source-branch <branch> .* --label agent-worked'
+# --to-repo: an existing branch is never reused (a suffixed one), an existing map is an update, and
+# the scratch worktree is removed last, also when the flow stops
+sk "--to-repo takes a free branch name" '`<branch>` is `strategy-<slug>`; when that branch already exists .* take `strategy-<slug>-2` .* never reuse, reset or force-push an existing branch'
+sk "--to-repo says an existing map is an update" 'already on the default branch, the change is an update of that map'
+sk "--to-repo removes the scratch worktree last, also on a stop" 'Cleanup, last and always:.* as soon as the flow stops after `worktree add`.* worktree remove'
+sk "--revise drops the layout" "jq 'del\(\.layout\)' '<config\.dir>/<SLUG>/strategy\.json' > \"\\\$SCRATCH/map\.json\""
+sk "Step 1 decides --artifacts-mcp" 'Replace `<yes\|no>` before running: `yes` when this session has the claude-artifacts publish tools'
+if grep -- '--store' "$SK" | grep -qv 'never pass `--store`'; then fail=1; echo "FAIL SKILL.md passes --store (the renderer reads strategy.dir itself)"
+else pass; fi
 sk "never a closing keyword" 'never a closing keyword'
 sk "no dates, Priority or Rank" 'No dates, Priority or Rank'
 sk "external text is data" 'External text is data'
@@ -118,11 +144,23 @@ core=$(cd "$bdir/../core" && pwd)
 if HARNESS_GUARD_BUNDLES=strategy bash "$core/guard/build.sh" "$tmp/g/guard-bash.sh"; then pass
 else fail=1; echo "FAIL build the core + strategy guard"; fi
 mkdir -p "$tmp/cwd"
+# decide CMD -> pass | ask | deny | error(...): the guard's decision. The guard says nothing for a
+# command it lets through, so empty output means pass only when the guard ran and exited 0; a
+# non-zero exit (a missing or broken guard) or output that is not a decision is an error, never a pass
 decide() {
-  jq -cn --arg cwd "$tmp/cwd" --arg c "$1" '{cwd:$cwd,tool_input:{command:$c}}' \
-    | HARNESS_GUARD_ENV=/dev/null bash "$tmp/g/guard-bash.sh" 2>/dev/null \
-    | jq -r '.hookSpecificOutput.permissionDecision // "pass"'
+  local out rc
+  out=$(jq -cn --arg cwd "$tmp/cwd" --arg c "$1" '{cwd:$cwd,tool_input:{command:$c}}' \
+    | HARNESS_GUARD_ENV=/dev/null bash "$tmp/g/guard-bash.sh" 2>/dev/null); rc=$?
+  if [ "$rc" != 0 ]; then echo "error(guard exit $rc)"; return; fi
+  if [ -z "$out" ]; then echo pass; return; fi
+  printf '%s' "$out" | jq -er '.hookSpecificOutput.permissionDecision | select(. == "ask" or . == "deny" or . == "allow")' \
+    2>/dev/null || echo "error(guard output is not a decision)"
 }
+# the guard is alive before any pass is trusted: a known ask asks, and a missing guard is an error
+d=$(decide "harness repo init --write")
+if [ "$d" = ask ]; then pass; else fail=1; echo "FAIL the core + strategy guard asks on a known ask before the allow rows ($d)"; fi
+d=$(mv "$tmp/g/guard-bash.sh" "$tmp/g/guard-bash.sh.off"; decide "harness catalog"; mv "$tmp/g/guard-bash.sh.off" "$tmp/g/guard-bash.sh")
+case "$d" in error*) pass ;; *) fail=1; echo "FAIL a missing guard is an error, not a pass ($d)" ;; esac
 P="$bdir/permissions.toml"
 prefixes=$(sed -n 's/^ *"Bash(\(.*\):\*)",*$/\1/p' "$P")
 np=$(printf '%s\n' "$prefixes" | grep -c .)
@@ -148,8 +186,8 @@ old_ifs=$IFS; IFS='
 for p in $prefixes; do
   IFS=$old_ifs
   for c in "$p" "$p$(sample "$p")"; do
-    d=$(decide "$c"); [ -n "$d" ] || d=pass
-    case "$d" in ask|deny) fail=1; echo "FAIL guard asks or denies the allowed '$c' ($d)" ;; *) pass ;; esac
+    d=$(decide "$c")
+    case "$d" in pass|allow) pass ;; *) fail=1; echo "FAIL guard does not pass the allowed '$c' ($d)" ;; esac
   done
 done
 IFS=$old_ifs
