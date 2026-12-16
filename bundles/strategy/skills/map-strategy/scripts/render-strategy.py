@@ -31,7 +31,7 @@ Writes (into DIR with --out-dir, into STRATEGY_DIR/SLUG/ with --save; --check al
                      viewer draws the path map
   strategy.vN.json   --save only: a copy of strategy.json, N one above the highest kept version;
                      a version file is never overwritten
-Every file is written through a temporary file and a rename, with mode 0644 less the umask.
+Every file is written through a temporary file and a rename, with mode 0600 (owner-only).
 
 --save writes only below STRATEGY_DIR/SLUG/. STRATEGY_DIR is strategy.dir read by the renderer
 itself from the rendered config (HARNESS_CONFIG_JSON, default
@@ -934,18 +934,10 @@ def render_html(result: Dict[str, Any], data: str, date: Optional[str], viewer: 
     return "\n".join(lines)
 
 
-def file_mode() -> int:
-    """0644 less the process umask: the mode of every file the renderer writes."""
-    mask = os.umask(0o022)
-    os.umask(mask)
-    return 0o644 & ~mask
-
-
 def write_file(path: str, text: str) -> None:
     """Write through a temporary file and a rename, so a symlink at PATH is replaced, never followed."""
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".strategy-")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".strategy-")   # 0600: maps stay the owner's
     try:
-        os.fchmod(fd, file_mode())   # mkstemp creates 0600; the map files are 0644 less the umask
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
         os.replace(tmp, path)
@@ -1056,11 +1048,10 @@ def save(target: str, files: Dict[str, str]) -> str:
             break
         vpath = os.path.join(target, "strategy.v%d.json" % n)
         try:
-            fd = os.open(vpath, flags, 0o644)   # O_EXCL: a version file is never overwritten
+            fd = os.open(vpath, flags, 0o600)   # O_EXCL: a version file is never overwritten; owner-only
         except FileExistsError:
             n += 1
             continue
-        os.fchmod(fd, file_mode())
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(files["strategy.json"])
         return vpath

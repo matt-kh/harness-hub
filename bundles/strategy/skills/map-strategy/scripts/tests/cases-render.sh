@@ -460,12 +460,12 @@ with open(vpath) as fh:
 PY
 PYTHONDONTWRITEBYTECODE=1 "$SPY" "$tmp/race.py" "$SR" "$tmp/st7" > "$tmp/race.out" 2>&1
 ok $? "render: a version file taken by a concurrent save moves N up (v1, v2 taken -> v3), never a traceback$( [ -s "$tmp/race.out" ] && printf ' (%s)' "$(tail -1 "$tmp/race.out")")"
-# file modes: the map files and the version file share 0644 less the umask
-(umask 022; ssave "$tmp/st8" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export --out-dir "$tmp/srender/modes" > /dev/null 2>&1)
-"$SPY" -c 'import os, sys; m = {oct(os.stat(p).st_mode & 0o777) for p in sys.argv[1:]}; sys.exit(0 if m == {"0o644"} else 1)' \
+# file modes: every file the renderer writes is owner-only (0600), like the lessons records, whatever the umask
+(umask 000; ssave "$tmp/st8" --facts "$SFACTS" --model "$SMIN" --save --slug invoice-export --out-dir "$tmp/srender/modes" > /dev/null 2>&1)
+"$SPY" -c 'import os, sys; m = {oct(os.stat(p).st_mode & 0o777) for p in sys.argv[1:]}; sys.exit(0 if m == {"0o600"} else 1)' \
   "$tmp/st8/invoice-export/strategy.json" "$tmp/st8/invoice-export/strategy.md" "$tmp/st8/invoice-export/strategy.html" \
   "$tmp/st8/invoice-export/strategy.v1.json" "$tmp/srender/modes/strategy.json" "$tmp/srender/modes/strategy.html"
-ok $? "render: with umask 022 every saved and scratch file is 0644 (strategy.json, .md, .html, .v1.json)"
+ok $? "render: even with umask 000 every saved and scratch file is 0600 (strategy.json, .md, .html, .v1.json)"
 
 # strategy.dir comes from the rendered config, never from the command line
 mkdir -p "$tmp/fakerepo/.git"; fr_before=$(tree_sum "$tmp/fakerepo")

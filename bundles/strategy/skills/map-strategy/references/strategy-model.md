@@ -34,7 +34,7 @@ symlinked map file, a bad or mismatched `--slug`, a `--store` that is not `strat
 `strategy.dir` that is not a string, blank or relative, a save target that leaves
 `strategy.dir`, a viewer file that is missing or could end its inline element, see The page),
 and nothing is written. Every file is written through a temporary file and a rename, with mode
-`0644` less the umask.
+`0600` (owner-only, like the lessons records).
 
 ## The facts the renderer reads
 
@@ -335,7 +335,7 @@ checkout, say) without a prompt.
   created exclusively: a version file is never overwritten; one created meanwhile by another
   save moves `N` up (50 tries). `N` runs from 1 to 999999 without leading zeros, read the same
   way by `strategy-facts.sh` (`strategy.v010.json` is no version);
-- every file gets mode `0644` less the umask.
+- every file gets mode `0600` (owner-only).
 
 ## Refused (exit 1, nothing written)
 

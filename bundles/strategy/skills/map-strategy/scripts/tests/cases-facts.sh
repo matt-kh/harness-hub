@@ -28,7 +28,10 @@ printf '%s\n' '{"goal": "a"} {"goal": "b"}' > "$HOME/strategy/two-values/strateg
 # a map directory whose name is not a slug (the renderer can never write it): left out, counted in problems
 mkdir -p "$HOME/strategy/Not_A_Slug"
 cp "$FX/maps/beta/strategy.json" "$HOME/strategy/Not_A_Slug/strategy.json"
-maps_before=$(tree_sum "$HOME")
+# only the dirs the facts script reads: other files under $HOME (e.g. the macOS system
+# python bytecode cache in ~/Library/Caches) are not the script's doing
+state_sum() { for d in strategy strategy-two lessons; do printf '== %s\n' "$d"; tree_sum "$HOME/$d"; done; }
+maps_before=$(state_sum)
 for r in plain owns; do
   mkdir -p "$tmp/repos/$r"
   [ ! -d "$FX/repos/$r" ] || cp -R "$FX/repos/$r/." "$tmp/repos/$r/"
@@ -81,7 +84,7 @@ PATH=$PA golden facts-usage-artifacts "$R" bash "$F" --artifacts-mcp 's3cr3t-VAL
 PATH=$PA golden facts-usage-missing "$R" bash "$F" --artifacts-mcp
 
 [ "$(tree_sum "$here/fixtures")" = "$fx_before" ]; ok $? "strategy-facts: the fixtures are unchanged after every run"
-[ "$(tree_sum "$HOME")" = "$maps_before" ]; ok $? "strategy-facts: the strategy dirs and the lessons index are unchanged after every run"
+[ "$(state_sum)" = "$maps_before" ]; ok $? "strategy-facts: the strategy dirs and the lessons index are unchanged after every run"
 [ "$(tree_sum "$tmp/repos")" = "$repos_before" ]; ok $? "strategy-facts: the repositories are unchanged after every run"
 for r in plain owns; do
   [ "$(ls -A "$tmp/repos/$r/.git")" = "" ]; ok $? "strategy-facts: nothing was written into repos/$r/.git"
