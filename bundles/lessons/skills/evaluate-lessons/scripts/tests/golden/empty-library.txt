@@ -1,0 +1,52 @@
+# exit 0
+{
+  "harness": "TMP/hub/bin/harness",
+  "hub": {
+    "root": "TMP/hub",
+    "branch": "main",
+    "base_ref": "HEAD",
+    "repo": "acme/hub"
+  },
+  "repo_owns": false,
+  "filter": {
+    "ids": [],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [],
+  "lessons": [],
+  "issues": {
+    "items": [
+      {
+        "number": 7,
+        "title": "Fix the demo rule",
+        "state": "OPEN",
+        "labels": [
+          "bug"
+        ],
+        "updatedAt": "2026-10-21T00:00:00Z"
+      }
+    ],
+    "truncated": false
+  },
+  "prs": {
+    "items": [
+      {
+        "number": 8,
+        "title": "Rework the demo guard",
+        "state": "OPEN",
+        "isDraft": true,
+        "headRefName": "demo",
+        "baseRefName": "main",
+        "mergedAt": null
+      }
+    ],
+    "truncated": false
+  }
+}
+# calls:
+lessons list --json --config /home/u/harness.toml
+lessons stats --json --config /home/u/harness.toml
+catalog --json --config /home/u/harness.toml
+gh issue list -R acme/hub --state all --limit 200 --json number,title,state,labels,updatedAt
+gh pr list -R acme/hub --state all --limit 200 --json number,title,state,isDraft,headRefName,baseRefName,mergedAt

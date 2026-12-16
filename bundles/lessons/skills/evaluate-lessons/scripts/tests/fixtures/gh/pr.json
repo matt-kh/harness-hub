@@ -1,0 +1,11 @@
+[
+  {
+    "number": 8,
+    "title": "Rework the demo guard",
+    "state": "OPEN",
+    "isDraft": true,
+    "headRefName": "demo",
+    "baseRefName": "main",
+    "mergedAt": null
+  }
+]

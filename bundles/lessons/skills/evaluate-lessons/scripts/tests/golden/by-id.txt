@@ -1,0 +1,119 @@
+# exit 0
+{
+  "harness": "TMP/hub/bin/harness",
+  "hub": {
+    "root": "TMP/hub",
+    "branch": "main",
+    "base_ref": "HEAD",
+    "repo": "acme/hub"
+  },
+  "repo_owns": false,
+  "filter": {
+    "ids": [
+      "base-002",
+      "base-099"
+    ],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [
+    "base-099"
+  ],
+  "lessons": [
+    {
+      "id": "base-002",
+      "status": "recurring",
+      "scope": "domain",
+      "domain": "base",
+      "bundles": [],
+      "guide_ref": "demo/skills/demo",
+      "sensor_ref": "demo/doctor/demo-check",
+      "source": "retro",
+      "created": "2026-10-01",
+      "updated": "2026-10-20",
+      "uses": 0,
+      "helped": 0,
+      "recurred": 3,
+      "recurred_objective": 3,
+      "candidate_edit": "",
+      "validation": "none",
+      "validated_at": "",
+      "validated_guard_id": "",
+      "situation": "situation of base-002",
+      "lesson": "lesson of base-002",
+      "evidence": [
+        "test: evidence of base-002"
+      ],
+      "stale": false,
+      "history": [
+        "2026-10-01 created (source retro)",
+        "2026-10-05 note: used"
+      ],
+      "stats": [],
+      "guide": {
+        "ref": "demo/skills/demo",
+        "exists": true,
+        "path": "bundles/demo/skills/demo",
+        "commits": [
+          {
+            "sha": "6f52fde",
+            "date": "2026-10-21",
+            "subject": "Demo skill edit 11"
+          },
+          {
+            "sha": "756c20b",
+            "date": "2026-10-20",
+            "subject": "Demo skill edit 10"
+          }
+        ],
+        "more": false
+      },
+      "sensor": {
+        "ref": "demo/doctor/demo-check",
+        "exists": true,
+        "path": "bundles/demo/bundle.toml",
+        "commits": [],
+        "more": false
+      },
+      "can": {
+        "confirm": true,
+        "propose": true
+      }
+    }
+  ],
+  "issues": {
+    "items": [
+      {
+        "number": 7,
+        "title": "Fix the demo rule",
+        "state": "OPEN",
+        "labels": [
+          "bug"
+        ],
+        "updatedAt": "2026-10-21T00:00:00Z"
+      }
+    ],
+    "truncated": false
+  },
+  "prs": {
+    "items": [
+      {
+        "number": 8,
+        "title": "Rework the demo guard",
+        "state": "OPEN",
+        "isDraft": true,
+        "headRefName": "demo",
+        "baseRefName": "main",
+        "mergedAt": null
+      }
+    ],
+    "truncated": false
+  }
+}
+# calls:
+lessons list --json --config /home/u/harness.toml
+lessons stats --json --config /home/u/harness.toml
+catalog --json --config /home/u/harness.toml
+lessons show base-002 --config /home/u/harness.toml
+gh issue list -R acme/hub --state all --limit 200 --json number,title,state,labels,updatedAt
+gh pr list -R acme/hub --state all --limit 200 --json number,title,state,isDraft,headRefName,baseRefName,mergedAt

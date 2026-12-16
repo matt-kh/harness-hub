@@ -28,7 +28,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 | [gitlab](docs/bundles/gitlab.md) | scm / label-gated | stable | GitLab via glab: MR-based workflow, agent-label write gates, stacked-MR rules, Jira closing-keyword deny | [4 steps](docs/bundles/gitlab.md#manual-steps) |
 | [jira](docs/bundles/jira.md) | tracker / label-gated | stable | Jira Server client (jira CLI + skill), read-only jira-mcp server, Jira write governance in the guard | [3 steps](docs/bundles/jira.md#manual-steps) |
 | [k8s](docs/bundles/k8s.md) | kubernetes / read-only | stable | Read-only Kubernetes client (k8s CLI + skill), triage / audit / architect agents, kubeconfig and Secret guards | [4 steps](docs/bundles/k8s.md#manual-steps) |
-| [lessons](docs/bundles/lessons.md) | base / local | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro | [2 steps](docs/bundles/lessons.md#manual-steps) |
+| [lessons](docs/bundles/lessons.md) | base / local | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, an /evaluate-lessons skill that checks the open ones against the current code, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro | [2 steps](docs/bundles/lessons.md#manual-steps) |
 | [linux](docs/bundles/linux.md) | infrastructure / read-only | experimental | Linux hosts over SSH aliases: read-only lx CLI, skill and triage / audit agents; guards on remote mutations, interactive sessions, tunnels, uploads, disabled host-key checking, copied private keys and local disk / network changes | [2 steps](docs/bundles/linux.md#manual-steps) |
 | [obs](docs/bundles/obs.md) | operations / read-only | experimental | Read-only observability client (obs CLI + skill) for SigNoz, Prometheus and Grafana, an obs-triage agent, and API-key and raw-backend guards | [2 steps](docs/bundles/obs.md#manual-steps) |
 | [product](docs/bundles/product.md) | product / label-gated | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide | none |
@@ -196,7 +196,9 @@ Ten principles govern every change to the hub; each links to its document (check
   draft; nothing leaves the workstation ([lessons](docs/reference/lessons.md)). The
   experimental [`lessons`](docs/bundles/lessons.md) bundle closes the loop: an opt-in prompt
   hook records corrections (the class, never the text), a stop hook nudges once when a
-  session is due for review, and `/retro` writes at most two evidence-backed candidates.
+  session is due for review, `/retro` writes at most two evidence-backed candidates, and
+  `/evaluate-lessons` checks the open ones against the current code and recommends a decision
+  for each.
 - `harness plan` shows every path before `harness apply` writes; modified files are backed
   up; `harness uninstall` removes only the paths it recorded. Your text outside managed
   blocks is never touched.

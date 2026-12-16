@@ -1,0 +1,288 @@
+# exit 0
+{
+  "harness": "TMP/hub/bin/harness",
+  "hub": {
+    "root": "TMP/hub",
+    "branch": "main",
+    "base_ref": "HEAD",
+    "repo": "acme/hub"
+  },
+  "repo_owns": false,
+  "filter": {
+    "ids": [],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [],
+  "lessons": [
+    {
+      "id": "base-001",
+      "status": "candidate",
+      "scope": "domain",
+      "domain": "base",
+      "bundles": [],
+      "guide_ref": "demo/rules/10-demo",
+      "sensor_ref": "demo/guard.d/10-demo",
+      "source": "retro",
+      "created": "2026-10-01",
+      "updated": "2026-10-05",
+      "uses": 0,
+      "helped": 0,
+      "recurred": 0,
+      "recurred_objective": 0,
+      "candidate_edit": "",
+      "validation": "none",
+      "validated_at": "",
+      "validated_guard_id": "",
+      "situation": "situation of base-001",
+      "lesson": "lesson of base-001",
+      "evidence": [
+        "test: evidence of base-001"
+      ],
+      "stale": false,
+      "history": [
+        "2026-10-01 created (source retro)",
+        "2026-10-05 note: used"
+      ],
+      "stats": [
+        {
+          "scope": "domain base",
+          "window": "before",
+          "sessions": 2,
+          "asks": 1,
+          "denies": 2,
+          "corrections": 0
+        },
+        {
+          "scope": "domain base",
+          "window": "after",
+          "sessions": 2,
+          "asks": 1,
+          "denies": 2,
+          "corrections": 0
+        }
+      ],
+      "guide": {
+        "ref": "demo/rules/10-demo",
+        "exists": true,
+        "path": "bundles/demo/rules/10-demo.md",
+        "commits": [
+          {
+            "sha": "7b9f54a",
+            "date": "2026-10-10",
+            "subject": "Say what to do in the demo rule"
+          }
+        ],
+        "more": false
+      },
+      "sensor": {
+        "ref": "demo/guard.d/10-demo",
+        "exists": true,
+        "path": "bundles/demo/guard.d/10-demo.sh",
+        "commits": [],
+        "more": false
+      },
+      "can": {
+        "confirm": true,
+        "propose": false
+      }
+    },
+    {
+      "id": "base-002",
+      "status": "recurring",
+      "scope": "domain",
+      "domain": "base",
+      "bundles": [],
+      "guide_ref": "demo/skills/demo",
+      "sensor_ref": "demo/doctor/demo-check",
+      "source": "retro",
+      "created": "2026-10-01",
+      "updated": "2026-10-20",
+      "uses": 0,
+      "helped": 0,
+      "recurred": 3,
+      "recurred_objective": 3,
+      "candidate_edit": "",
+      "validation": "none",
+      "validated_at": "",
+      "validated_guard_id": "",
+      "situation": "situation of base-002",
+      "lesson": "lesson of base-002",
+      "evidence": [
+        "test: evidence of base-002"
+      ],
+      "stale": false,
+      "history": [
+        "2026-10-01 created (source retro)",
+        "2026-10-05 note: used"
+      ],
+      "stats": [],
+      "guide": {
+        "ref": "demo/skills/demo",
+        "exists": true,
+        "path": "bundles/demo/skills/demo",
+        "commits": [
+          {
+            "sha": "6f52fde",
+            "date": "2026-10-21",
+            "subject": "Demo skill edit 11"
+          },
+          {
+            "sha": "756c20b",
+            "date": "2026-10-20",
+            "subject": "Demo skill edit 10"
+          }
+        ],
+        "more": false
+      },
+      "sensor": {
+        "ref": "demo/doctor/demo-check",
+        "exists": true,
+        "path": "bundles/demo/bundle.toml",
+        "commits": [],
+        "more": false
+      },
+      "can": {
+        "confirm": true,
+        "propose": true
+      }
+    },
+    {
+      "id": "delivery-001",
+      "status": "confirmed",
+      "scope": "domain",
+      "domain": "delivery",
+      "bundles": [],
+      "guide_ref": "demo/rules/99-gone",
+      "sensor_ref": "demo/skills/demo",
+      "source": "retro",
+      "created": "2026-10-01",
+      "updated": "2026-10-05",
+      "uses": 0,
+      "helped": 0,
+      "recurred": 0,
+      "recurred_objective": 0,
+      "candidate_edit": "",
+      "validation": "none",
+      "validated_at": "",
+      "validated_guard_id": "",
+      "situation": "situation of delivery-001",
+      "lesson": "lesson of delivery-001",
+      "evidence": [
+        "test: evidence of delivery-001"
+      ],
+      "stale": false,
+      "history": [
+        "2026-10-01 created (source retro)",
+        "2026-10-05 note: used"
+      ],
+      "stats": [],
+      "guide": {
+        "ref": "demo/rules/99-gone",
+        "exists": false,
+        "path": null,
+        "commits": [],
+        "more": false
+      },
+      "sensor": {
+        "ref": "demo/skills/demo",
+        "exists": true,
+        "path": "bundles/demo/skills/demo",
+        "commits": [
+          {
+            "sha": "6f52fde",
+            "date": "2026-10-21",
+            "subject": "Demo skill edit 11"
+          },
+          {
+            "sha": "756c20b",
+            "date": "2026-10-20",
+            "subject": "Demo skill edit 10"
+          },
+          {
+            "sha": "61bce0d",
+            "date": "2026-10-19",
+            "subject": "Demo skill edit 09"
+          },
+          {
+            "sha": "c00cc24",
+            "date": "2026-10-18",
+            "subject": "Demo skill edit 08"
+          },
+          {
+            "sha": "a6251dc",
+            "date": "2026-10-17",
+            "subject": "Demo skill edit 07"
+          },
+          {
+            "sha": "4d170b7",
+            "date": "2026-10-16",
+            "subject": "Demo skill edit 06"
+          },
+          {
+            "sha": "033f040",
+            "date": "2026-10-15",
+            "subject": "Demo skill edit 05"
+          },
+          {
+            "sha": "fa00cc7",
+            "date": "2026-10-14",
+            "subject": "Demo skill edit 04"
+          },
+          {
+            "sha": "9948176",
+            "date": "2026-10-13",
+            "subject": "Demo skill edit 03"
+          },
+          {
+            "sha": "723cd3b",
+            "date": "2026-10-12",
+            "subject": "Demo skill edit 02"
+          }
+        ],
+        "more": true
+      },
+      "can": {
+        "confirm": false,
+        "propose": true
+      }
+    }
+  ],
+  "issues": {
+    "items": [
+      {
+        "number": 7,
+        "title": "Fix the demo rule",
+        "state": "OPEN",
+        "labels": [
+          "bug"
+        ],
+        "updatedAt": "2026-10-21T00:00:00Z"
+      }
+    ],
+    "truncated": false
+  },
+  "prs": {
+    "items": [
+      {
+        "number": 8,
+        "title": "Rework the demo guard",
+        "state": "OPEN",
+        "isDraft": true,
+        "headRefName": "demo",
+        "baseRefName": "main",
+        "mergedAt": null
+      }
+    ],
+    "truncated": false
+  }
+}
+# calls:
+lessons list --json --config /home/u/harness.toml
+lessons stats --json --config /home/u/harness.toml
+catalog --json --config /home/u/harness.toml
+lessons show base-001 --config /home/u/harness.toml
+lessons show base-002 --config /home/u/harness.toml
+lessons show delivery-001 --config /home/u/harness.toml
+gh issue list -R acme/hub --state all --limit 200 --json number,title,state,labels,updatedAt
+gh pr list -R acme/hub --state all --limit 200 --json number,title,state,isDraft,headRefName,baseRefName,mergedAt

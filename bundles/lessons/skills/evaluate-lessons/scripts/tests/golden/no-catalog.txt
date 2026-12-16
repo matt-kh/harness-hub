@@ -1,0 +1,100 @@
+# exit 0
+{
+  "harness": "TMP/hub/bin/harness",
+  "hub": {
+    "root": "TMP/hub",
+    "branch": "main",
+    "base_ref": "HEAD",
+    "repo": "acme/hub"
+  },
+  "repo_owns": false,
+  "filter": {
+    "ids": [
+      "base-001"
+    ],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [],
+  "lessons": [
+    {
+      "id": "base-001",
+      "status": "candidate",
+      "scope": "domain",
+      "domain": "base",
+      "bundles": [],
+      "guide_ref": "demo/rules/10-demo",
+      "sensor_ref": "demo/guard.d/10-demo",
+      "source": "retro",
+      "created": "2026-10-01",
+      "updated": "2026-10-05",
+      "uses": 0,
+      "helped": 0,
+      "recurred": 0,
+      "recurred_objective": 0,
+      "candidate_edit": "",
+      "validation": "none",
+      "validated_at": "",
+      "validated_guard_id": "",
+      "situation": "situation of base-001",
+      "lesson": "lesson of base-001",
+      "evidence": [
+        "test: evidence of base-001"
+      ],
+      "stale": false,
+      "history": [
+        "2026-10-01 created (source retro)",
+        "2026-10-05 note: used"
+      ],
+      "stats": [
+        {
+          "scope": "domain base",
+          "window": "before",
+          "sessions": 2,
+          "asks": 1,
+          "denies": 2,
+          "corrections": 0
+        },
+        {
+          "scope": "domain base",
+          "window": "after",
+          "sessions": 2,
+          "asks": 1,
+          "denies": 2,
+          "corrections": 0
+        }
+      ],
+      "guide": {
+        "ref": "demo/rules/10-demo",
+        "exists": null,
+        "path": null,
+        "commits": [],
+        "more": false
+      },
+      "sensor": {
+        "ref": "demo/guard.d/10-demo",
+        "exists": null,
+        "path": null,
+        "commits": [],
+        "more": false
+      },
+      "can": {
+        "confirm": true,
+        "propose": false
+      }
+    }
+  ],
+  "issues": {
+    "items": null,
+    "reason": "offline"
+  },
+  "prs": {
+    "items": null,
+    "reason": "offline"
+  }
+}
+# calls:
+lessons list --json --config /home/u/harness.toml
+lessons stats --json --config /home/u/harness.toml
+catalog --json --config /home/u/harness.toml
+lessons show base-001 --config /home/u/harness.toml

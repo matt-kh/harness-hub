@@ -1,0 +1,26 @@
+[
+  {
+    "lesson": "base-001",
+    "status": "candidate",
+    "scope": "domain base",
+    "window": "before",
+    "sessions": 2,
+    "asks": 1,
+    "denies": 2,
+    "corrections": 0,
+    "asks_per_session": "0.50",
+    "uses": 0
+  },
+  {
+    "lesson": "base-001",
+    "status": "candidate",
+    "scope": "domain base",
+    "window": "after",
+    "sessions": 2,
+    "asks": 1,
+    "denies": 2,
+    "corrections": 0,
+    "asks_per_session": "0.50",
+    "uses": 0
+  }
+]

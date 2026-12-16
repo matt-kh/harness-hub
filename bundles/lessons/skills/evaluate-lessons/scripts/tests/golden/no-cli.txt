@@ -1,0 +1,22 @@
+# exit 0
+{
+  "harness": null,
+  "hub": null,
+  "repo_owns": false,
+  "filter": {
+    "ids": [],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [],
+  "lessons": null,
+  "issues": {
+    "items": null,
+    "reason": "harness CLI not found"
+  },
+  "prs": {
+    "items": null,
+    "reason": "harness CLI not found"
+  }
+}
+# calls:

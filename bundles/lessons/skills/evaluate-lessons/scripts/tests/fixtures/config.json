@@ -1,0 +1,8 @@
+{
+  "lessons": {
+    "promote_after": 3
+  },
+  "_harness": {
+    "config": "/home/u/harness.toml"
+  }
+}

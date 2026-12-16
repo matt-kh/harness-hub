@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Doctor checks of the lessons bundle (offline, read-only). Usage: doctor.sh CHECK
 #   index-fresh        INDEX.md is not older than the newest lesson record (fix: harness lessons index)
-#   stale-candidates   no candidate lesson is stale (fix: harness lessons list --stale, then
-#                      harness lessons note|retire, or harness lessons index --prune)
+#   stale-candidates   no candidate lesson is stale (fix: /evaluate-lessons --stale in an agent
+#                      session, or harness lessons list --stale, then note|retire or index --prune)
 #   review-keys        lessons.correction_re and lessons.dissatisfaction_re compile under grep -E
 # Config: HARNESS_CONFIG_JSON (the doctor sets it to this config's build/config.json). The
 # lessons directory is lessons.dir, else ${XDG_STATE_HOME:-~/.local/state}/harness/lessons.
@@ -52,7 +52,7 @@ case "${1:-}" in
     n=$(printf '%s' "$out" | jq -r '[.[]? | select(.status == "candidate")] | length' 2>/dev/null) || n=""
     case "$n" in ''|*[!0-9]*) echo "harness lessons list --stale --json printed no list"; exit 1 ;; esac
     if [ "$n" != 0 ]; then
-      echo "$n stale candidate lesson(s); run: harness lessons list --stale (then note, retire, or index --prune)"; exit 1
+      echo "$n stale candidate lesson(s); run /evaluate-lessons --stale in an agent session, or: harness lessons list --stale (then note, retire, or index --prune)"; exit 1
     fi
     echo "no stale candidate lessons"; exit 0 ;;
   review-keys)
