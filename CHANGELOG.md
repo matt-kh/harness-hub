@@ -280,9 +280,42 @@ prints every one between your applied version and the new one.
       with `--debug` unless stderr is discarded or piped into the redactor, or when the same
       command defines an `awsx` function or alias, assigns `PATH`, `BASH_ENV` or `ENV`, or
       sources a file. Long options also match their argparse abbreviations (`--quer`, `--deb`).
+    - **One human-approved change per command.** Every other `aws` call is a read or a change
+      (the skill's new `references/read-verbs.md`). Reads pass: `describe`, `list`, `get`,
+      `head`, `lookup`, `search`, `batch-get`, `scan`, `query`, `filter`, `select`,
+      `validate`, `estimate`, `simulate`, `preview`, `wait` operations, `help`, `s3 ls`, an
+      `s3 cp|sync` from S3 to a local path, `logs tail|start-query`, `ec2 … --dry-run`,
+      `aws s3 … --dryrun` and `--generate-cli-skeleton`; never `test-`, `check-`,
+      `detect-`. Exactly one change **asks** with
+      `profile=… region=… [PROD] [bulk: …]` in the reason (an unknown profile is production)
+      and is **denied** from a subagent. Two changes in one command, or one in a loop,
+      `xargs`, `parallel`, `rush`, `sem`, `watch`, `find -exec`, `fd -x`, a zsh `repeat` or
+      `{ }` loop body, a `DEBUG`/`ERR`/`RETURN` trap, `yes | sh`, a function or an alias
+      (also `alias -g`, or one defined inside `eval` text), are **denied**. Counted as a
+      change the guard cannot read: an `aws` call with a `$VAR` service or operation, a bare
+      `aws` word among an `aws` call's arguments, a `$`-command word in a command that names
+      `aws` (each one), code piped into a shell through a decoder or rewriter, or from
+      `aws` (`sed … | sh`, `base64 -d | sh`: one change per `aws` word upstream), and an `aws`
+      word, `amazon/aws-cli` image or SDK name (`boto3`, `@aws-sdk/`, `Aws::`) inside an
+      interpreter, `ssh` or `docker` string. Prefixes such as `aws-vault exec`, `op run`,
+      `doppler run`, `envchain`, `noglob` or `=aws` do not hide an `aws` call. Deployment
+      tools ask the same way, with their `--profile`, `--region` and `[bulk: --all]`:
+      `cdk|aws-cdk deploy|destroy|bootstrap|watch|import|rollback|gc`, `sam deploy|delete|sync`,
+      `copilot deploy|delete`, `eb deploy|terminate|create`, `serverless|sls deploy|remove`,
+      `cdktf deploy|destroy`, `chalice deploy|delete`, `amplify push|publish|delete`, `awscurl`
+      with a method other than GET (also through `npx`, `pnpm`, `yarn`, `uvx`, `pipx`), and
+      `curl --aws-sigv4`. Four read-named operations that send, create or start something ask
+      (`cognito-idp get-user-attribute-verification-code`, `cognito-identity get-id`,
+      `iot describe-endpoint`, `sagemaker get-scaling-configuration-recommendation`), and the
+      QuickSight embed-URL operations and `emr-serverless get-dashboard-for-job-run` join list
+      (a) (denied). The profile follows `AWS_PROFILE=` into `sh -c` and `eval`, is labelled
+      `(hook env)` when it comes from the hook's environment, and is `unknown` (production)
+      when the command sets `AWS_CONFIG_FILE`, access keys or `set -a`, or sources a file,
+      without `--profile`. Global options match any unique prefix (`--p`, `--q`). These rules
+      yield when the repository owns `infrastructure`.
 
-    Change classification and the read fast path follow in later parts, as do `awsx classify`
-    and the `aws-triage` agent. The roadmap reserves `28-gcp` and `29-azure`.
+    `awsx classify`, the read fast path and the `aws-triage` agent follow in a later part. The
+    roadmap reserves `28-gcp` and `29-azure`.
 
   **Migration:** new config keys `aws.prod_re` (default
   `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
@@ -290,6 +323,13 @@ prints every one between your applied version and the new one.
   `HARNESS_AWS_DEFAULT_PROFILE` and `HARNESS_AWS_REDACT_EXTRA_RE`. With the `aws` bundle
   enabled, raw `aws` commands get the new guard decisions above. Pipe secret reads through
   `awsx redact`, and hand credential, secret-minting and local-config commands to the human.
+  Every AWS change (any `aws` operation that is not a read, a deployment tool's deploy or
+  delete, `awscurl -X POST`, `curl --aws-sigv4`, and an `aws` call, SDK use or code the guard
+  cannot read inside an interpreter, `ssh`, `docker` or a pipe into a shell) now asks, one
+  per command, and a subagent is denied; batch scripts that ran several changes in one
+  command or a loop must run them one command at a time (or move to IaC the repository
+  owns). A one-liner such as `python3 -c 'import boto3; …'` now asks: use the aws CLI for
+  reads. `aws.prod_re` also tags these asks with `[PROD]`.
   Nothing changes for an install that does not enable the `aws` bundle, and no existing
   default or guard decision of another bundle changes.
 

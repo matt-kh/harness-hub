@@ -31,5 +31,17 @@
   command instead); `aws sso login|logout`, `aws login` and `aws configure sso` **ask** (a
   browser or wizard step: ask the user to run it).
   `aws logs tail --follow` **asks**: pass `--since` instead.
+- **Every AWS change is one command a human approves.** Reads pass (`describe-*`, `list-*`,
+  `get-*`, … , `s3 ls`, an `s3 cp` from S3 to local, `ec2 … --dry-run`; the skill's
+  `references/read-verbs.md`); `test-*`, `check-*` and `detect-*` are not reads. Any other
+  `aws` operation **asks**, with `profile=… region=… [PROD] [bulk: …]` in the reason (an
+  unknown profile counts as production), and is **denied** from a subagent: hand the exact
+  command back. Two changes in one command, or one in a loop, `xargs`, `parallel`, `watch`,
+  `find -exec`, a trap, a function or an alias, are **denied**: run them one at a time.
+  Deployment tools (`cdk deploy`, `sam deploy`, `serverless deploy`, `amplify push`, …),
+  `awscurl -X POST` and `curl --aws-sigv4` ask the same way. Write each `aws` call literally
+  and on its own: a `$VAR` service or operation, code piped into a shell through `sed` or
+  `base64 -d`, and an `aws` call or SDK use inside `python3 -c`, `ssh` or `docker` each count
+  as a change the guard cannot read.
 
 A repository's own instructions for the same action replace this block.
