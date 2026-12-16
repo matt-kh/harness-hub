@@ -25,7 +25,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`repo-bootstrap`](bundles/repo-bootstrap.md#components) | scm | label-gated | govern, client, setup | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) |
 | [`skill-router`](bundles/skill-router.md#components) | base | read-only | govern, workflow, setup | experimental | Routes a task to the installed skills: rule 05-routing has the agent run /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; /route-task proposes a validated chain of skills, and the first runs only after the user's yes |
 | [`stack`](bundles/stack.md#components) | scm | label-gated | govern, client, setup | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed |
-| [`strategy`](bundles/strategy.md#components) | strategy | label-gated | govern, setup | experimental | Turns a goal with a known start and end into a strategy map of options, phases, steps, risks and assumptions, drafted by the agent; the human chooses the option and decides priorities, dates and commitments |
+| [`strategy`](bundles/strategy.md#components) | strategy | label-gated | govern, workflow, plan, setup | experimental | Turns a goal with a known start and end into a strategy map of options, phases, steps, risks and assumptions, drafted by the agent; the human chooses the option and decides priorities, dates and commitments |
 | [`supply-chain`](bundles/supply-chain.md#components) | security | local | govern, client, workflow, investigate, plan, review, setup | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) |
 | [`ticket-workflow`](bundles/ticket-workflow.md#components) | delivery | label-gated | govern, client, workflow, setup | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) |
 
@@ -49,6 +49,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `repo-bootstrap/skills/bootstrap-repo` | guide | scm | setup | label-gated | execute | declaration | Bootstrap a git repository to a standard, locally or on GitHub / GitLab, with the `repoboot` CLI. |
 | `skill-router/skills/route-task` | guide | base | workflow | read-only | execute | declaration | Route a task to the installed skills before work starts: a read-only facts script reads the catalog of hub skills and agents, the repository's declaration and… |
 | `stack/skills/stk` | guide | scm | client | label-gated | execute | declaration | Stacked MRs/PRs on free tiers with the `stk` CLI over native glab, gh and git: check a repository's readiness, plan a stack (topology, bottom-up merge order, t… |
+| `strategy/skills/map-strategy` | guide | strategy | workflow | label-gated | execute | declaration | Turn a goal with a known start and a clear end, but no agreed path, into a strategy map drafted for the human: a read-only facts script reads the installed ski… |
 | `supply-chain/skills/audit-deps` | guide | security | workflow | local | execute | declaration | Fix known-vulnerable dependencies within the same major version, as a diff for review: runs `supply audit`, upgrades each vulnerable package to its fixed versi… |
 | `supply-chain/skills/pin-deps` | guide | security | workflow | local | execute | declaration | Pin the moving references in a checkout as a diff for review: GitHub Actions by tag to their commit sha, images by tag to their digest, git dependencies by tag… |
 | `supply-chain/skills/supply` | guide | security | client | read-only | execute | declaration | Read-only software supply-chain client via the `supply` CLI: ecosystem detection, unpinned actions, images and dependencies, CI workflow hardening, vulnerabili… |
@@ -71,6 +72,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `linux/agents/linux-triage` | guide | infrastructure | investigate | read-only | execute | name | Read-only Linux host incident triage over ssh aliases. |
 | `obs/agents/obs-triage` | guide + sensor (inferential) | operations | investigate | read-only | execute | name | Read-only signal triage across observability backends (SigNoz, Prometheus, Grafana). |
 | `provision/agents/provision-planner` | guide | infrastructure | plan | read-only | plan | name | Design-only provisioning planner. |
+| `strategy/agents/strategy-planner` | guide | strategy | plan | read-only | plan | name | Design-only strategy planner for /map-strategy. |
 | `supply-chain/agents/supply-architect` | guide | security | plan | read-only | plan | name | Design-only software supply-chain architect. |
 | `supply-chain/agents/supply-auditor` | guide + sensor (inferential) | security | review | read-only | execute | name | Read-only software supply-chain review of a checkout — unpinned actions, images and dependencies, unverified downloads, CI workflow hardening, known vulnerabil… |
 | `supply-chain/agents/supply-triage` | guide | security | investigate | read-only | execute | name | Read-only investigation of one software supply-chain problem — a vulnerability id (CVE, GHSA, OSV) reported by `supply audit`, a failed `supply verify` signatu… |
@@ -156,6 +158,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `repo-bootstrap/permissions` | guide | scm | allow 5 | config | repoboot questions\|answer\|plan\|render\|check allowed; apply is not (the guard asks); never Bash(repoboot:*) |
 | `skill-router/permissions` | guide | base | allow 5 | config | allows only the read-only harness prefixes the router uses (catalog, repo owns, repo show) and the two route-task scripts (claude path); never harness repo:* (it would match harness repo init --write) |
 | `stack/permissions` | guide | scm | allow 4 | config | stk plan\|status\|check\|sync allowed; never Bash(stk:*) |
+| `strategy/permissions` | guide | strategy | allow 10 | config | allows only the read-only harness prefixes (catalog, repo owns, repo show, lessons list), the two map-strategy scripts (claude path), git rev-parse --show-toplevel, the default-branch symbolic-ref read and gh/glab auth status; never harness repo:*, never push or PR/MR creation |
 | `supply-chain/permissions` | guide | security | deny 4 · ask 6 · allow 21 | config | verification and audit tools allowed, cosign signing asks, verification-off config and cosign keys denied |
 | `ticket-workflow/permissions` |  | delivery | empty (no rules) | config |  |
 
@@ -255,6 +258,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`stack/doctor/stk-git-update-refs`](bundles/stack.md#doctor-checks) | sensor | scm | git supports rebase --update-refs (2.38+) |
 | [`stack/doctor/stk-scm-cli`](bundles/stack.md#doctor-checks) | sensor | scm | An SCM CLI is on PATH (glab or gh) |
 | [`strategy/doctor/strategy-config`](bundles/strategy.md#doctor-checks) | sensor | strategy | strategy.* config is valid (map directory, number of options) |
+| [`strategy/doctor/strategy-skills`](bundles/strategy.md#doctor-checks) | sensor | strategy | map-strategy skill and strategy-planner agent rendered |
 | [`supply-chain/doctor/supply-cli`](bundles/supply-chain.md#doctor-checks) | sensor | security | supply CLI on PATH |
 | [`supply-chain/doctor/supply-config`](bundles/supply-chain.md#doctor-checks) | sensor | security | every signer identity_re is anchored ^...$ and does not match the empty string |
 | [`supply-chain/doctor/supply-detect`](bundles/supply-chain.md#doctor-checks) | sensor | security | supply detect runs offline on the current directory |
@@ -352,7 +356,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | infrastructure | `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
 | security | `supply-chain/agents/supply-architect`, `supply-chain/agents/supply-auditor`, `supply-chain/agents/supply-triage`, `supply-chain/bin/supply`, `supply-chain/skills/supply` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps` | — |
 | product | `product/skills/prioritise` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
-| strategy | — | — | — |
+| strategy | `strategy/agents/strategy-planner` | — | `strategy/skills/map-strategy` |
 <!-- generated:end -->
 
 Posture says what a component does without a prompt; which writes stay with a human whatever

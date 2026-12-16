@@ -253,7 +253,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `infrastructure` | `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `linux/skills/linux`, `provision/skills/provision` |
 | `security` | `supply-chain/guard.d/38-supply-chain` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps`, `supply-chain/skills/supply` |
 | `product` | — | `product/skills/plan-epic`, `product/skills/prioritise`, `product/skills/write-prd`, `product/skills/write-release-notes` |
-| `strategy` | — | — |
+| `strategy` | — | `strategy/skills/map-strategy` |
 
 | id | kind | domain | bundle |
 |---|---|---|---|
@@ -286,6 +286,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `skill-router/skills/route-task` | skill | base | skill-router |
 | `stack/guard.d/65-stack` | guard | scm | stack |
 | `stack/skills/stk` | skill | scm | stack |
+| `strategy/skills/map-strategy` | skill | strategy | strategy |
 | `supply-chain/guard.d/38-supply-chain` | guard | security | supply-chain |
 | `supply-chain/skills/audit-deps` | skill | security | supply-chain |
 | `supply-chain/skills/pin-deps` | skill | security | supply-chain |

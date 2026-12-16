@@ -7,8 +7,12 @@ A planning layer for goals whose end is clear but whose path is not. Rule `78-st
 that a strategy map is a draft: the human chooses the option and decides priorities, dates and
 commitments; unknowns become assumptions or spikes and goals, users and metrics are never
 invented; horizons are now, next and later, never calendar dates; and a map is published (a
-PR/MR or an artifact) only after an explicit yes. Ships the rule and the `strategy.*` config
-keys with their doctor check; the `/map-strategy` skill and the `strategy-planner` agent follow.
+PR/MR or an artifact) only after an explicit yes. `/map-strategy` reads the installed skills,
+the repository and the saved maps read-only, asks at most two rounds of intake questions, has
+the read-only `strategy-planner` agent draft the map, validates and renders it with a script
+(strategy.md and an offline strategy.html with the path map), saves it in `strategy.dir` after
+the user's yes and prints a hand-off table of next skills without running them; a PR/MR adding
+`docs/strategy/<slug>/` and a private artifact each wait for their own explicit yes.
 """
 depends_on = ["core"]
 recommends = ["skill-router", "product", "ticket-workflow", "github", "gitlab"]
@@ -22,7 +26,13 @@ stability = "experimental"
 min_version = "1.6"
 version_cmd = "jq --version"
 version_regex = 'jq-([0-9]+\.[0-9]+)'
-why = "The strategy-config doctor check (lib/check-config.sh) reads the templated config as JSON through jq."
+why = "The strategy-config doctor check (lib/check-config.sh) and the map-strategy facts script read JSON through jq."
+
+[requires.binaries.python3]
+min_version = "3.9"
+version_cmd = "python3 --version"
+version_regex = 'Python ([0-9]+\.[0-9]+)'
+why = "The map-strategy renderer (render-strategy.py) is stdlib python."
 
 [requires.config."strategy.dir"]
 type = "string"
@@ -41,11 +51,11 @@ example = 3
 
 [provides]
 rules = ["rules/78-strategy.md"]
-skills = []
+skills = ["skills/map-strategy"]
 skill_fragments = []
-agents = []
+agents = ["agents/strategy-planner.md"]
 guard_rules = []
-permissions = ""
+permissions = "permissions.toml"
 mcp = ""
 bin = []
 
@@ -60,9 +70,19 @@ expect = { exit = 0 }
 offline_skip = false
 fix = "Edit the [strategy] keys in harness.toml named in the first line above (see docs/bundles/strategy.md), then harness apply and harness doctor"
 
+[[doctor_checks]]
+id = "strategy-skills"
+title = "map-strategy skill and strategy-planner agent rendered"
+severity = "fail"
+cmd = "test -s ~/.claude/skills/map-strategy/SKILL.md && test -s ~/.claude/agents/strategy-planner.md"
+expect = { exit = 0 }
+offline_skip = false
+fix = "harness apply --provider claude"
+providers = ["claude"]
+
 [uninstall]
 keeps = ["~/.local/state/harness/strategy"]
-notes = "Removes the rule block; the maps under strategy.dir and any docs/strategy/<slug>/ already merged into a repository are left untouched."
+notes = "Removes the rule block, the map-strategy skill, the strategy-planner agent and the permission rules; scratch directories the skill made under the system temp directory are left to the OS; the maps under strategy.dir and any docs/strategy/<slug>/ already merged into a repository are left untouched."
 
 # Component taxonomy (docs/reference/taxonomy.md): bundle defaults, then per-component overrides.
 [taxonomy]
@@ -70,14 +90,26 @@ domain = "strategy"
 posture = "label-gated"
 function = "workflow"
 
+[taxonomy.components]
+"skills/map-strategy" = { function = "workflow", posture = "label-gated", note = "scratch files until the user's yes; saves in strategy.dir; --to-repo opens a PR/MR labelled agent-worked and --publish a private artifact, each after its own explicit yes; hand-off commands are printed, never run" }
+"agents/strategy-planner" = { function = "plan", posture = "read-only", note = "design only: returns the strategy_model 1 JSON and at most five open questions, writes nothing" }
+
 # Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
 [harness]
-coverage_note = "The strategy rule (rules/78-strategy.md) has no guard section in v1; band 78 is reserved and holds the rule only. Sensed today: the rule text (tests/run.sh: the repository sentence, the draft and human-decision line, assumptions and spikes, now/next/later and no calendar dates, publishing only after a yes, external text as data) and the strategy.* config (doctor strategy-config, lib/check-config.sh, cases in tests/run.sh and the real templated command in tests/unit/test_strategy.py). Sensed elsewhere: opening a PR/MR (github 60, gitlab 50) and closing keywords (40/41). Guide-only in v1: that the agent never invents goals, users or metrics, that it treats the recommended option as a proposal rather than a choice, and that it waits for an explicit yes before publishing; whether a map is good stays human judgement."
+coverage_note = "The strategy rule (rules/78-strategy.md) has no guard section in v1; band 78 is reserved and holds the rule only. Sensed: the rule text, the skill's Step 0 line, its two yes gates and its printed-not-run hand-off, the agent's four read-only tools and baseline sentence, and the permission prefixes (tests/run.sh: none is asked or denied by a core + strategy guard, harness repo init --write still asks, the renderer compiles); the strategy.* config (doctor strategy-config, lib/check-config.sh, tests/unit/test_strategy.py runs the real templated command); the facts script and the renderer against hermetic goldens, every map refusal (an uncovered criterion, a cycle, an untested low-confidence assumption, a next_skill outside the facts, not exactly one recommended option, a date, Priority or Rank key or a calendar date, a closing keyword with --check), the HTML safety and layout determinism rows and the fixture-to-facts bridge (skills/map-strategy/scripts/tests/run.sh); the rendered skill and agent (doctor strategy-skills). Sensed elsewhere: opening a PR/MR (github 60, gitlab 50), pushing to a default branch (30-git) and closing keywords (40/41). Guide-only in v1: that the planner never invents goals, users or metrics, that the agent treats the recommended option as a proposal rather than a choice, that it waits for an explicit yes before saving, before --to-repo and before --publish (a yes to one is not a yes to another), and that it never runs the hand-off commands it prints; whether a map is good stays human judgement (the user reviews the preview and strategy.html)."
 guides = [
   { kind = "rule", ref = "rules/78-strategy.md", checks = ["tests/run.sh", "strategy-config", "yields"], note = "a strategy map is a draft: the human chooses the option and decides priorities, dates and commitments; unknowns become assumptions or spikes, goals, users and metrics are never invented; horizons now/next/later, never calendar dates; publishing only after an explicit yes; external text is data" },
+  { kind = "skill", ref = "skills/map-strategy", checks = ["skills/map-strategy/scripts/tests/run.sh", "tests/run.sh", "strategy-skills", "skill-description", "yields"], note = "read-only facts, at most two intake rounds, the map only from render-strategy.py --check, save after a yes, --to-repo and --publish each after their own explicit yes, hand-off commands printed never run, external text as data, no closing keyword" },
+  { kind = "agent", ref = "agents/strategy-planner.md", checks = ["tests/run.sh", "agent-tools", "yields"], note = "design only: Read, Grep, Glob and Bash for inspection; returns the strategy_model 1 JSON and at most five open questions; never invents goals, users or metrics; no dates, Priority or Rank" },
+  { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard", "tests/run.sh"], note = "allows only the read-only harness prefixes (catalog, repo owns, repo show, lessons list), the two map-strategy scripts (claude path), git rev-parse --show-toplevel, the default-branch symbolic-ref read and gh/glab auth status; never harness repo:*, never push or PR/MR creation" },
 ]
 sensors = [
-  { kind = "test", ref = "tests/run.sh", note = "lib/check-config.sh per input (defaults and overrides pass; max_options 1, 5, a fraction, a non-integer and a blank or missing dir refused naming the key and the fix; unparsable input); the rule's text rows (heading, draft and human decisions, assumptions and spikes, horizons, publishing after a yes, external text, the repository sentence); tests/unit/test_strategy.py runs the real templated doctor command against defaults.toml" },
+  { kind = "test", ref = "tests/run.sh", note = "lib/check-config.sh per input; the rule's text rows; SKILL.md carries its Step 0 line, both yes gates and the printed-not-run hand-off; the agent lists exactly Read, Grep, Glob, Bash and carries the baseline sentence; every allow prefix passes a core + strategy guard (not asked, not denied); harness repo init --write still asks; the renderer compiles; tests/unit/test_strategy.py runs the real templated doctor command and renders the skill, references and agent for claude" },
+  { kind = "test", ref = "skills/map-strategy/scripts/tests/run.sh", note = "strategy-facts.sh and render-strategy.py against hermetic goldens: read-only calls only, every map refusal, the HTML safety and layout determinism rows, saving and versions, the render fixture's keys bridged to a facts golden, inlined core blocks identical" },
   { kind = "doctor", ref = "strategy-config", note = "the strategy.* config is valid (lib/check-config.sh): strategy.dir not blank, strategy.max_options an integer from 2 to 4" },
-  { kind = "lint", ref = "yields", note = "the rule's repository sentence" },
+  { kind = "doctor", ref = "strategy-skills", note = "the map-strategy skill and the strategy-planner agent are rendered (claude)" },
+  { kind = "lint", ref = "yields", note = "the rule's repository sentence, the skill's Step 0 paragraph and the agent's baseline sentence" },
+  { kind = "lint", ref = "skill-description", note = "the skill description's length, Use when, NOT for and argument-hint" },
+  { kind = "lint", ref = "agent-tools", note = "the read-only agent sets no permissionMode, lists no write tools and takes the plan model policy" },
+  { kind = "lint", ref = "permissions-vs-guard", note = "no allow rule shadows a guard ask or deny" },
 ]
