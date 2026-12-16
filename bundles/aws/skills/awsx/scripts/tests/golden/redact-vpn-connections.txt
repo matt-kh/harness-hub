@@ -1,0 +1,21 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "VpnConnections": [
+    {
+      "VpnConnectionId": "vpn-0123456789abcdef0",
+      "State": "available",
+      "CustomerGatewayConfiguration": "***REDACTED***",
+      "Options": {
+        "TunnelOptions": [
+          {
+            "OutsideIpAddress": "192.0.2.10",
+            "PreSharedKey": "***REDACTED***"
+          }
+        ]
+      }
+    }
+  ]
+}
+# calls:

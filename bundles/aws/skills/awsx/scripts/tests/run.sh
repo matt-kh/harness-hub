@@ -26,7 +26,7 @@ chmod 600 "$tmp/hm/.aws/credentials"
 SECRETS_RE='FAKEKEYID0001NOTREAL|fakeSecretValue0002|FAKE-SECRET-should-never-be-asked-0001'  # pragma: allowlist secret
 # redact fixtures: every secret is FIXTURE-SECRET-NN; base64 blobs start with the base64 of
 # `FIXTURE-SECRET-` or of `#!/bin/bash` (UserData), so an unmasked blob is caught too.
-SECRETS_RE="$SECRETS_RE"'|FIXTURE-SECRET-|RklYVFVSRS1TRUNSRVQt|IyEvYmluL2Jhc2gK|internal-4711'
+SECRETS_RE="$SECRETS_RE"'|FIXTURE-SECRET-|FIXTURE0SECRET|RklYVFVSRS1TRUNSRVQt|IyEvYmluL2Jhc2gK|internal-4711'
 FIX="$here/fixtures/redact"
 AUDIT_LOG="$tmp/aws-dir-access.log"; : > "$AUDIT_LOG"
 fail=0; cases=0
@@ -103,6 +103,39 @@ r redact-apprunner-env           0 apprunner-describe-service.json
 r redact-codebuild-env           0 codebuild-batch-get-projects.json
 r redact-ec2-userdata            0 ec2-describe-instance-attribute-userdata.json
 r redact-launch-template-userdata 0 ec2-describe-launch-template-versions.json
+r redact-vpn-connections         0 ec2-describe-vpn-connections.json       # PreSharedKey, the gateway config
+r redact-amplify-app             0 amplify-get-app.json                    # an environment map, buildSpec
+r redact-codebuild-builds        0 codebuild-batch-get-builds.json         # exportedEnvironmentVariables
+r redact-cloudfront-headers      0 cloudfront-get-distribution-config.json # origin custom HeaderValue
+r redact-cloudcontrol-properties 0 cloudcontrol-get-resource.json          # Properties: the resource as JSON text
+r redact-kafkaconnect-worker     0 kafkaconnect-describe-worker-configuration.json
+r redact-events-connection       0 events-describe-connection.json         # header, query and body values
+r redact-proton-outputs          0 proton-list-environment-outputs.json    # valueString
+r redact-batch-eks-env           0 batch-describe-jobs-eks.json            # eks containers[].env[]
+r redact-ivs-stream-keys         0 ivs-batch-get-stream-key.json           # streamKeys[].value
+# Token shapes in every remaining string, a size-looking value under a secret key, an odd SSM
+# Type and a too-deep document. The inputs are built here, not kept as fixtures, so no secret
+# scanner flags a key-shaped test string.
+python3 - "$tmp" <<'PY'
+import json, sys
+t = sys.argv[1]
+ak, asia = "AKIA" + "FIXTURE0SECRET47", "ASIA" + "FIXTURE0SECRET48"
+jwt = ".".join(["eyJGSVhUVVJFLVNFQ1JFVC00OQ", "eyJzdWIiOiJ4In0", "FIXTURE-SECRET-49"])
+pem = ("-----BEGIN RSA " + "PRIVATE KEY-----\nFIXTURE-SECRET-50\n-----END RSA " + "PRIVATE KEY-----")
+doc = {"Items": [{"Description": "rotate " + ak + " and " + asia, "Note": "token " + jwt,
+                  "Blob": pem, "Endpoint": "https://admin:FIXTURE-SECRET-51@db.example.com/x",  # pragma: allowlist secret
+                  "Link": "https://b.s3.amazonaws.com/k?X-Amz-Credential=FIXTURE-SECRET-52&X-Amz-Signature=FIXTURE-SECRET-53&x=1",
+                  "password": "<FIXTURE-SECRET-54 bytes>", "Name": "example"}]}
+open(t + "/token-shapes.json", "w").write(json.dumps(doc))
+open(t + "/ssm-odd-type.json", "w").write(json.dumps(
+    {"Parameter": {"Name": "/x", "Type": {"odd": ["SecureString"]}, "Value": "FIXTURE-SECRET-55"}}))
+open(t + "/too-deep.json", "w").write('{"a":' * 5000 + '{"SecretString":"FIXTURE-SECRET-56"}' + '}' * 5000)  # pragma: allowlist secret
+open(t + "/asia.log", "w").write("ts INFO assumed role key " + asia + " ok\n")
+PY
+CIN="$tmp/token-shapes.json" c redact-token-shapes 0 redact
+CIN="$tmp/ssm-odd-type.json" c redact-ssm-odd-type 0 redact      # an unhashable Type: masked, no crash
+CIN="$tmp/too-deep.json"     c redact-too-deep     0 redact      # any failure prints the fail-closed line
+CIN="$tmp/asia.log"          c redact-text-asia    0 redact --text  # STS temporary key ids too
 HARNESS_AWS_REDACT_EXTRA_RE='internal-[0-9]+' r redact-extra-re 0 extra-re.json
 HARNESS_AWS_REDACT_EXTRA_RE='(' r redact-extra-re-invalid 1 extra-re.json
 # fail closed: never echo anything that is not a JSON object or an array of objects
@@ -120,6 +153,72 @@ cases=$((cases + 1))
 python3 "$CLI" redact --text < "$FIX/output-text.txt" > "$tmp/text-gap.out" 2>&1
 if grep -q 'FIXTURE-SECRET-26' "$tmp/text-gap.out"; then echo "PASS redact-text-is-not-a-gate"
 else echo "FAIL redact-text-is-not-a-gate: --text now masks text output; revisit references/secrets.md"; fail=1; fi
+
+# --------------------------------------------------------------------------- classify
+# `awsx classify` asks a guard and prints its decision; it never runs the command. First a stub
+# guard (guard-stub.sh: decision by the command's first word, envelope logged), then a real
+# guard built from core + aws by core/guard/build.sh.
+export GUARD_STUB_LOG="$tmp/guard-stub.log"; : > "$GUARD_STUB_LOG"
+STUBG="$here/guard-stub.sh"
+k() { local name=$1 exp=$2; shift 2; AWSX_GUARD_BASH="${KG-$STUBG}" c "$name" "$exp" classify "$@"; }
+k classify-allow            0 'allow-me aws ec2 describe-instances'
+k classify-ask              0 'ask-me aws ec2 stop-instances --instance-ids i-0123456789abcdef0'
+k classify-deny             0 'deny-me aws sts get-session-token'
+k classify-subagent         0 'deny-me aws s3 rb s3://example-bucket' --subagent
+k classify-pass-note        0 'note-me ls'
+k classify-json             0 'ask-me aws s3 rb s3://example-bucket' --subagent --json
+k classify-cwd              0 'allow-me x' --cwd "$tmp"
+k classify-cwd-missing      1 'allow-me x' --cwd "$tmp/no-such-dir"
+k classify-empty            1 '  '
+k classify-junk             2 'junk-me x'
+k classify-guard-fails      2 'fail-me x'
+k classify-unknown-decision 2 'unknown-me x'
+AWSX_TIMEOUT=1 k classify-timeout 2 'slow-me x'
+KG="$tmp/no-such-guard.sh" k classify-guard-env-missing 2 'allow-me x'
+KG="" k classify-no-guard   2 'allow-me x'            # HOME has no rendered hook
+mkdir -p "$tmp/hm/.claude/hooks"; cp "$STUBG" "$tmp/hm/.claude/hooks/guard-bash.sh"
+KG="" k classify-default-guard 0 'ask-me x'          # found at ~/.claude/hooks/guard-bash.sh
+rm -rf "$tmp/hm/.claude"
+# the envelope: the command verbatim, a cwd, agent_id only with --subagent
+cases=$((cases + 1))
+env_bad=$(jq -rc 'select(.tool_name != "Bash" or .hook_event_name != "PreToolUse" or (.cwd // "") == ""
+                  or ((.tool_input.command // "") | test("^(allow|ask|deny|note|junk|fail|slow|unknown)-me|^  $") | not)
+                  or (has("agent_id") and .agent_id != "awsx-classify"))' "$GUARD_STUB_LOG")
+n_sub=$(jq -r 'select(.agent_id == "awsx-classify" and .agent_type == "general-purpose") | .tool_input.command' "$GUARD_STUB_LOG" | sort -u)
+if [ -z "$env_bad" ] && [ "$n_sub" = "$(printf '%s\n%s' 'ask-me aws s3 rb s3://example-bucket' 'deny-me aws s3 rb s3://example-bucket')" ]; then
+  echo "PASS classify-envelope ($(wc -l < "$GUARD_STUB_LOG" | tr -d ' ') inputs; agent_id only with --subagent)"
+else echo "FAIL classify-envelope: $env_bad | subagent inputs: $n_sub"; fail=1; fi
+# a real guard (core + aws): reads allow, one change asks (main) and is denied (subagent),
+# credential printing is denied; and no command is ever executed, by awsx or by the guard
+hub=$(cd "$here/../../../../../.." && pwd)
+real="$tmp/realguard/guard-bash.sh"
+if [ ! -f "$hub/bundles/core/guard/build.sh" ]; then
+  echo "SKIP classify-real: not run from a hub checkout (no bundles/core/guard/build.sh above this suite)"
+elif HARNESS_GUARD_BUNDLES=aws bash "$hub/bundles/core/guard/build.sh" "$real" > "$tmp/build.log" 2>&1; then
+  rk() {  # expected-decision [--subagent] command
+    local exp=$1 out d; shift
+    out=$(cd "$tmp/work" && HOME="$tmp/hm" AWSX_GUARD_BASH="$real" HARNESS_GUARD_ENV=/dev/null python3 "$CLI" classify "$@" 2>&1)
+    d=$(printf '%s\n' "$out" | sed -n 's/^decision: //p')
+    cases=$((cases + 1))
+    if [ "$d" = "$exp" ]; then echo "PASS classify-real $exp | $*"
+    else echo "FAIL classify-real want=$exp got=${d:-none} | $*"; printf '%s\n' "$out" | head -5; fail=1; fi
+  }
+  rk allow 'aws ec2 describe-instances --profile example-dev --region eu-west-1 --output json | jq .'
+  rk allow 'aws ec2 describe-instances --profile example-dev --region eu-west-1' --subagent
+  rk ask   'aws ec2 terminate-instances --instance-ids i-0123456789abcdef0 --profile example-dev --region eu-west-1'
+  rk deny  'aws ec2 terminate-instances --instance-ids i-0123456789abcdef0 --profile example-dev --region eu-west-1' --subagent
+  rk deny  'aws configure export-credentials --profile example-dev'
+  rk deny  'aws sts get-session-token --profile example-dev'
+  rk deny  "aws ec2 stop-instances --instance-ids i-1 --profile p && aws ec2 terminate-instances --instance-ids i-1 --profile p"
+  rk ask   "touch $tmp/executed-1; aws s3 rb s3://example-bucket --profile example-dev --region eu-west-1"
+  rk pass  "touch $tmp/executed-2"
+  AWSX_GUARD_BASH="$STUBG" python3 "$CLI" classify "touch $tmp/executed-3; \$(touch $tmp/executed-4)" > /dev/null 2>&1
+  cases=$((cases + 1))
+  if ls "$tmp"/executed-* > /dev/null 2>&1; then echo "FAIL classify-never-runs: $(ls "$tmp"/executed-*)"; fail=1
+  else echo "PASS classify-never-runs (no command executed by awsx or the guard)"; fi
+else
+  cases=$((cases + 1)); echo "FAIL classify-real: core/guard/build.sh failed"; cat "$tmp/build.log"; fail=1
+fi
 
 # ----------------------------------------------------- invariant: allow-listed argv only
 cases=$((cases + 1))

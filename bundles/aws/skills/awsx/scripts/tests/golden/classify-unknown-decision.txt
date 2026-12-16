@@ -1,0 +1,5 @@
+# exit=2
+# stderr:
+awsx: the guard (HERE/guard-stub.sh) answered an unknown decision 'maybe'
+# stdout:
+# calls:

@@ -5,7 +5,7 @@
 One governed harness for the AI coding agents your developers already use: the rules,
 skills, sub-agents, permission lists, MCP servers and command guard that make Claude Code,
 Gemini CLI, Copilot CLI, Codex and OpenCode work like a careful colleague on GitHub, GitLab,
-Jira, Kubernetes, Google Workspace and the software supply chain. Built for platform teams
+Jira, Kubernetes, AWS, Google Workspace and the software supply chain. Built for platform teams
 rolling out one baseline to many developers, and for the developer who wants that baseline on
 their own machine.
 
@@ -62,6 +62,13 @@ Pick the bundles you need; each one is a capability with its own docs page.
   each hands to the next, the gaps and the open questions) that a script has checked against
   what is installed; the first skill runs only after your yes. When the path itself is unclear
   it points at `/map-strategy` and names the `strategy` bundle.
+- Cloud accounts start with AWS (bundle `aws`): agents read freely, production included, with
+  an explicit profile and region; credentials never reach the transcript, and secret values
+  only through a redactor the guard trusts for the reads it is proven to mask;
+  every AWS change is one command a human approves (a subagent hands it back), and
+  `awsx classify` shows how the guard would decide a command without running it. The
+  `aws-triage` agent investigates incidents read-only. Google Cloud and Azure are planned as
+  their own bundles ([roadmap](docs/roadmap.md)).
 - Every bundle pairs **guides**, which steer the agent before it acts (rules, skills,
   permissions, agent definitions), with **sensors**, which check at or after the action
   (guard sections, doctor checks, test rows, a code-review agent), after Martin Fowler's

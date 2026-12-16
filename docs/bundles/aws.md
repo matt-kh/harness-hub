@@ -9,10 +9,14 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
 - `awsx profiles` lists the configured profiles with their region, SSO and role settings, and
   flags the default and `[PROD]` ones. It never shows a key.
 - `… --output json | awsx redact` masks secret values in AWS JSON (Secrets Manager, SSM
-  SecureString, KMS plaintext, EC2 password data and user data, CloudFormation parameters,
-  Lambda/ECS/App Runner/CodeBuild environment variables) and keeps keys and structure. It
-  fails closed: input that is not a JSON object or an array of objects prints only
-  `<N bytes redacted: …>`. `--text` redacts logs; the guard will never accept it as the pipe
+  SecureString, KMS plaintext, EC2 password data and user data, CloudFormation parameters and
+  outputs, Lambda/ECS/Batch/App Runner/CodeBuild/Amplify environment variables, VPN pre-shared
+  keys, CloudFront origin headers, Cloud Control resource properties and more), then masks
+  token shapes (access key ids, JWTs, PEM keys, URL credentials, presigned-URL signatures) in
+  every string left, and keeps keys and structure. It fails closed: input that is not a JSON
+  object or an array of objects, or that it cannot handle, prints only
+  `<N bytes redacted: …>`. It masks by key and shape, not by meaning, so the guard trusts the
+  pipe only for the secret-bearing reads it is proven to mask (below). `--text` redacts logs; the guard will never accept it as the pipe
   that makes a secret read safe. The skill's `references/secrets.md` lists the commands that
   print credentials or secrets.
 - A profile is `[PROD]` when its name matches `aws.prod_re`. It is also `[PROD]` when it is
@@ -31,6 +35,12 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
     `kms decrypt`.
   - Reads that carry environment variables or parameters **ask** unless piped the same way.
     Examples: Lambda, ECS, CloudFormation, EC2 user data.
+  - A secret-bearing read piped into `awsx redact` **asks** unless the redactor is proven to
+    mask it: `bundles/aws/tools/redact-proof.py` builds each read's output from the AWS CLI
+    models and fails on any secret field the redactor leaves (identity data such as user
+    names, e-mail addresses and phone numbers, and public ids and keys, may stay; a reviewed
+    list names them). With the 2.24 models 219 of 480 such reads are proven; the list fails
+    closed.
   - `configure set|import|add-model` and `eks update-kubeconfig` are **denied**.
   - `sso login|logout`, `login`, `configure sso` and `logs tail --follow` **ask**.
   - It fails closed: a credential-printing or secret-minting operation the walker cannot read
@@ -79,7 +89,7 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
     `s3api get-object`, `emr get`, `gamelift get-game-session-log`), `logs start-query`,
     `--dry-run` readings, `--debug`, `file://` arguments, `--endpoint-url`, `--ca-bundle` and
     secret-bearing reads (a list generated from the AWS CLI models) not piped as JSON into
-    bare `awsx redact` keep the provider's prompt.
+    bare `awsx redact` keep the provider's prompt; piped but not redact-proven, they ask.
     The allow comes last: the shell-hygiene and supply-chain rules, and any ask of this
     section, still win. The skill's `references/read-verbs.md` lists every condition.
   - `aws.read_extra_re` adds your own reads: an operation whose `SERVICE OPERATION` matches
@@ -91,7 +101,25 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
     `HARNESS_GUARD_ENV`.
   - All of the change rules and the fast path yield when the repository owns
     `infrastructure`; the credential rules above do not.
-- Planned in a later part of this bundle: `awsx classify` and the `aws-triage` agent.
+- `awsx classify 'COMMAND' [--subagent] [--cwd DIR] [--json]` asks the installed guard how it
+  would decide a command, without running it. It sends a neutral PreToolUse envelope to the
+  rendered `guard-bash.sh` (`AWSX_GUARD_BASH`, else the first of `~/.claude/hooks`,
+  `~/.copilot/hooks`, `~/.gemini/hooks`) and prints `decision: allow|ask|deny|pass` and the
+  reason; `--subagent` adds the `agent_id` a subagent call carries. It keeps no verb list of
+  its own: the guard is the single source of truth. It exits 0 whenever the guard answered,
+  1 on a usage error and 2 when there is no guard or it failed or timed out
+  (`AWSX_TIMEOUT`), and writes no journal line. The answer is the neutral one: on Gemini CLI
+  and Copilot CLI an `ask` becomes a deny (`providers.<name>.ask_as`).
+- The skill's `references/services.md` holds read recipes per service (EC2, S3, IAM,
+  CloudWatch Logs and metrics, ECS, EKS, RDS, Lambda, CloudFormation, CloudTrail, Cost
+  Explorer), each written to take the read fast path, and the template for proposing a
+  change: one command, its effect and blast radius, a check, the rollback and where the
+  lasting fix belongs. Cost Explorer reads are billed per call (USD 0.01 each).
+- The `aws-triage` agent (execution model, read-only) investigates a failing AWS resource in
+  its own context: `awsx whoami` first, explicit `--profile` and `--region`, bounded reads,
+  secret-bearing reads only through `awsx redact`. It returns the root cause and the
+  remediation commands for the human, never changes AWS, and on `[PROD]` gives suggestions
+  only.
 
 Config:
 
@@ -125,25 +153,34 @@ misses something.
 | doctor `aws-read-extra-re` fails; your extra reads still ask | `aws.read_extra_re` is not a valid POSIX ERE, or it matches a canary change (`.*`, `ec2 .*`), so the guard ignores it whole | list exact read operations in `local/harness.toml` and run `harness apply` |
 | an extra read named `create-…`, `delete-…`, `start-…` (a changing verb) still asks | `aws.read_extra_re` never widens an operation named by a changing verb | approve it as the change it is named as |
 | `account_aliases` is empty | the role lacks `iam:ListAccountAliases` | nothing to fix; the identity is still shown |
+| the guard denies an `aws` command | it prints a credential, mints a secret, reads a secret value outside `\| awsx redact`, edits local AWS config or a kubeconfig, holds two changes, or comes from a subagent and changes AWS | read the reason, which names the alternative: pipe secret reads as `--output json \| awsx redact`, split changes into one command each, or hand the single change (with `--profile`, `--region`, blast radius and rollback) to the human |
+| not sure how a command will be decided | — | `awsx classify 'COMMAND'` (add `--subagent` for a subagent); it never runs the command |
+| `awsx classify`: `no rendered guard hook` (exit 2) | no provider with a guard hook was rendered, or `HOME` differs | `harness apply` with claude, copilot or gemini selected, or point `AWSX_GUARD_BASH` at a `guard-bash.sh` |
+| `awsx classify`: `did not answer within 20s` (exit 2) | a slow lookup inside the guard (gh, glab) | retry; raise `AWSX_TIMEOUT` for one run |
+| `awsx classify` says `allow`, the agent still got a prompt | the agent ran a different command (a wrapper, a `$VAR`, a redirection), or a repository `.harness.toml` applies in its working directory | classify the exact command with `--cwd` set to the agent's working directory |
+| a change is allowed without a prompt | `aws.read_extra_re` is too broad and makes it a read | narrow `aws.read_extra_re` to exact `SERVICE OPERATION` reads in `local/harness.toml`, run `harness apply`, and check with `awsx classify` |
+| `[PROD]` on a profile that is not production | the profile is unknown (not in `aws configure list-profiles`), empty, or matches `aws.prod_re` | configure the profile (`aws configure sso`), pass `--profile` explicitly, or narrow `aws.prod_re`; an unknown profile stays `[PROD]` on purpose |
+| `not logged in: … SSO session … expired` from `awsx` or a read | the SSO session expired | the human runs `aws sso login --profile P` in their own terminal (the guard asks the agent's attempt); then retry |
 
 <!-- generated:begin source=bundles/aws/bundle.toml -->
 ## Summary
 
 AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command
 
-Ships the stdlib `awsx` CLI and its skill. Every AWS CLI call `awsx` makes goes through one
+Ships the stdlib `awsx` CLI, its skill with read recipes per service, and the read-only
+`aws-triage` agent (execution model). Every AWS CLI call `awsx` makes goes through one
 allow-listed, bounded, read-only chokepoint that never opens a file under ~/.aws. The verbs
 are `whoami` (identity, account alias, region and a [PROD] banner), `profiles` (the
-configured profiles and their SSO or role settings, never a key) and `redact` (a fail-closed
-stdin filter that masks secret values in AWS JSON). The bundle's intent, built
-up over its later parts: reads are free, production included; printing a credential or a
-secret value is denied; every AWS change is exactly one command a human approves. Guard
+configured profiles and their SSO or role settings, never a key), `redact` (a fail-closed
+stdin filter that masks secret values in AWS JSON) and `classify` (asks the installed guard
+how it would decide a command, without running it; no verb list of its own). Reads are free,
+production included; printing a credential or a secret value is denied; every AWS change is
+exactly one command a human approves. Guard
 section 27 denies credential printing and secret minting, allows secret reads only through
 `awsx redact`, denies local AWS config and kubeconfig edits, and classifies every other `aws`
 call as a read or a change (one per command, asked with profile, region and [PROD]; denied from
 a subagent). A command made only of plain reads, `awsx` and stdin filters (jq, head, grep, …)
 is allowed without a prompt (the read fast path); other reads pass to the provider's prompt.
-`awsx classify` follows in a later part.
 
 - **Depends on:** `core`
 - **Recommends:** `k8s`, `obs`
@@ -158,13 +195,17 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 
 - `aws/skills/awsx` — control: guide · function: client · posture: read-only · model: execute · yields: declaration
 
+**Agents**
+
+- `aws/agents/aws-triage` — control: guide · function: investigate · posture: read-only · model: execute · yields: name
+
 **Rules**
 
 - `aws/rules/27-aws` — control: guide · function: govern · yields: text
 
 **Guard sections**
 
-- `aws/guard.d/27-aws` — control: sensor · function: govern · decisions: deny 12 · ask 8 · allow 1 · yields: declaration
+- `aws/guard.d/27-aws` — control: sensor · function: govern · decisions: deny 12 · ask 9 · allow 1 · yields: declaration
 
 **Permission lists**
 
@@ -275,21 +316,23 @@ Never paste access keys into a chat or a command line.
 
 ## Guides and sensors
 
-Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 3 of 3.
+Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 4 of 4.
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
 | guide | rule | `rules/27-aws.md` | read-only default, explicit --profile and --region, credentials never printed, secret minting for the human, secret values only through `\| awsx redact`, local config and sessions for the human, every AWS change one human-approved command (references/read-verbs.md), plain reads promptless (the read fast path) | `guard.d/27-aws.sh`, `guard.d/tests.sh` |
-| guide | skill | `skills/awsx` | the awsx CLI: whoami first, explicit --profile and --region, reads only (references/read-verbs.md); secret values only through `--output json \| awsx redact` (references/secrets.md) | `skills/awsx/scripts/tests/run.sh`, `doctor_checks` |
+| guide | skill | `skills/awsx` | the awsx CLI: whoami first, explicit --profile and --region, reads only (references/read-verbs.md, recipes per service in references/services.md); secret values only through `--output json \| awsx redact` (references/secrets.md); `awsx classify` asks the installed guard; a change is proposed as one command with effect, blast radius and rollback | `skills/awsx/scripts/tests/run.sh`, `doctor_checks` |
+| guide | agent | `agents/aws-triage.md` | read-only AWS incident triage that hands remediations (one command each, blast radius, rollback) to the human | `guard.d/27-aws.sh`, `agent-tools` |
 | guide | permission | `permissions.toml` | awsx, aws sts get-caller-identity and aws configure list\|list-profiles allowed; aws configure export-credentials denied | `permissions-vs-guard` |
-| sensor | guard | `guard.d/27-aws.sh` | credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; configure set\|import\|add-model and eks update-kubeconfig denied; sso login\|logout, login, configure sso and logs tail --follow asked; every aws call not a read (references/read-verbs.md), deployment tools (cdk, sam, copilot, eb, serverless, cdktf, chalice, amplify, awscurl) and curl --aws-sigv4 asked with profile, region, [PROD] and bulk flags, denied from a subagent; unreadable aws calls (a $-word, a pipe rewriting code into a shell, an interpreter, ssh or docker string) counted as changes; two changes in one command or one in a loop, xargs, parallel, watch, find -exec, a trap, function or alias denied; a command made only of plain aws reads, awsx and stdin filters allowed (read fast path, emitted after every later section; never for a glob, {X..Y} or control-character word, --endpoint-url, --ca-bundle or a secret-bearing read outside awsx redact; aws.read_extra_re widens reads, never changing verbs, ignored when too broad) | `rules/27-aws.md` |
+| sensor | guard | `guard.d/27-aws.sh` | credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; a secret-bearing read piped into awsx redact asked unless the redactor is proven to mask it (aws_redok); configure set\|import\|add-model and eks update-kubeconfig denied; sso login\|logout, login, configure sso and logs tail --follow asked; every aws call not a read (references/read-verbs.md), deployment tools (cdk, sam, copilot, eb, serverless, cdktf, chalice, amplify, awscurl) and curl --aws-sigv4 asked with profile, region, [PROD] and bulk flags, denied from a subagent; unreadable aws calls (a $-word, a pipe rewriting code into a shell, an interpreter, ssh or docker string) counted as changes; two changes in one command or one in a loop, xargs, parallel, watch, find -exec, a trap, function or alias denied; a command made only of plain aws reads, awsx and stdin filters allowed (read fast path, emitted after every later section; never for a glob, {X..Y} or control-character word, --endpoint-url, --ca-bundle or a secret-bearing read outside awsx redact or not redact-proven; aws.read_extra_re widens reads, never changing verbs, ignored when too broad) | `rules/27-aws.md`, `agents/aws-triage.md` |
 | sensor | test | `guard.d/tests.sh` | guard rows for every decision incl. wrapper, quoting, nesting, heredoc and loop bypasses, data-only heredocs and awsx classify strings, reads across services, one change asked (main) and denied (subagent), [PROD] and profile resolution, bulk flags, two changes and loops denied, the read fast path (allowed shapes, every exclusion, filter options, wrappers, redirections, nesting, mixed commands, aws.read_extra_re incl. its never-yields and secret limits, canary and changing-verb limits, the relocated guard.env and the .harness.toml override bypass, globs, sequences and control characters) and the infrastructure yield | `rules/27-aws.md` |
-| sensor | test | `skills/awsx/scripts/tests/run.sh` | awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape, fail-closed on non-JSON, no fixture secret in any output | `skills/awsx` |
-| sensor | test | `tests/run.sh` | this bundle's guard rows against core + aws only, then the skill suites | — |
+| sensor | test | `skills/awsx/scripts/tests/run.sh` | awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape and token shape, fail-closed on non-JSON and on a document it cannot handle, no fixture secret in any output; awsx classify against a stub guard (envelope, every decision, errors, timeout, default hook path) and a real core + aws guard (read allowed, change asked, subagent change denied, credential denied, nothing executed) | `skills/awsx` |
+| sensor | test | `tests/run.sh` | this bundle's guard rows against core + aws only, then the redact proof (tools/redact-proof.py --check: the redact-proven list is exactly the reads whose secret leaves awsx redact masks, and the must-mask shapes are masked; no models needed), then the generated lists against the AWS CLI models (tools/gen-read-lists.py --check, when AWSX_BOTOCORE_DATA is set), then the skill suites | — |
 | sensor | doctor | `doctor_checks` | the AWS CLI, awsx, the default profile's identity, aws.prod_re and aws.read_extra_re | `skills/awsx` |
+| sensor | lint | `agent-tools` | the read-only triage agent sets no permissionMode and lists no write tools | `agents/aws-triage.md` |
 | sensor | lint | `permissions-vs-guard` | each Bash allow rule of permissions.toml run through the guard: no allowed command the guard denies or asks | `permissions.toml` |
 
-**Not covered:** Guard section 27 reads raw `aws` commands with a quote-aware walker (wrappers and prefixes such as aws-vault exec, sh -c / bash -c / eval strings, $( ), heredocs and literal echo fed to a shell, loops and { } bodies); a $VAR service or operation, a $-command word, odd quoting, code a pipe rewrites into a shell, and an aws word, aws-cli image or SDK name inside an interpreter, ssh or docker string count as changes (asked). It does not see commands in script files or heredoc files run later, make/npm/just targets, curl -K config files, what SDK code does beyond its name, or aliases and shell functions defined in an earlier command; IAM (a ReadOnlyAccess default profile) limits those. The read rule is a name convention (describe|list|get|… prefixes, references/read-verbs.md, widened only by the user's aws.read_extra_re): a future read-named operation that acts would pass, and a new read asks until the list learns it. The read fast path allows a command only when every stage is a plain `aws` read, `awsx` or a stdin filter (jq, head, tail, grep, sort, uniq, wc, cut, tr, column) with no wrapper, redirection (but 2>/dev/null, 2>&1), subshell, nested code or loop; it excludes s3 cp|sync, the operations whose CLI form writes an outfile (AWS CLI 2.24 models), emr get|put|ssh|socks and gamelift get-game-session-log, logs start-query, --dry-run readings, file:// arguments, --endpoint-url, --ca-bundle, unquoted globs, {X..Y} sequences and control characters in any word, a positional argument that looks like a local path, and the generated secret-bearing reads (sensitive members in the AWS CLI models) unless piped as JSON into bare awsx redact. An unlisted future outfile operation given a bare file name (no / . ~) would still be allowed, and so would a future secret-bearing read until the list is regenerated; jq filters are checked for env, ENV, a $ before a blank or #, import and include only. Other reads pass to the provider's own prompt. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws.
+**Not covered:** Guard section 27 reads raw `aws` commands with a quote-aware walker (wrappers and prefixes such as aws-vault exec, sh -c / bash -c / eval strings, $( ), heredocs and literal echo fed to a shell, loops and { } bodies); a $VAR service or operation, a $-command word, odd quoting, code a pipe rewrites into a shell, and an aws word, aws-cli image or SDK name inside an interpreter, ssh or docker string count as changes (asked). What it cannot see: SDK code (boto3, @aws-sdk) in script files and what SDK code does beyond its name, commands in script files or heredoc files run later, make/npm/just targets, curl -K config files, the AWS console, Terraform and CDK internals (what a cdk app or a terraform apply does beyond the deployment verbs named here; terraform apply|destroy ask only with the k8s bundle's IaC rules), aliases and shell functions defined in an earlier command, and fully obfuscated forms (code assembled at run time from data the walker never reads). The read rule is a name convention (describe|list|get|… prefixes, references/read-verbs.md, widened only by the user's aws.read_extra_re): a future read-named operation that acts would pass, and a new read asks until the list learns it. The read fast path allows a command only when every stage is a plain `aws` read, `awsx` or a stdin filter (jq, head, tail, grep, sort, uniq, wc, cut, tr, column) with no wrapper, redirection (but 2>/dev/null, 2>&1), subshell, nested code or loop; it excludes s3 cp|sync, the operations whose CLI form writes an outfile, emr get|put|ssh|socks and gamelift get-game-session-log, logs start-query, --dry-run readings, file:// arguments, --endpoint-url, --ca-bundle, unquoted globs, {X..Y} sequences and control characters in any word, a positional argument that looks like a local path, and the secret-bearing reads unless piped as JSON into bare awsx redact and on the redact-proven list. awsx redact masks by key name, AWS shape and token shape, not by meaning: a secret-bearing read takes the fast path only when tools/redact-proof.py shows that every text leaf under its sensitive fields in the models is masked or is identity or public data on the reviewed tools/redact-nonsecret.txt (219 of the 480 with the 2.24 models); the others ask even when piped. The proof builds outputs from the models' shapes, so a secret the models do not mark sensitive, or one inside a field the reviewed list calls identity data (a custom user attribute, say), is not proven away, nor is a member marked sensitive whose name is descriptive (a description, name, message or comment, which the generator never counts as a secret hit), and the hand-listed env-carrying reads (references/secrets.md list c) rest on their own shapes (MUST_MASK) instead. The outfile, secret-bearing and leaf lists are generated from the AWS CLI 2.24 models (tools/gen-read-lists.py; --check runs in the bundle suite when AWSX_BOTOCORE_DATA is set): an operation added to the CLI later is unknown until the lists are regenerated, so a future outfile operation given a bare file name (no / . ~) or a future secret-bearing read would still be allowed (an unknown read is not secret-bearing to the guard until it is listed; once listed it is unproven until the proof runs). jq filters are checked for env, ENV, a $ before a blank or #, import and include only. Other reads pass to the provider's own prompt. The backstop for every gap is IAM: a ReadOnlyAccess role as aws.default_profile (manual step aws-readonly-profile) cannot change anything, whatever the guard misses. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws; awsx classify holds no verb list and answers with the rendered guard, so it is exactly as good as the guard. The aws-triage agent's read-only stance is enforced for shell commands by the guard; MCP or API access outside the shell is not sensed. Providers: Claude Code enforces every decision and tells a subagent from the main thread (a change asked on the main thread, denied in a subagent); Gemini CLI and Copilot CLI enforce the hook but have no ask, so every ask (each AWS change) becomes a deny by default (providers.<name>.ask_as) and they cannot tell a subagent apart; Codex and OpenCode render no guard hook, so the rules there are advisory (instructions only).
 
 ## Uninstall
 

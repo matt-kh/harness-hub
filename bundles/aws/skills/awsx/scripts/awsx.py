@@ -21,22 +21,45 @@ Commands (run with no args, or -h, to print this text):
                         flagged default and prod (rule below). No AWS API call.
   redact [--text]       stdin -> stdout filter, no AWS call. JSON in (an object, or an array
                         of objects) -> the same JSON with secret values masked: the core
-                        key-name and token-shape redactor plus AWS secret shapes (Secrets
-                        Manager SecretString/SecretBinary, SSM Value unless Type is String or
+                        key-name redactor plus AWS secret shapes (Secrets Manager
+                        SecretString/SecretBinary, SSM Value unless Type is String or
                         StringList, KMS Plaintext/PrivateKeyPlaintext, EC2 PasswordData and
-                        UserData, CloudFormation ParameterValue/ResolvedValue, Lambda
-                        Environment.Variables, ECS/Batch environment[].value, CodeBuild
-                        environmentVariables[].value, App Runner RuntimeEnvironment*). Keys and
-                        structure stay; text becomes ***REDACTED***, base64 blobs `<N bytes>`.
+                        UserData, CloudFormation ParameterValue/ResolvedValue/OutputValue,
+                        environment variable maps and lists, VPN PreSharedKey, CloudFront
+                        HeaderValue, Cloud Control Properties, … — the awsx skill's
+                        references/secrets.md lists them all), then the token shapes (access
+                        key ids, JWTs, PEM keys, URL credentials, presigned-URL signatures) in
+                        every string left. Keys and structure stay; text becomes
+                        ***REDACTED***, base64 blobs `<N bytes>`. It masks by key and shape,
+                        so the guard trusts the pipe only for the reads the redactor is
+                        proven to mask (bundles/aws/tools/redact-proof.py).
                         Fails closed: anything else (text, a scalar, an array of scalars,
-                        --query or --output text output) prints only `<N bytes redacted: ...>`
-                        and exits 0. --text: free-text mode for logs (key=value, access key
-                        ids, JWTs, PEM keys, URL credentials); the guard never accepts it as
-                        the pipe that makes a secret read safe.
+                        --query or --output text output, a document it cannot handle) prints
+                        only `<N bytes redacted: ...>` and exits 0. --text: free-text mode
+                        for logs (key=value, access key ids AKIA/ASIA, JWTs, PEM keys, URL
+                        credentials); the guard never accepts it as the pipe that makes a
+                        secret read safe.
+  classify 'COMMAND' [--subagent] [--cwd DIR] [--json]
+                        Ask the installed guard how it would decide COMMAND, without running
+                        it: a PreToolUse Bash envelope ({cwd, tool_name, tool_input.command};
+                        --subagent adds agent_id and agent_type) goes to the rendered guard
+                        hook, and the answer prints as `decision: allow|ask|deny|pass` and
+                        `reason: …` (pass = the guard has no opinion; the provider's own
+                        permission rules decide). awsx holds no verb list of its own: the
+                        guard is the single source of truth. The guard is AWSX_GUARD_BASH,
+                        else the first rendered hook of ~/.claude/hooks, ~/.copilot/hooks,
+                        ~/.gemini/hooks (guard-bash.sh). It answers in the neutral form:
+                        on providers without "ask" (gemini, copilot) an ask becomes deny.
+                        --cwd (default: the current directory) decides which repository's
+                        .harness.toml applies. Text output unless --json. No AWS call, and
+                        no guard journal line (HARNESS_LESSONS_JOURNAL=false).
 
 Output: JSON when stdout is not a TTY (or --json), Markdown on a TTY (or --md).
 Exit codes: 0 ok · 1 usage error (or a bad aws.prod_re / aws.redact_extra_re) · 2 access error (the AWS CLI is missing, not logged in,
 the SSO session expired, an unknown profile, a timeout) · 3 refused by the allow-list.
+classify: 0 the guard answered (whatever the decision: read it from the output) · 1 usage
+error (an empty command, a missing --cwd directory) · 2 no guard to ask (not rendered, not
+readable), or the guard failed, timed out or answered something unreadable. It never exits 3.
 
 Banner on stderr (whoami): `profile=<p> account=<id> [PROD]`. The profile is --profile, else
 AWS_PROFILE, else aws.default_profile, else `(default)` (the AWS CLI's own default). It is
@@ -51,7 +74,8 @@ Config (env first, then the compiled harness config via HARNESS_CONFIG_JSON / HA
   HARNESS_AWS_DEFAULT_PROFILE [aws.default_profile]   default "" (the AWS CLI's default)
   HARNESS_AWS_REDACT_EXTRA_RE [aws.redact_extra_re]   extra Python regex of token shapes
                                       `redact` masks too (default "": built-in list only)
-  AWSX_TIMEOUT                        seconds per AWS CLI call (20)
+  AWSX_TIMEOUT                        seconds per AWS CLI call or guard run (20)
+  AWSX_GUARD_BASH                     the guard hook `classify` asks (default: the rendered one)
 Test hook: AWSX_AWS=PATH runs PATH instead of `aws` (the suite's fake).
 
 Deliberately NOT implemented here: any AWS change (the human runs it), printing a credential,
@@ -114,11 +138,13 @@ _AUTH_SCHEME = r"(?:bearer|basic|token|digest|negotiate|api-?key|ssws|oauth)"
 _TEXT_KEY_INLINE_RE = re.compile(
     r"(?P<key>[\w.-]*" + KEY_BODY + r"[\w.-]*)(?P<sep>\s*[:=]\s*)"
     r"(?P<val>\"[^\"]*\"|'[^']*'|" + _AUTH_SCHEME + r"\s+\S+|\S+)", re.I)
-_AKIA_RE = re.compile(r"AKIA[0-9A-Z]{16}")
+_AKIA_RE = re.compile(r"(?:AKIA|ASIA)[0-9A-Z]{16}")  # long-term and STS temporary key ids
 _JWT_RE = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
 _PEM_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
                      re.S)
 _URLCRED_RE = re.compile(r"://[^/:@\s]+:[^@\s]+@")
+# the only value a secret-looking key keeps: a byte size this walk (or the caller) wrote
+_SIZE_RE = re.compile(r"<[0-9]+ bytes>")
 
 
 def _secret_sizes(obj):
@@ -175,7 +201,7 @@ def _redact_walk(obj, extra_re):
             elif isinstance(v, (dict, list)):
                 out[k] = _redact_walk(v, extra_re)
             elif SECRET_KEY_RE.search(str(k)) and v is not None and not (
-                    isinstance(v, str) and v.startswith("<") and v.endswith("bytes>")):
+                    isinstance(v, str) and _SIZE_RE.fullmatch(v)):
                 out[k] = REDACTED
             else:
                 out[k] = _redact_walk(v, extra_re)
@@ -218,33 +244,75 @@ def redact_text(text, extra_re=None):
 # cannot see because their key names are generic (`Value`, `Plaintext`, `ParameterValue`,
 # environment variable names). Applied to the parsed JSON before the core walk; it keeps every
 # key and the structure and replaces values with the core placeholders: REDACTED for text,
-# `<N bytes>` (decoded size, like a Kubernetes Secret's data) for base64 blobs.
+# `<N bytes>` (decoded size, like a Kubernetes Secret's data) for base64 blobs. After the core
+# walk every remaining string value goes through the token shapes (aws_token_shapes).
+# references/secrets.md lists each shape; tools/redact-proof.py proves which secret-bearing
+# reads they cover (the guard's redact-proven list).
 AWS_BLOB_KEYS = frozenset([
     "SecretBinary",          # secretsmanager get-secret-value
     "Plaintext",             # kms decrypt / generate-data-key* / generate-random
     "PrivateKeyPlaintext",   # kms generate-data-key-pair*
     "PasswordData",          # ec2 get-password-data
     "UserData",              # ec2 describe-instance-attribute, launch templates and configurations
+    "Base32StringSeed",      # iam virtual MFA device seed
+    "QRCodePNG",             # iam virtual MFA device seed as a QR code
 ])
 AWS_TEXT_KEYS = frozenset([
     "SecretString",          # secretsmanager get-secret-value / batch-get-secret-value
     "ParameterValue",        # cloudformation Parameters[] (NoEcho shows ****; the rest do not)
     "ResolvedValue",         # cloudformation Parameters[] resolved from SSM
+    "OutputValue",           # cloudformation Outputs[]: stacks export endpoints, and some export secrets
+    "PreSharedKey",          # ec2 describe-vpn-connections Options.TunnelOptions[]
+    "CustomerGatewayConfiguration",               # ec2 describe-vpn-connections: XML with the tunnel keys
+    "VpnConnectionDeviceSampleConfiguration",     # ec2 get-vpn-connection-device-sample-configuration
+    "HeaderValue",           # cloudfront Origins.Items[].CustomHeaders.Items[] (origin shared secrets)
+    "propertiesFileContent",  # kafkaconnect describe-worker-configuration
+    "connectorConfiguration",  # kafkaconnect describe-connector (connector properties, credentials)
+    "valueString",           # proton list-*-outputs
+    "buildSpec",             # amplify apps and branches (build commands, inline variables)
+    "BuildCommand",          # apprunner CodeConfigurationValues
+    "StartCommand",          # apprunner code and image configuration
+    "UploadPolicySignature",  # ec2 describe-bundle-tasks
+    "EmbedUrl",              # quicksight get-*-embed-url (a bearer URL)
+    "PreSignedUrl",          # mailmanager import jobs (a bearer URL)
+    "attachmentPresignedUrl",  # security-ir case attachments (a bearer URL)
+    "uploadUrl",             # auditmanager get-evidence-file-upload-url (a bearer URL)
 ])
-# Maps whose every value is masked (the variable names stay).
+# Text masked whole only when it is a string (elsewhere the same name is a structure)
+AWS_STRING_KEYS = frozenset([
+    "Properties",            # cloudcontrol ResourceDescription(s).Properties: the resource as JSON text
+    "ResourceModel",         # cloudcontrol ProgressEvent.ResourceModel: the same
+    "streamKey",             # ivs-realtime ingest configuration
+])
+# Environment variables. Maps whose every value is masked (the variable names stay):
 AWS_ENV_MAPS = frozenset([
     "Variables",                     # lambda Environment.Variables (only under Environment)
     "RuntimeEnvironmentVariables",   # apprunner
     "RuntimeEnvironmentSecrets",     # apprunner
+    "environmentVariables",          # amplify apps and branches
 ])
-# Lists of {name, value} whose `value` is masked.
+# Lists of {name, value} whose `value` is masked (an element of another shape is masked whole):
 AWS_ENV_LISTS = frozenset([
-    "environment",           # ecs containerDefinitions[] / containerOverrides[], batch
-    "environmentVariables",  # codebuild projects / builds
+    "environment",                   # ecs containerDefinitions[] / containerOverrides[], batch
+    "environmentVariables",          # codebuild projects / builds
+    "exportedEnvironmentVariables",  # codebuild batch-get-builds
+    "env",                           # batch eksProperties.podProperties.containers[]
+])
+# Holders of key/value pairs: elements' `value`/`Value` masked (names stay), a plain map masked
+# whole, a string masked whole.
+AWS_VALUE_HOLDERS = frozenset([
+    "HeaderParameters",       # events describe-connection, events/pipes targets
+    "QueryStringParameters",  # the same
+    "BodyParameters",         # events describe-connection
+    "streamKey",              # ivs get-stream-key {value}
+    "streamKeys",             # ivs batch-get-stream-key [{value}]
 ])
 SSM_PLAIN_TYPES = frozenset(["String", "StringList"])
 REDACT_NEEDS_JSON = ("<%d bytes redacted: awsx redact needs JSON — rerun with --output json "
                      "and without --query>")
+# a presigned URL's signing parameters (S3, CloudFront signed URLs): the URL works for anyone
+_PRESIGNED_RE = re.compile(r"(?i)([?&](?:X-Amz-(?:Signature|Credential|Security-Token)|Signature|Key-Pair-Id"
+                           r"|AWSAccessKeyId|Policy)=)[^&\s\"'<>]+")
 
 
 def _blob_size(v: Any) -> Any:
@@ -267,9 +335,34 @@ def _mask_all(v: Any) -> Any:
     return None if v is None else REDACTED
 
 
+def _mask_pairs(v: Any, field: str) -> Any:
+    """A list of {name, value}-style records: `field` masked in each dict, anything else whole."""
+    if not isinstance(v, list):
+        return _mask_all(v)
+    out: List[Any] = []
+    for e in v:
+        if isinstance(e, dict):
+            e = aws_redact(e, "")
+            out.append(dict(e, **{field: _mask_all(e[field])}) if field in e else e)
+        else:
+            out.append(_mask_all(e))
+    return out
+
+
+def _mask_holder(v: Any) -> Any:
+    """AWS_VALUE_HOLDERS: {value}/[{Value}] records keep their other keys; a plain map or text is masked whole."""
+    if isinstance(v, list):
+        return [_mask_holder(e) for e in v]
+    if isinstance(v, dict):
+        hit = [f for f in ("value", "Value") if f in v]
+        return dict(v, **{f: _mask_all(v[f]) for f in hit}) if hit else _mask_all(v)
+    return _mask_all(v)
+
+
 def _ssm_param(d: Dict[str, Any]) -> Dict[str, Any]:
-    """An SSM parameter: Value masked unless Type says String/StringList (a missing Type fails safe)."""
-    if "Value" in d and d.get("Type") not in SSM_PLAIN_TYPES:
+    """An SSM parameter: Value masked unless Type says String/StringList (a missing or odd Type fails safe)."""
+    t = d.get("Type")
+    if "Value" in d and not (isinstance(t, str) and t in SSM_PLAIN_TYPES):
         d = dict(d)
         d["Value"] = _mask_all(d["Value"])
     return d
@@ -293,17 +386,37 @@ def aws_redact(obj: Any, parent: Optional[str] = None) -> Any:
                 out[k] = _mask_all(v)
             else:
                 out[k] = _blob_size(v)
-        elif k in AWS_TEXT_KEYS:
+        elif k in AWS_TEXT_KEYS or (k in AWS_STRING_KEYS and isinstance(v, str)):
             out[k] = _mask_all(v)
+        elif k in AWS_VALUE_HOLDERS:
+            out[k] = _mask_holder(v)
         elif k in AWS_ENV_MAPS and isinstance(v, dict) and (
                 k != "Variables" or parent in ("Environment", None)):
             out[k] = _mask_all(v)
         elif k in AWS_ENV_LISTS and isinstance(v, list):
-            out[k] = [dict(e, value=_mask_all(e["value"])) if isinstance(e, dict) and "value" in e
-                      else aws_redact(e, k) for e in v]
+            out[k] = _mask_pairs(v, "value")
         else:
             out[k] = aws_redact(v, k)
     return out
+
+
+def _token_shapes(s: str) -> str:
+    """The core token shapes (PEM private keys, AKIA/ASIA key ids, JWTs, URL userinfo) plus
+    presigned-URL signatures, applied to one string value."""
+    s = _PEM_RE.sub(REDACTED, s)
+    s = _AKIA_RE.sub(REDACTED, s)
+    s = _JWT_RE.sub(REDACTED, s)
+    s = _URLCRED_RE.sub("://***:***@", s)
+    return _PRESIGNED_RE.sub(lambda m: m.group(1) + REDACTED, s)
+
+
+def aws_token_shapes(obj: Any) -> Any:
+    """Every string value (never a key) of a redacted document through _token_shapes."""
+    if isinstance(obj, dict):
+        return {k: aws_token_shapes(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [aws_token_shapes(x) for x in obj]
+    return _token_shapes(obj) if isinstance(obj, str) else obj
 
 
 def _redact_extra_re() -> "Optional[re.Pattern[str]]":
@@ -318,15 +431,17 @@ def _redact_extra_re() -> "Optional[re.Pattern[str]]":
 
 def redact_document(raw: str, extra: "Optional[re.Pattern[str]]") -> str:
     """JSON in -> redacted JSON out. Fails closed: anything that is not a JSON object, or a JSON
-    array of objects, becomes one line with its byte count and none of its content."""
+    array of objects, or that the walk cannot handle, becomes one line with its byte count and
+    none of its content."""
+    failed = REDACT_NEEDS_JSON % len(raw.encode("utf-8", "replace")) + "\n"
     try:
         obj = json.loads(raw)
-    except ValueError:
-        obj = None
-    ok = isinstance(obj, dict) or (isinstance(obj, list) and all(isinstance(x, dict) for x in obj))
-    if not ok:
-        return REDACT_NEEDS_JSON % len(raw.encode("utf-8", "replace")) + "\n"
-    return json.dumps(redact_obj(aws_redact(obj), extra), indent=2) + "\n"
+        ok = isinstance(obj, dict) or (isinstance(obj, list) and all(isinstance(x, dict) for x in obj))
+        if not ok:
+            return failed
+        return json.dumps(aws_token_shapes(redact_obj(aws_redact(obj), extra)), indent=2) + "\n"
+    except Exception:  # bad JSON, too deep, an odd shape: fail closed, never a partial document
+        return failed
 
 
 DEFAULT_PROD_RE = r"(^|[-_.])(prod|production)($|[-_.])"
@@ -594,6 +709,97 @@ def cmd_redact(a: argparse.Namespace) -> int:
     return 0
 
 
+# classify: the rendered guard hooks, in the order they are looked for (claude, copilot, gemini;
+# providers/<name>/provider.toml [targets.hooks] path). codex and opencode render no guard.
+GUARD_HOOKS = ("~/.claude/hooks/guard-bash.sh", "~/.copilot/hooks/guard-bash.sh",
+               "~/.gemini/hooks/guard-bash.sh")
+DECISIONS = ("allow", "ask", "deny")
+CLASSIFY_AGENT_ID = "awsx-classify"
+
+
+def guard_path() -> str:
+    """AWSX_GUARD_BASH, else the first rendered guard hook; AwsxError(2) when there is none."""
+    env = os.environ.get("AWSX_GUARD_BASH")
+    if env:
+        if not os.path.isfile(env):
+            raise AwsxError("AWSX_GUARD_BASH=%s is not a file; point it at a rendered guard-bash.sh "
+                            "or unset it" % env, 2)
+        return env
+    for cand in GUARD_HOOKS:
+        p = os.path.expanduser(cand)
+        if os.path.isfile(p):
+            return p
+    raise AwsxError("no rendered guard hook (%s): run `harness apply` with a provider that has a "
+                    "guard hook (claude, copilot, gemini), or set AWSX_GUARD_BASH" % ", ".join(GUARD_HOOKS), 2)
+
+
+def guard_envelope(command: str, cwd: str, subagent: bool) -> Dict[str, Any]:
+    """The neutral PreToolUse Bash input the guard reads (core/guard/tests/lib.sh t_input)."""
+    env: Dict[str, Any] = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
+                           "tool_input": {"command": command}}
+    if subagent:
+        env["agent_id"] = CLASSIFY_AGENT_ID
+        env["agent_type"] = "general-purpose"
+    return env
+
+
+def ask_guard(guard: str, envelope: Dict[str, Any]) -> Tuple[str, str, str]:
+    """Pipe the envelope into the guard; (decision, reason, stderr notes). Never runs the command:
+    it reaches the guard as JSON data on stdin only."""
+    env = dict(os.environ)
+    env["HARNESS_LESSONS_JOURNAL"] = "false"   # a dry run is not an ask or deny to learn from
+    t = timeout_s()
+    try:
+        p = subprocess.run(["bash", guard], input=json.dumps(envelope), capture_output=True,
+                           text=True, timeout=t, env=env, cwd=envelope["cwd"])
+    except subprocess.TimeoutExpired:
+        raise AwsxError("the guard (%s) did not answer within %ds (AWSX_TIMEOUT)" % (guard, t), 2) from None
+    except OSError as e:
+        raise AwsxError("cannot run the guard %s: %s" % (guard, e), 2) from None
+    notes = (p.stderr or "").strip()
+    if p.returncode != 0:
+        raise AwsxError("the guard (%s) exited %d: %s" % (guard, p.returncode,
+                                                         notes.splitlines()[-1] if notes else "no message"), 2)
+    out = (p.stdout or "").strip()
+    if not out:
+        return "pass", "", notes
+    try:
+        hso = json.loads(out).get("hookSpecificOutput") or {}
+        decision = str(hso.get("permissionDecision") or "")
+        reason = str(hso.get("permissionDecisionReason") or "")
+    except (ValueError, AttributeError):
+        raise AwsxError("the guard (%s) answered something that is not its JSON decision" % guard, 2) from None
+    if decision not in DECISIONS:
+        raise AwsxError("the guard (%s) answered an unknown decision %r" % (guard, decision), 2)
+    return decision, reason, notes
+
+
+def cmd_classify(a: argparse.Namespace) -> int:
+    command = a.command
+    if not command.strip():
+        raise AwsxError("classify needs a non-empty command (quote it as one argument)", 1)
+    cwd = os.path.abspath(a.cwd or os.getcwd())
+    if not os.path.isdir(cwd):
+        raise AwsxError("--cwd %s is not a directory" % a.cwd, 1)
+    guard = guard_path()
+    decision, reason, notes = ask_guard(guard, guard_envelope(command, cwd, a.subagent))
+    caller = "subagent" if a.subagent else "main"
+    if a.json:
+        print(json.dumps({"command": "classify", "classified": command, "caller": caller, "cwd": cwd,
+                          "guard": guard, "decision": decision, "reason": reason, "notes": notes},
+                         indent=2, sort_keys=True))
+        return 0
+    print("decision: %s" % decision)
+    if decision == "pass":
+        reason = reason or "(none: the guard has no opinion; the provider's own permission rules decide)"
+    print("reason: %s" % (reason or "-"))
+    print("caller: %s" % caller)
+    print("guard: %s" % guard)
+    for ln in notes.splitlines():
+        print("note: %s" % ln)
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="awsx", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -616,6 +822,12 @@ def parser() -> argparse.ArgumentParser:
     rd.add_argument("--text", action="store_true",
                     help="free-text mode (logs): the core text redactor; never accepted by the guard")
     rd.set_defaults(func=cmd_redact, json=True)
+    cl = sub.add_parser("classify", help="how the installed guard would decide a command (never runs it)")
+    cl.add_argument("command", help="the shell command, quoted as one argument")
+    cl.add_argument("--subagent", action="store_true", help="classify it as a subagent call (agent_id set)")
+    cl.add_argument("--cwd", help="the directory the command would run in (default: the current one)")
+    cl.add_argument("--json", action="store_true", help="JSON output (default: text)")
+    cl.set_defaults(func=cmd_classify)
     return p
 
 
@@ -628,7 +840,7 @@ def main(argv: List[str]) -> int:
     if not getattr(a, "func", None):
         p.print_help()
         return 1
-    if a.json is None:
+    if getattr(a, "json", None) is None:
         a.json = not sys.stdout.isatty()
     try:
         return int(a.func(a))

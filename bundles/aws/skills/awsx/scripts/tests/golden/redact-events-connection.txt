@@ -1,0 +1,36 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Name": "example-conn",
+  "AuthorizationType": "***REDACTED***",
+  "AuthParameters": {
+    "ApiKeyAuthParameters": {
+      "ApiKeyName": "***REDACTED***"
+    },
+    "InvocationHttpParameters": {
+      "HeaderParameters": [
+        {
+          "Key": "X-Tenant",
+          "Value": "***REDACTED***",
+          "IsValueSecret": "***REDACTED***"
+        }
+      ],
+      "QueryStringParameters": [
+        {
+          "Key": "sig",
+          "Value": "***REDACTED***",
+          "IsValueSecret": "***REDACTED***"
+        }
+      ],
+      "BodyParameters": [
+        {
+          "Key": "client",
+          "Value": "***REDACTED***",
+          "IsValueSecret": "***REDACTED***"
+        }
+      ]
+    }
+  }
+}
+# calls:

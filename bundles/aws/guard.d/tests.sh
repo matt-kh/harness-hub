@@ -1028,6 +1028,36 @@ t pass  'aws iam list-virtual-mfa-devices'
 t allow 'aws rds describe-db-instances'                                                  # kept off by hand: the API shows ****
 t allow 'aws iam list-users'
 T_AGENT=a1 t pass 'aws ds describe-directories'
+# ... and only when the redactor is proven to mask every secret leaf (aws_redok, tools/redact-proof.py);
+# the shapes it learned for these make them proven (they leaked before: allow without masking)
+t allow 'aws ec2 describe-vpn-connections --profile dev --output json | awsx redact'       # PreSharedKey, gateway config
+t allow 'aws amplify get-app --app-id d1 | awsx redact'                                    # environmentVariables map, buildSpec
+t allow 'aws codebuild batch-get-builds --ids b:1 | awsx redact'                           # exportedEnvironmentVariables
+t allow 'aws cloudfront get-distribution-config --id E1 | awsx redact'                     # origin HeaderValue
+t allow 'aws cloudcontrol get-resource --type-name AWS::Lambda::Function --identifier f | awsx redact'   # Properties text
+t allow 'aws kafkaconnect describe-worker-configuration --worker-configuration-arn a | awsx redact'
+t allow 'aws events describe-connection --name c | awsx redact'
+t allow 'aws proton list-environment-outputs --environment-name e | awsx redact'
+t allow 'aws cognito-idp list-users --user-pool-id p | awsx redact'                        # identity data only (redact-nonsecret.txt)
+t pass  'aws ec2 describe-vpn-connections --profile dev'                                   # unpiped: the provider decides, as before
+t pass  'aws cloudfront get-distribution-config --id E1 | jq .'
+# unproven: piped into bare awsx redact still asks (a secret leaf survives the redactor)
+t ask   'aws opsworkscm describe-servers | awsx redact'                                     # EngineAttributes[].Value
+t ask   'aws stepfunctions describe-execution --execution-arn a | awsx redact'              # input, output
+t ask   'aws appconfig get-configuration-profile --application-id a --configuration-profile-id p | awsx redact'
+t ask   'aws bedrock-agent get-agent --agent-id a --output json | awsx redact'              # prompts and instructions
+t ask   'aws chime-sdk-messaging list-channel-messages --channel-arn a --chime-bearer b | awsx redact; aws s3 ls'
+t ask   'aws opsworkscm describe-servers | awsx redact | jq .'
+t ask   'AWS_PROFILE=dev aws stepfunctions describe-execution --execution-arn a 2>/dev/null | awsx redact'
+t pass  'aws opsworkscm describe-servers'                                                   # unpiped: unchanged
+t pass  'aws opsworkscm describe-servers | awsx redact --text'                              # not the JSON redactor: unchanged
+t deny  'aws opsworkscm describe-servers | awsx redact; aws ssm get-parameter --name n'     # a deny still wins
+t allow 'aws ds describe-directories | awsx redact; aws ec2 describe-vpn-connections | awsx redact'
+t ask   'aws ds describe-directories | awsx redact; aws opsworkscm describe-servers | awsx redact'   # one unproven read asks
+tr 'not proven to mask' 'aws opsworkscm describe-servers | awsx redact'
+tr 'redact-proven list' 'aws stepfunctions describe-execution --execution-arn a | awsx redact'
+T_AGENT=a1 t allow 'aws ec2 describe-vpn-connections | awsx redact'
+T_AGENT=a1 t ask   'aws opsworkscm describe-servers | awsx redact'
 t pass  'aws ec2 describe-instances --instance-ids "$ID"'
 t pass  'aws ec2 describe-instances --profile "$P"'
 t ask   'aws s3 ls aws'                                                                    # a bare aws word among the arguments: a change

@@ -1,0 +1,32 @@
+{
+    "Name": "example-conn",
+    "AuthorizationType": "API_KEY",
+    "AuthParameters": {
+        "ApiKeyAuthParameters": {
+            "ApiKeyName": "X-Client"
+        },
+        "InvocationHttpParameters": {
+            "HeaderParameters": [
+                {
+                    "Key": "X-Tenant",
+                    "Value": "FIXTURE-SECRET-41",
+                    "IsValueSecret": true
+                }
+            ],
+            "QueryStringParameters": [
+                {
+                    "Key": "sig",
+                    "Value": "FIXTURE-SECRET-42",
+                    "IsValueSecret": true
+                }
+            ],
+            "BodyParameters": [
+                {
+                    "Key": "client",
+                    "Value": "FIXTURE-SECRET-43",
+                    "IsValueSecret": false
+                }
+            ]
+        }
+    }
+}

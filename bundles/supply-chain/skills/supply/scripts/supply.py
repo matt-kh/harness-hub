@@ -149,11 +149,13 @@ _AUTH_SCHEME = r"(?:bearer|basic|token|digest|negotiate|api-?key|ssws|oauth)"
 _TEXT_KEY_INLINE_RE = re.compile(
     r"(?P<key>[\w.-]*" + KEY_BODY + r"[\w.-]*)(?P<sep>\s*[:=]\s*)"
     r"(?P<val>\"[^\"]*\"|'[^']*'|" + _AUTH_SCHEME + r"\s+\S+|\S+)", re.I)
-_AKIA_RE = re.compile(r"AKIA[0-9A-Z]{16}")
+_AKIA_RE = re.compile(r"(?:AKIA|ASIA)[0-9A-Z]{16}")  # long-term and STS temporary key ids
 _JWT_RE = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
 _PEM_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
                      re.S)
 _URLCRED_RE = re.compile(r"://[^/:@\s]+:[^@\s]+@")
+# the only value a secret-looking key keeps: a byte size this walk (or the caller) wrote
+_SIZE_RE = re.compile(r"<[0-9]+ bytes>")
 
 
 def _secret_sizes(obj):
@@ -210,7 +212,7 @@ def _redact_walk(obj, extra_re):
             elif isinstance(v, (dict, list)):
                 out[k] = _redact_walk(v, extra_re)
             elif SECRET_KEY_RE.search(str(k)) and v is not None and not (
-                    isinstance(v, str) and v.startswith("<") and v.endswith("bytes>")):
+                    isinstance(v, str) and _SIZE_RE.fullmatch(v)):
                 out[k] = REDACTED
             else:
                 out[k] = _redact_walk(v, extra_re)

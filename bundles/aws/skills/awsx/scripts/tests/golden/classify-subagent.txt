@@ -1,0 +1,8 @@
+# exit=0
+# stderr:
+# stdout:
+decision: deny
+reason: stub: denied (subagent)
+caller: subagent
+guard: HERE/guard-stub.sh
+# calls:

@@ -1,0 +1,5 @@
+# exit=2
+# stderr:
+awsx: the guard (HERE/guard-stub.sh) answered something that is not its JSON decision
+# stdout:
+# calls:

@@ -152,6 +152,10 @@ ck "redact.py warns once about an empty-matching extra regex" \
   [ "$(printf '{"a":"b","c":["d"]}' | rd 'x*' 2>&1 >/dev/null)" = 'redact: extra pattern matches the empty string; ignored' ]
 ck "redact.py never applies the extra regex to Secret byte sizes" \
   [ "$(printf '{"kind":"Secret","data":{"k":"aGVsbG8="},"note":"5 bytes"}' | rd 'bytes')" = '{"kind": "Secret", "data": {"k": "<5 bytes>"}, "note": "5 ***REDACTED***"}' ]
+ck "redact.py masks a secret key whose value only looks like a byte size" \
+  [ "$(printf '{"password":"<hunter2 bytes>","token":"<12 bytes>x","secret":"<12 bytes>"}' | rd)" = '{"password": "***REDACTED***", "token": "***REDACTED***", "secret": "<12 bytes>"}' ]
+ck "redact.py masks STS temporary (ASIA) and long-term (AKIA) key ids in text" \
+  [ "$(printf 'k1 ASIA%s k2 AKIA%s\n' ABCDEFGHIJKLMNOP ABCDEFGHIJKLMNOP | rd)" = 'k1 ***REDACTED*** k2 ***REDACTED***' ]
 ck "redact.py masks only the scheme-looking word when it is not a scheme (no bare Key)" \
   [ "$(printf 'ts INFO api_key=Key rotated ok\n' | rd)" = 'ts INFO api_key=***REDACTED*** rotated ok' ]
 printf 'x\n' | rd '(' > /dev/null 2> "$tmp/rd-bad.err"; rc=$?

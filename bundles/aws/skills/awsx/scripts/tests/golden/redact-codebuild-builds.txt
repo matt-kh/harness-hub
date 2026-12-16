@@ -1,0 +1,28 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "builds": [
+    {
+      "id": "example-build:0001",
+      "buildStatus": "SUCCEEDED",
+      "exportedEnvironmentVariables": [
+        {
+          "name": "DEPLOY_TOKEN",
+          "value": "***REDACTED***"
+        }
+      ],
+      "environment": {
+        "type": "LINUX_CONTAINER",
+        "environmentVariables": [
+          {
+            "name": "DB_PASSWORD",
+            "value": "***REDACTED***",
+            "type": "PLAINTEXT"
+          }
+        ]
+      }
+    }
+  ]
+}
+# calls:

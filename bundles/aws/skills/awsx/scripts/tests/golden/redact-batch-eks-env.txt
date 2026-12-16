@@ -1,0 +1,27 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "jobs": [
+    {
+      "jobName": "example-job",
+      "eksProperties": {
+        "podProperties": {
+          "containers": [
+            {
+              "name": "main",
+              "image": "example/app:1",
+              "env": [
+                {
+                  "name": "API_TOKEN",
+                  "value": "***REDACTED***"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+# calls:
