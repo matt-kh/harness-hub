@@ -1,6 +1,6 @@
 # AWS commands that print credentials or secret values
 
-The single list the `aws` bundle's guard section (`27-aws`, a later part of this bundle) quotes.
+The single list the `aws` bundle's guard section (`guard.d/27-aws.sh`) quotes.
 Each entry is `<service> <operation>`; `*` is a glob over the rest of the operation name.
 **Verify against `aws <svc> help`** (and `aws <svc> <op> help`) before relying on an entry:
 the AWS CLI adds operations with every release, so a missing entry is a gap to report, not
@@ -20,32 +20,48 @@ Four classes, by what the guard does with them:
 | command | prints |
 |---|---|
 | `configure export-credentials` | the profile's resolved access key, secret and session token |
-| `configure get aws_access_key_id\|aws_secret_access_key\|aws_session_token` (also `profile.<p>.<key>` and `<p>.<key>` forms) | a stored key |
+| `configure get aws_access_key_id\|aws_secret_access_key\|aws_session_token\|aws_security_token` (any case; also `profile.<p>.<key>` and `<p>.<key>` forms) | a stored key |
 | `sts get-session-token` | temporary credentials |
 | `sts assume-role*` (`assume-role`, `assume-role-with-saml`, `assume-role-with-web-identity`, `assume-root`) | temporary credentials |
 | `sts get-federation-token` | temporary credentials |
 | `sts get-web-identity-token` | a web identity token |
 | `sso get-role-credentials` | temporary credentials for an SSO role |
 | `eks get-token` | a bearer token for the cluster API |
+| `eks-auth assume-role-for-pod-identity` | temporary credentials for a pod identity |
 | `ecr get-login-password`, `ecr get-authorization-token` | a registry password / token |
 | `ecr-public get-login-password`, `ecr-public get-authorization-token` | a registry password / token |
 | `rds generate-db-auth-token` | an IAM database auth token |
 | `codeartifact get-authorization-token` | a repository token |
+| `codeartifact login` | writes a repository token into pip / npm / twine / … config (`--dry-run` prints it) |
+| `s3 presign` | a pre-signed URL: a bearer credential for the object until it expires |
+| `s3api create-session` | S3 Express session credentials |
+| `s3control get-data-access` | S3 Access Grants temporary credentials |
 | `redshift get-cluster-credentials*` (`get-cluster-credentials`, `get-cluster-credentials-with-iam`) | a database user and password |
 | `redshift-serverless get-credentials` | a database user and password |
 | `dsql generate-db-connect*auth-token` (`generate-db-connect-auth-token`, `generate-db-connect-admin-auth-token`) | a database auth token |
 | `cognito-identity get-credentials-for-identity` | temporary credentials |
 | `cognito-identity get-open-id-token*` (`get-open-id-token`, `get-open-id-token-for-developer-identity`) | an OpenID token |
+| `cognito-idp initiate-auth`, `admin-initiate-auth`, `respond-to-auth-challenge`, `admin-respond-to-auth-challenge` | user pool ID, access and refresh tokens |
 | `lightsail get-instance-access-details` | SSH key material or a password |
 | `lightsail download-default-key-pair` | a private key |
 | `lightsail get-relational-database-master-user-password` | the master password |
+| `lightsail get-bucket-access-keys` | bucket access keys |
+| `lightsail create-gui-session-access-details` | browser session URLs with credentials |
 | `connect get-federation-token` | a federation token |
 | `gamelift get-instance-access` | instance credentials |
 | `gamelift get-compute-access` | temporary credentials |
 | `gamelift get-compute-auth-token` | an auth token |
 | `emr get-cluster-session-credentials` | session credentials |
-| `finspace get-programmatic-access-credentials` | temporary credentials |
+| `emr-containers get-managed-endpoint-session-credentials` | session credentials |
+| `finspace-data get-programmatic-access-credentials` | temporary credentials (the service is `finspace-data`, not `finspace`) |
+| `finspace-data get-external-data-view-access-details` | temporary credentials |
 | `datazone get-environment-credentials` | temporary credentials |
+| `deadline assume-fleet-role-for-*`, `deadline assume-queue-role-for-*` | temporary credentials |
+| `mwaa create-cli-token`, `mwaa create-web-login-token` | Airflow CLI / web tokens |
+| `acm export-certificate` | a certificate's private key |
+| `apigateway get-api-key --include-value`, `apigateway get-api-keys --include-values` | API key values (the key `value` is not a secret-looking name, so `awsx redact` cannot mask it) |
+| `appsync list-api-keys` | API keys (the key id is the key) |
+| `pca-connector-scep get-challenge-password` | a SCEP challenge password |
 | `codecommit credential-helper` | git credentials |
 | `history show` | past commands with their full output, credentials included |
 
@@ -63,6 +79,8 @@ Four classes, by what the guard does with them:
 | `kms generate-random` | `Plaintext` (base64; `<N bytes>`) |
 | `ec2 get-password-data` | `PasswordData` (base64; shown as `<N bytes>`) |
 | `secretsmanager get-random-password` | `RandomPassword` (no AWS change, but a fresh secret; masked by the core key-name rule) |
+| `glue get-connection`, `glue get-connections` (without `--hide-password`) | `ConnectionProperties.PASSWORD` (masked by the core key-name rule) |
+| `cognito-idp describe-user-pool-client` | `UserPoolClient.ClientSecret` (masked by the core key-name rule) |
 
 The guard's gate for these, and for class (c), is the pipe `| awsx redact` with no
 argument; it also requires `--output json` (or no `--output`) and no `--query`:
@@ -75,6 +93,15 @@ argument; it also requires `--output json` (or no `--output`) and no `--query`:
 - **`awsx redact --text` never satisfies the gate.** It is the core free-text redactor for
   logs (`key=value`, access key ids, JWTs, PEM blocks, URL credentials); on `--output text` it
   has no key to go by and lets a SecureString value through (the skill suite asserts this).
+- **Only the real redactor counts:** bare `awsx` or the link the bundle installs
+  (`~/.local/bin/awsx`), not `./awsx` or another path, and not in a command that defines an
+  `awsx` function or alias, assigns `PATH`, `BASH_ENV` or `ENV`, or sources a file.
+- **Nothing may leave by another way:** a stdout redirection on the read (`> f`, `>&2`, `&> f`)
+  and `--debug` (which logs the response on stderr) deny, unless stderr is discarded
+  (`2>/dev/null`) or piped into the redactor too (`2>&1 | awsx redact`, `|& awsx redact`).
+- The guard treats an argparse abbreviation of 4+ characters as the option (`--quer`, `--outp`,
+  `--deb`, `--foll`, `--attr`). This is defensive: whether the CLI accepts a given
+  abbreviation depends on its version, so the guard assumes it does.
 
 ## (c) Env / parameter-carrying reads — ask unless piped into bare `awsx redact`
 
@@ -100,11 +127,41 @@ redactor, and `aws.redact_extra_re` adds token shapes of your own.
 | command | mints |
 |---|---|
 | `iam create-access-key` | a long-lived access key pair |
-| `iam create-service-specific-credential` | a service password (CodeCommit, Keyspaces, Bedrock) |
+| `iam create-service-specific-credential`, `iam reset-service-specific-credential` | a service password (CodeCommit, Keyspaces, Bedrock) |
+| `iam create-virtual-mfa-device` | the MFA seed (and its QR code) |
 | `ec2 create-key-pair` | an SSH private key |
 | `kms generate-data-key*` (`generate-data-key`, `generate-data-key-pair`, `generate-data-key-pair-without-plaintext`, `generate-data-key-without-plaintext`) | a data key (plaintext half printed) |
 | `sso-oidc create-token*` (`create-token`, `create-token-with-iam`) | an SSO access token |
 | `lightsail create-key-pair` | an SSH private key |
+| `lightsail create-bucket-access-key` | a bucket access key pair |
+| `kms derive-shared-secret` | an ECDH shared secret |
+| `sso-oidc register-client` | an OIDC client secret |
+| `iot create-keys-and-certificate`, `iot create-provisioning-claim` | a device private key |
+| `apigateway create-api-key`, `appsync create-api-key` | an API key |
+| `cognito-idp create-user-pool-client --generate-secret` | an app client secret |
+| `codecatalyst create-access-token` | a personal access token |
+| `grafana create-workspace-api-key`, `grafana create-workspace-service-account-token` | a Grafana API key or token |
+| `finspace-data reset-user-password` | a temporary password |
+| `iotsecuretunneling open-tunnel`, `iotsecuretunneling rotate-tunnel-access-token` | tunnel access tokens |
+| `ivschat create-chat-token`, `ivs-realtime create-participant-token` | a chat or stage token |
+
+## Unreadable commands fail closed
+
+The guard reads `aws` calls with a quote-aware walker, not a shell. When part of a command is
+out of its sight — a `$VAR`, `$( )` or `{a,b}` service or operation, a `$`-command word
+(`$c`, `${AWS:-aws}`), an interpreter or runner (`python3 -c`, `perl -e`, `node -e`, `awk`,
+`.`/`source`, `make`, `docker run`, `uv run`, `su -c`, `script`, `ssh`, …), a shell running a
+script file or stdin (`bash x.sh`, `echo '…' | bash`), `xargs`/`parallel` feeding the
+operation, unbalanced quotes or deep nesting — it searches the command's code text for the
+operation names of lists (a) and (d) and denies on a match, even when the repository owns
+`infrastructure`; a list (b) name inside such a stage's own text denies after the repository
+check. Text the engine proves is only written (a quoted heredoc to `cat > notes.md`, a
+single-quoted `echo` argument) is not searched, and commands without such a stage
+(`grep -rn get-session-token docs/`) are not either.
+
+`s3 presign` makes no AWS call: a later change classification would treat it as a local read.
+It is denied here all the same, because the URL it prints is a bearer credential; the list (a)
+deny runs first and wins.
 
 The guard section, not this page, is the sensor; its test rows quote these entries. When an
 entry here and a row there disagree, the row is what runs: fix the page or the row in the

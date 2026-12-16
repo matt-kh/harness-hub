@@ -86,6 +86,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `skill-router/rules/05-routing` | guide | base | text | Choosing skills |
 | `k8s/rules/10-k8s` | guide | kubernetes | text | Kubernetes |
 | `lessons/rules/15-lessons` | guide | base | text | Lessons (lessons loop) |
+| `aws/rules/27-aws` | guide | infrastructure | text | AWS |
 | `obs/rules/32-obs` | guide | operations | text | Observability |
 | `core/rules/35-shell-hygiene` | guide | base | text | Shell hygiene |
 | `supply-chain/rules/38-supply-chain` | guide | security | text | Software supply chain |
@@ -110,6 +111,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`lessons/guard.d/15-lessons`](reference/hook-policy.md) | sensor | base | ask 1 | declaration | asks on harness lessons confirm\|retire\|propose (human decisions), however wrapped; every other harness lessons call passes |
 | [`core/guard.d/20-credentials`](reference/hook-policy.md) | sensor | base | deny 7 | never | denies credential file reads and secret env dumps before they run |
 | [`k8s/guard.d/25-k8s-rules`](reference/hook-policy.md) | sensor | kubernetes | deny 4 · ask 7 | declaration | kubeconfig, Secret data, cluster, release, GitOps and IaC mutations |
+| [`aws/guard.d/27-aws`](reference/hook-policy.md) | sensor | infrastructure | deny 11 · ask 3 | declaration | credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; configure set\|import\|add-model and eks update-kubeconfig denied; sso login\|logout, login, configure sso and logs tail --follow asked |
 | [`core/guard.d/30-git`](reference/hook-policy.md) | sensor | scm | deny 1 · ask 6 · allow 1 | declaration | denies default-branch pushes; asks on force-push and destructive git |
 | [`obs/guard.d/32-obs`](reference/hook-policy.md) | sensor | operations | deny 2 · ask 4 | declaration | key files, literal API keys, raw backend requests, amtool/logcli/grafana-cli |
 | [`core/guard.d/35-shell-hygiene`](reference/hook-policy.md) | sensor | base | ask 1 | declaration | asks before a download is piped into an interpreter (also through groups, compound bodies and >( )), run through <( ), or run as the string of sh -c / eval or the program of python -c / perl -e |

@@ -566,7 +566,7 @@ class YieldsTest(HubTestCase):
                         preludes[c.id] = len(T.never_yield_rule_lines(self.read(b.rel(c.ref))))
                 else:
                     self.assertIsNone(head["owns"], c.id)
-        self.assertEqual(preludes, {"core/guard.d/30-git": 1, "github/guard.d/60-github": 1,
+        self.assertEqual(preludes, {"aws/guard.d/27-aws": 6, "core/guard.d/30-git": 1, "github/guard.d/60-github": 1,
                                     "k8s/guard.d/25-k8s-rules": 1, "linux/guard.d/83-linux-rules": 1,
                                     "obs/guard.d/32-obs": 1, "provision/guard.d/85-provision": 2,
                                     "supply-chain/guard.d/38-supply-chain": 1})

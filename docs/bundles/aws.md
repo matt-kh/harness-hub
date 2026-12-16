@@ -17,13 +17,31 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
   print credentials or secrets.
 - A profile is `[PROD]` when its name matches `aws.prod_re`. It is also `[PROD]` when it is
   empty or unknown (not in `aws configure list-profiles`) and is not `aws.default_profile`.
+- Guard section `27-aws` reads raw `aws` commands, however they are wrapped (`sh -c`,
+  `eval`, `$( )`, `xargs`, `env`, `sudo`, a heredoc fed to a shell, a quoted command word).
+  So far it enforces these rules:
+  - Credential-printing commands are **denied**, and so are `aws` commands that name a
+    credential file in their arguments. Examples: `configure export-credentials`,
+    `sts get-session-token`, `eks get-token`, `ecr get-login-password`. This holds even when
+    the repository owns `infrastructure`.
+  - Secret-minting commands are **denied**, e.g. `iam create-access-key` and
+    `ec2 create-key-pair`. The human runs them in their own terminal.
+  - Secret reads are **denied** unless each one's JSON output is piped directly into bare
+    `awsx redact`. Examples: `secretsmanager get-secret-value`, `ssm get-parameter`,
+    `kms decrypt`.
+  - Reads that carry environment variables or parameters **ask** unless piped the same way.
+    Examples: Lambda, ECS, CloudFormation, EC2 user data.
+  - `configure set|import|add-model` and `eks update-kubeconfig` are **denied**.
+  - `sso login|logout`, `login`, `configure sso` and `logs tail --follow` **ask**.
+  - It fails closed: a credential-printing or secret-minting operation the walker cannot read
+    precisely (a `$VAR` or brace word, `python3 -c`, `bash script.sh`, `echo '…' | bash`,
+    `xargs`) is **denied**, and so is a secret read with `--debug`, a stdout redirection, or an
+    `awsx` function, alias or `PATH` change in the same command.
 - Planned in later parts of this bundle:
-  - reads stay free, production included;
-  - printing a credential or a secret value is denied;
-  - every AWS change is one command a human approves.
+  - every AWS change is one command a human approves, with `[PROD]` in the reason;
+  - a fast path for plain reads, production included.
 
-  Those parts add the guard section (`27-aws`), `awsx classify` and the `aws-triage`
-  agent. Until then this bundle does not sense raw `aws` commands.
+  Those parts also add `awsx classify` and the `aws-triage` agent.
 
 Config:
 
@@ -66,7 +84,9 @@ configured profiles and their SSO or role settings, never a key) and `redact` (a
 stdin filter that masks secret values in AWS JSON). The bundle's intent, built
 up over its later parts: reads are free, production included; printing a credential or a
 secret value is denied; every AWS change is exactly one command a human approves. This part
-ships the CLI, the skill and the permission; the guard section follows in a later part.
+ships the CLI, the skill, the permission and the first piece of guard section 27: credential
+printing and secret minting denied, secret reads only through `awsx redact`, local AWS config
+and kubeconfig edits denied. Change classification follows in a later part.
 
 - **Depends on:** `core`
 - **Recommends:** `k8s`, `obs`
@@ -80,6 +100,14 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 **Skills**
 
 - `aws/skills/awsx` — control: guide · function: client · posture: read-only · model: execute · yields: declaration
+
+**Rules**
+
+- `aws/rules/27-aws` — control: guide · function: govern · yields: text
+
+**Guard sections**
+
+- `aws/guard.d/27-aws` — control: sensor · function: govern · decisions: deny 11 · ask 3 · yields: declaration
 
 **Permission lists**
 
@@ -188,18 +216,21 @@ Never paste access keys into a chat or a command line.
 
 ## Guides and sensors
 
-Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 2 of 2.
+Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 3 of 3.
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
+| guide | rule | `rules/27-aws.md` | read-only default, explicit --profile and --region, credentials never printed, secret minting for the human, secret values only through `\| awsx redact`, local config and sessions for the human | `guard.d/27-aws.sh`, `guard.d/tests.sh` |
 | guide | skill | `skills/awsx` | the awsx CLI: whoami first, explicit --profile and --region, reads only; secret values only through `--output json \| awsx redact` (references/secrets.md) | `skills/awsx/scripts/tests/run.sh`, `doctor_checks` |
 | guide | permission | `permissions.toml` | awsx allowed | `permissions-vs-guard` |
+| sensor | guard | `guard.d/27-aws.sh` | credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; configure set\|import\|add-model and eks update-kubeconfig denied; sso login\|logout, login, configure sso and logs tail --follow asked | `rules/27-aws.md` |
+| sensor | test | `guard.d/tests.sh` | guard rows for every decision incl. wrapper, quoting, nesting, heredoc and loop bypasses, data-only heredocs and awsx classify strings, and the infrastructure yield | `rules/27-aws.md` |
 | sensor | test | `skills/awsx/scripts/tests/run.sh` | awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape, fail-closed on non-JSON, no fixture secret in any output | `skills/awsx` |
-| sensor | test | `tests/run.sh` | this bundle's suites against core + aws only | — |
+| sensor | test | `tests/run.sh` | this bundle's guard rows against core + aws only, then the skill suites | — |
 | sensor | doctor | `doctor_checks` | the AWS CLI, awsx, the default profile's identity and aws.prod_re | `skills/awsx` |
 | sensor | lint | `permissions-vs-guard` | each Bash allow rule of permissions.toml run through the guard: no allowed command the guard denies or asks | `permissions.toml` |
 
-**Not covered:** No guard section yet: it arrives in a later part of this bundle, so raw `aws` commands are not sensed by this bundle today. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws.
+**Not covered:** Guard section 27 reads raw `aws` commands with a quote-aware walker (wrappers, sh -c / bash -c / eval strings, $( ), heredocs fed to a shell, loops); it does not see commands in scripts or heredoc files run later, $VAR indirection (a $VAR service or operation is only recorded as unknown, and passes until a later part), aliases or shell functions, or SDK calls (boto3, the JavaScript SDK, Terraform providers). Change classification (one human-approved change per command, [PROD]) and the read fast path arrive in later parts; until then reads and changes not named in the rule pass to the provider. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws.
 
 ## Uninstall
 
