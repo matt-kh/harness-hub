@@ -1,0 +1,3 @@
+{"_harness": {"bundles": ["core", "lessons", "product", "skill-router", "strategy", "ticket-workflow"], "config": "/home/u/harness.toml"},
+ "strategy": {"dir": "~/strategy", "max_options": 3},
+ "lessons": {"dir": "~/lessons"}}

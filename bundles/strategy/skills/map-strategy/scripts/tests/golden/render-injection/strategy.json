@@ -1,0 +1,179 @@
+{
+  "assumptions": [],
+  "constraints": [
+    "No <iframe src=\"//example.com\"> or <link href=\"https://example.com/x.css\">"
+  ],
+  "current_state": "Finance pastes <!-- a comment --> and --> into the web view.\nA second line with a line separator inside.",
+  "decisions": [],
+  "end_state": {
+    "success_criteria": [
+      {
+        "id": "SC1",
+        "measure": "no script runs from javascript:alert(1) or   a paragraph separator",
+        "text": "Text stays text: </SCRIPT ><img src=x onerror=alert(1)>"
+      }
+    ],
+    "summary": "The page shows <img src=x onerror=alert(1)> as text & nothing runs."
+  },
+  "goal": "Export invoices </script><script>alert(1)</script> safely",
+  "layout": {
+    "critical_path": [
+      "S1",
+      "S2"
+    ],
+    "edges": [
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P1"
+      },
+      {
+        "critical": false,
+        "from": "P1",
+        "kind": "phase",
+        "to": "S1"
+      },
+      {
+        "critical": true,
+        "from": "S1",
+        "kind": "depends",
+        "to": "S2"
+      },
+      {
+        "critical": false,
+        "from": "S2",
+        "kind": "covers",
+        "to": "SC1"
+      }
+    ],
+    "height": 1,
+    "nodes": [
+      {
+        "id": "_goal",
+        "kind": "goal",
+        "layer": 0,
+        "order": 0,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "P1",
+        "kind": "phase",
+        "layer": 1,
+        "order": 0,
+        "x": 1,
+        "y": 0
+      },
+      {
+        "id": "S1",
+        "kind": "step",
+        "layer": 2,
+        "order": 0,
+        "x": 2,
+        "y": 0
+      },
+      {
+        "id": "S2",
+        "kind": "step",
+        "layer": 3,
+        "order": 0,
+        "x": 3,
+        "y": 0
+      },
+      {
+        "id": "SC1",
+        "kind": "criterion",
+        "layer": 4,
+        "order": 0,
+        "x": 4,
+        "y": 0
+      }
+    ],
+    "width": 5
+  },
+  "non_goals": [],
+  "options": [
+    {
+      "effort": "S",
+      "id": "O1",
+      "recommended": true,
+      "risk": "low",
+      "summary": "Write <!-- and --> as data only.",
+      "title": "Escape on render </style><b>bold</b>",
+      "trade_offs": {
+        "cons": [
+          "none   known"
+        ],
+        "pros": [
+          "text & markup stay apart"
+        ]
+      }
+    },
+    {
+      "effort": "S",
+      "id": "O2",
+      "recommended": false,
+      "risk": "medium",
+      "summary": "Drop anything that looks like <tag>.",
+      "title": "Strip tags",
+      "trade_offs": {
+        "cons": [
+          "loses text"
+        ],
+        "pros": [
+          "short"
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "horizon": "now",
+      "id": "P1",
+      "steps": [
+        {
+          "covers": [],
+          "deliverable": "a map whose text carries </script>",
+          "depends_on": [],
+          "exit_criteria": [
+            "<img src=x onerror=alert(1)> is shown, not loaded"
+          ],
+          "horizon": "now",
+          "id": "S1",
+          "next_skill": "manual",
+          "rationale": "Every text field is untrusted --> data.",
+          "relies_on": [],
+          "title": "javascript:alert(1)"
+        },
+        {
+          "covers": [
+            "SC1"
+          ],
+          "deliverable": "strategy.html",
+          "depends_on": [
+            "S1"
+          ],
+          "exit_criteria": [
+            "the JSON block parses back to the map"
+          ],
+          "horizon": "now",
+          "id": "S2",
+          "next_skill": "work-ticket",
+          "rationale": "The page is the viewer's input & output.",
+          "relies_on": [],
+          "title": "Render </script><!--"
+        }
+      ],
+      "title": "Prove <!-- escaping -->"
+    }
+  ],
+  "questions": [],
+  "risks": [],
+  "schema": "strategy_model",
+  "slug": "html-injection",
+  "sources": [
+    "<a href=\"javascript:alert(1)\">a link</a>"
+  ],
+  "version": 1
+}

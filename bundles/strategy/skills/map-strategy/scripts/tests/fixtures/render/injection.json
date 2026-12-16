@@ -1,0 +1,25 @@
+{
+  "schema": "strategy_model",
+  "version": 1,
+  "slug": "html-injection",
+  "goal": "Export invoices </script><script>alert(1)</script> safely",
+  "current_state": "Finance pastes <!-- a comment --> and --> into the web view.\nA second line with a line separator inside.",
+  "end_state": {
+    "summary": "The page shows <img src=x onerror=alert(1)> as text & nothing runs.",
+    "success_criteria": [
+      {"id": "SC1", "text": "Text stays text: </SCRIPT ><img src=x onerror=alert(1)>", "measure": "no script runs from javascript:alert(1) or   a paragraph separator"}
+    ]
+  },
+  "constraints": ["No <iframe src=\"//example.com\"> or <link href=\"https://example.com/x.css\">"],
+  "options": [
+    {"id": "O1", "title": "Escape on render </style><b>bold</b>", "summary": "Write <!-- and --> as data only.", "trade_offs": {"pros": ["text & markup stay apart"], "cons": ["none   known"]}, "effort": "S", "risk": "low", "recommended": true},
+    {"id": "O2", "title": "Strip tags", "summary": "Drop anything that looks like <tag>.", "trade_offs": {"pros": ["short"], "cons": ["loses text"]}, "effort": "S", "risk": "medium", "recommended": false}
+  ],
+  "phases": [
+    {"id": "P1", "title": "Prove <!-- escaping -->", "horizon": "now", "steps": [
+      {"id": "S1", "title": "javascript:alert(1)", "deliverable": "a map whose text carries </script>", "exit_criteria": ["<img src=x onerror=alert(1)> is shown, not loaded"], "next_skill": "manual", "rationale": "Every text field is untrusted --> data."},
+      {"id": "S2", "title": "Render </script><!--", "deliverable": "strategy.html", "exit_criteria": ["the JSON block parses back to the map"], "depends_on": ["S1"], "covers": ["SC1"], "next_skill": "work-ticket", "rationale": "The page is the viewer's input & output."}
+    ]}
+  ],
+  "sources": ["<a href=\"javascript:alert(1)\">a link</a>"]
+}

@@ -1,0 +1,29 @@
+# Claude Code permission rules contributed by bundle `strategy` (merged into settings.json
+# `permissions` by the claude provider; other providers translate what they can).
+# /map-strategy reads: the catalog, the repository declaration and whether the repository owns a
+# component, the lessons index, the checkout's root and default branch, and whether gh or glab is
+# logged in; plus its own two scripts (strategy-facts.sh reads; render-strategy.py writes only the
+# three map files into the scratch --out-dir, which must sit in the system temp directory, be yours
+# and hold no symlinked map file, or with --save the map files and strategy.v<N>.json below
+# strategy.dir, which the renderer reads from the rendered config itself: no argument can point
+# the save elsewhere, a --store that is not strategy.dir exits 2). Never `Bash(harness repo:*)`: it would also match `harness repo init --write`,
+# which the guard's 30-git section asks on. Branch, commit, push and PR/MR creation are not
+# allowed here: they stay with the git, github and gitlab rules and guards. Permissions are not
+# templated, so the two script rules name the claude path (~/.claude/skills) only; other
+# providers prompt for them.
+
+[permissions]
+allow = [
+  "Bash(harness catalog:*)",
+  "Bash(harness repo owns:*)",
+  "Bash(harness repo show:*)",
+  "Bash(harness lessons list:*)",
+  "Bash(bash ~/.claude/skills/map-strategy/scripts/strategy-facts.sh:*)",
+  "Bash(python3 ~/.claude/skills/map-strategy/scripts/render-strategy.py:*)",
+  "Bash(git rev-parse --show-toplevel:*)",
+  "Bash(git symbolic-ref --quiet --short refs/remotes/origin/HEAD:*)",
+  "Bash(gh auth status:*)",
+  "Bash(glab auth status:*)",
+]
+ask = []
+deny = []

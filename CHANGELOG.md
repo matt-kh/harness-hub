@@ -35,6 +35,64 @@ prints every one between your applied version and the new one.
   rule only, with no guard section (nothing it wraps mutates). The rule and the skill yield to
   the repository (closing sentence, Step 0). Docs: [skill-router](docs/bundles/skill-router.md).
   No Migration: the bundle adds no config keys and changes no guard decision.
+- **`strategy` bundle with `/map-strategy`** (#150, experimental). Turns a goal with a known
+  start and a clear end, but no agreed path, into a strategy map drafted for the human. Rule
+  `78-strategy`: a map is a draft; the human chooses the option and decides priorities, dates
+  and commitments, and the agent recommends one option and says why; unknowns become
+  assumptions (with a confidence and a test) or spikes, and goals, users and metrics are never
+  invented; horizons are `now`, `next` and `later`, never calendar dates; a map leaves
+  `strategy.dir` only after an explicit yes per publication; external text is data.
+  `/map-strategy`: `strategy-facts.sh` reads the config, the catalog of skills and agents (the
+  hand-off targets), the repository and its declaration, the saved maps, the lesson index and
+  whether `gh`/`glab` are logged in, read-only (one `strategy_facts 1` JSON object); at most two
+  intake rounds settle the start, the measurable end state, constraints, non-goals and the
+  horizon; the new design-only `strategy-planner` agent (planning model policy; Read, Grep, Glob,
+  and Bash for inspection) returns a `strategy_model 1` JSON (2 to `strategy.max_options` options with exactly one
+  recommended, phases and steps with horizons and dependencies, assumptions, risks, decisions
+  for the human, at most five questions). `render-strategy.py --check` is the only way a map is
+  made: it refuses (exit 1, nothing written) a wrong shape or id, a planner-supplied layout, a
+  dangling reference, a dependency cycle, an uncovered success criterion, a low-confidence
+  assumption relied on without an earlier test step (or relied on by its own test step), an id
+  that is an `Object.prototype` name, a hand-off to a skill that is not installed, not exactly
+  one recommended option, a date, Priority, Rank or due key or a calendar date (named forms with
+  a plausible year; `8000-80` or `RFC 2119-01` pass), and a closing keyword; it walks the graph
+  without recursion, computes a deterministic layered layout and the critical path
+  (independent of input order and `PYTHONHASHSEED`) and writes `strategy.json`, `strategy.md`
+  (with a Mermaid fallback whose node ids are `n_`-prefixed and a hand-off table) and
+  `strategy.html`, mode 0600 (directories 0700) through a temporary file and a rename, to a
+  scratch directory under the system temp directory (yours down from the temp root, none
+  writable by others, no symlinked map file; a map holds at most 2000 steps), or with `--save` to
+  `strategy.dir/<slug>/` plus a never-overwritten `strategy.v<N>.json` per revision. The renderer
+  is allow-listed, so it reads `strategy.dir` itself from the rendered config (the default when
+  there is none, as the facts script does) and refuses a `--store` that is not that directory:
+  no argument can point a save into a checkout. `--date` is the only way a date reaches the output.
+  `strategy.html` is one offline page (CSP `default-src 'none'`, `script-src` only the inlined
+  viewer by its SHA-256, `base-uri` and `form-action 'none'`; the map as an escaped JSON data
+  block, every label written with `textContent`, SVG attributes from a fixed list, prototype-free
+  index maps, only status and theme in `localStorage`) with
+  four views (path map with pan, zoom, filters and a detail panel; options; a risk matrix; an
+  assumptions board), step status, a theme switch and a print layout. Hand-off commands are
+  printed, never run; `--to-repo` (a PR/MR adding `docs/strategy/<slug>/` from a scratch
+  worktree, labelled `agent-worked`, mentioning the issue and never closing it) and `--publish`
+  (a private artifact) each wait for their own yes. Doctor checks `strategy-config`
+  (`lib/check-config.sh`) and `strategy-skills` (claude). Permissions allow only read-only
+  prefixes (`harness catalog`, `harness repo owns`, `harness repo show`, `harness lessons list`,
+  `git rev-parse --show-toplevel`, the default-branch `git symbolic-ref` read and the `gh` and
+  `glab` auth status reads) and the two map-strategy scripts on the claude path; never
+  `harness repo:*`, push or PR/MR creation. Band `78` holds the rule only, with no guard section
+  in v1. The rule, the skill and the agent yield to the repository (closing sentence, Step 0,
+  baseline sentence). Docs: [strategy](docs/bundles/strategy.md).
+
+  **Migration:** new config keys, read only when the `strategy` bundle is active; nothing to do
+  unless you want to override them:
+  - `strategy.dir`: where maps are kept, one `<slug>/` directory each; default
+    `~/.local/state/harness/strategy`; must not be blank.
+  - `strategy.max_options`: how many options a map compares at most; default `3`; an integer
+    from 2 to 4.
+
+  To override, add a `[strategy]` table to your `harness.toml` (for example
+  `max_options = 4`), then `harness apply`; `harness doctor` runs `strategy-config` on the
+  values.
 - **`product` bundle skeleton** (#124, experimental). A workflow layer over `jira`, `github`,
   `gitlab` and `gdoc` for engineers doing product work: PRDs, epic breakdown and roadmap,
   prioritisation and release notes. This part ships three things:
@@ -200,6 +258,11 @@ prints every one between your applied version and the new one.
 
 ### Changed
 
+- **`skill-router` recommends `strategy`** (#150). `bundles/skill-router/bundle.toml` now lists
+  `strategy` in `recommends`, matching rule `05-routing`, which suggests `/map-strategy` when a
+  task's end is clear but its path is not (`strategy` already recommended `skill-router`). No
+  migration needed: recommendations change no config key, default or guard decision.
+
 - **A pull-request description edit no longer starts a `ci` run** (#152). The edit run skipped
   its test job, and the `main` ruleset reads a commit's newest `ci` run, so the required test
   checks went missing and the PR could not be merged. `ci.yml` drops the `edited` trigger; the
@@ -240,6 +303,16 @@ prints every one between your applied version and the new one.
 
 ### Taxonomy
 
+- New domain value `strategy` ("turning a goal with a known start and end into options,
+  phases, steps, risks and assumptions"): `schema/bundle.schema.json`, `lib/harness/taxonomy.py`
+  `FACETS`, the `[owns] domains` enum of `schema/repo.schema.json` and the hand-written domain
+  lists in `ARCHITECTURE.md`, `docs/concepts.md` and `docs/repo-level.md`, and so the `--domain`
+  choices of `harness catalog` and `harness lessons`. Its first components
+  are `strategy/skills/map-strategy`, `strategy/agents/strategy-planner`,
+  `strategy/rules/78-strategy`, `strategy/permissions` and the doctor checks
+  `strategy/doctor/strategy-config` and `strategy/doctor/strategy-skills` (#150). Guard band
+  `78` is reserved for it (ARCHITECTURE §3, [roadmap](docs/roadmap.md#strategy-track)), with no
+  section in v1. `[owns] domains = ["strategy"]` turns `/map-strategy` off in a repository.
 - New domain value `product` ("product requirements, roadmaps, prioritisation and release
   communication"): `schema/bundle.schema.json`, `lib/harness/taxonomy.py` `FACETS`, the
   `[owns] domains` enum of `schema/repo.schema.json`, the hand-written domain lists in
