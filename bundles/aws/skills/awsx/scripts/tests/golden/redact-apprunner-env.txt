@@ -1,0 +1,24 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Service": {
+    "ServiceName": "example-svc",
+    "Status": "RUNNING",
+    "SourceConfiguration": {
+      "ImageRepository": {
+        "ImageIdentifier": "example/svc:latest",
+        "ImageConfiguration": {
+          "Port": "8080",
+          "RuntimeEnvironmentVariables": {
+            "SESSION_KEY": "***REDACTED***"
+          },
+          "RuntimeEnvironmentSecrets": {
+            "DB_PASS": "***REDACTED***"
+          }
+        }
+      }
+    }
+  }
+}
+# calls:

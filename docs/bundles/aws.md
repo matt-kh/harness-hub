@@ -8,6 +8,13 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
   region. Run it first.
 - `awsx profiles` lists the configured profiles with their region, SSO and role settings, and
   flags the default and `[PROD]` ones. It never shows a key.
+- `… --output json | awsx redact` masks secret values in AWS JSON (Secrets Manager, SSM
+  SecureString, KMS plaintext, EC2 password data and user data, CloudFormation parameters,
+  Lambda/ECS/App Runner/CodeBuild environment variables) and keeps keys and structure. It
+  fails closed: input that is not a JSON object or an array of objects prints only
+  `<N bytes redacted: …>`. `--text` redacts logs; the guard will never accept it as the pipe
+  that makes a secret read safe. The skill's `references/secrets.md` lists the commands that
+  print credentials or secrets.
 - A profile is `[PROD]` when its name matches `aws.prod_re`. It is also `[PROD]` when it is
   empty or unknown (not in `aws configure list-profiles`) and is not `aws.default_profile`.
 - Planned in later parts of this bundle:
@@ -15,8 +22,8 @@ banner shows which account a read reaches. `awsx` never opens a file under `~/.a
   - printing a credential or a secret value is denied;
   - every AWS change is one command a human approves.
 
-  Those parts add the guard section (`27-aws`), `awsx redact`, `awsx classify` and the
-  `aws-triage` agent. Until then this bundle does not sense raw `aws` commands.
+  Those parts add the guard section (`27-aws`), `awsx classify` and the `aws-triage`
+  agent. Until then this bundle does not sense raw `aws` commands.
 
 Config:
 
@@ -24,7 +31,7 @@ Config:
 |---|---|
 | `aws.prod_re` | POSIX ERE on the profile name |
 | `aws.default_profile` | the profile `awsx` uses without `--profile`; recommended: a `ReadOnlyAccess` role |
-| `aws.redact_extra_re` | extra token shapes for `awsx redact` |
+| `aws.redact_extra_re` | extra Python regex of token shapes `awsx redact` masks too |
 
 Credentials stay where the AWS CLI writes them (`aws configure sso`, `aws sso login`); see the
 [rotation runbook](../runbooks/rotate-aws-credentials.md). Make a read-only role your default
@@ -42,6 +49,8 @@ misses something.
 | `refused: … is not on awsx's read allow-list` (exit 3) | the call would print a credential or change AWS | nothing to fix: hand the change to the human as one command |
 | every profile shows `[PROD]` | `aws.prod_re` matches too much, or the profiles are not listed by `aws configure list-profiles` | narrow `aws.prod_re`; check `awsx profiles` |
 | `whoami` without `--profile` shows `profile=(default) … [PROD]` | no `--profile`, `AWS_PROFILE` or `aws.default_profile` | set `aws.default_profile` (manual step `aws-readonly-profile`) and run `harness apply` |
+| `awsx redact` prints only `<N bytes redacted: awsx redact needs JSON …>` | the input was text, YAML, a table or `--query` output | rerun with `--output json` and without `--query`; narrow with `jq` after the pipe |
+| `aws.redact_extra_re is not a valid Python regex` (exit 1) | invalid regex | fix it in `local/harness.toml` (or `HARNESS_AWS_REDACT_EXTRA_RE`) and run `harness apply` |
 | `aws.prod_re does not compile` (exit 1) | invalid regex | fix it in `local/harness.toml` (POSIX ERE: `[0-9]`, not `\d`) and run `harness apply` |
 | `account_aliases` is empty | the role lacks `iam:ListAccountAliases` | nothing to fix; the identity is still shown |
 
@@ -52,8 +61,9 @@ AWS client for agents (awsx CLI + skill): reads free, credential and secret outp
 
 Ships the stdlib `awsx` CLI and its skill. Every AWS CLI call `awsx` makes goes through one
 allow-listed, bounded, read-only chokepoint that never opens a file under ~/.aws. The verbs
-are `whoami` (identity, account alias, region and a [PROD] banner) and `profiles` (the
-configured profiles and their SSO or role settings, never a key). The bundle's intent, built
+are `whoami` (identity, account alias, region and a [PROD] banner), `profiles` (the
+configured profiles and their SSO or role settings, never a key) and `redact` (a fail-closed
+stdin filter that masks secret values in AWS JSON). The bundle's intent, built
 up over its later parts: reads are free, production included; printing a credential or a
 secret value is denied; every AWS change is exactly one command a human approves. This part
 ships the CLI, the skill and the permission; the guard section follows in a later part.
@@ -98,7 +108,7 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 |---|---|---|---|---|
 | `aws.default_profile` | string | no | `""` | Profile awsx uses without --profile (and with AWS_PROFILE unset). Empty = the AWS CLI's own default. Recommended: a ReadOnlyAccess profile (manual step aws-readonly-profile). HARNESS_AWS_DEFAULT_PROFILE. |
 | `aws.prod_re` | string | no | `"(^\|[-_.])(prod\|production)($\|[-_.])"` | Case-insensitive POSIX ERE matched against the AWS profile name; a match marks production ([PROD] banner; remediations become suggestions only). An empty or unknown profile (not in `aws configure list-profiles`) is treated as production too, unless it is aws.default_profile. Use [0-9] and [A-Za-z0-9_], never \d, \w or (?…). HARNESS_AWS_PROD_RE. |
-| `aws.redact_extra_re` | string | no | `""` | Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact` (a later part of this bundle). |
+| `aws.redact_extra_re` | string | no | `""` | Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact`. HARNESS_AWS_REDACT_EXTRA_RE. |
 
 ### Secrets (never in harness.toml)
 
@@ -182,9 +192,9 @@ Guides steer the agent before it acts; sensors detect at or after the action. Pa
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
-| guide | skill | `skills/awsx` | the awsx CLI: whoami first, explicit --profile and --region, reads only | `skills/awsx/scripts/tests/run.sh`, `doctor_checks` |
+| guide | skill | `skills/awsx` | the awsx CLI: whoami first, explicit --profile and --region, reads only; secret values only through `--output json \| awsx redact` (references/secrets.md) | `skills/awsx/scripts/tests/run.sh`, `doctor_checks` |
 | guide | permission | `permissions.toml` | awsx allowed | `permissions-vs-guard` |
-| sensor | test | `skills/awsx/scripts/tests/run.sh` | awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened | `skills/awsx` |
+| sensor | test | `skills/awsx/scripts/tests/run.sh` | awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape, fail-closed on non-JSON, no fixture secret in any output | `skills/awsx` |
 | sensor | test | `tests/run.sh` | this bundle's suites against core + aws only | — |
 | sensor | doctor | `doctor_checks` | the AWS CLI, awsx, the default profile's identity and aws.prod_re | `skills/awsx` |
 | sensor | lint | `permissions-vs-guard` | each Bash allow rule of permissions.toml run through the guard: no allowed command the guard denies or asks | `permissions.toml` |

@@ -1,0 +1,13 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Parameter": {
+    "Name": "/example/db/password",
+    "Type": "SecureString",
+    "Value": "***REDACTED***",
+    "Version": 3,
+    "DataType": "text"
+  }
+}
+# calls:

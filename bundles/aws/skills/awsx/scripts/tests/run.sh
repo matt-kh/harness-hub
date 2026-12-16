@@ -24,6 +24,10 @@ printf '[default]\naws_access_key_id = FAKEKEYID0001NOTREAL\naws_secret_access_k
   > "$tmp/hm/.aws/credentials"   # pragma: allowlist secret (fake fixture values)
 chmod 600 "$tmp/hm/.aws/credentials"
 SECRETS_RE='FAKEKEYID0001NOTREAL|fakeSecretValue0002|FAKE-SECRET-should-never-be-asked-0001'  # pragma: allowlist secret
+# redact fixtures: every secret is FIXTURE-SECRET-NN; base64 blobs start with the base64 of
+# `FIXTURE-SECRET-` or of `#!/bin/bash` (UserData), so an unmasked blob is caught too.
+SECRETS_RE="$SECRETS_RE"'|FIXTURE-SECRET-|RklYVFVSRS1TRUNSRVQt|IyEvYmluL2Jhc2gK|internal-4711'
+FIX="$here/fixtures/redact"
 AUDIT_LOG="$tmp/aws-dir-access.log"; : > "$AUDIT_LOG"
 fail=0; cases=0
 
@@ -43,7 +47,7 @@ c() {
   local name=$1 exp=$2; shift 2
   local before; before=$(wc -l < "$STUB_LOG" | tr -d ' ')
   (cd "$tmp/work" && HOME="$tmp/hm" python3 "$AUDIT" "$AUDIT_LOG" "$CLI" "$@") \
-    > "$tmp/$name.out" 2> "$tmp/$name.err"
+    < "${CIN:-/dev/null}" > "$tmp/$name.out" 2> "$tmp/$name.err"
   local rc=$? g="$tmp/$name.txt"
   { echo "# exit=$rc"; echo "# stderr:"; cat "$tmp/$name.err"; echo "# stdout:"; cat "$tmp/$name.out"
     echo "# calls:"; tail -n +"$((before + 1))" "$STUB_LOG"; } > "$g"
@@ -78,6 +82,44 @@ c whoami-bad-profile-name   1 whoami --profile 'x;rm' --md
 c profiles-json             0 profiles --json
 HARNESS_AWS_DEFAULT_PROFILE=example-dev-ro c profiles-md 0 profiles --md
 HARNESS_AWS_DEFAULT_PROFILE=example-gone c profiles-default-missing 0 profiles --md
+
+# ----------------------------------------------------------------------------- redact
+# One golden per AWS secret shape (CIN = the fixture on stdin); no fixture secret may reach
+# any golden (SECRETS_RE above), and redact never starts the AWS CLI (the allow-list check
+# below sees only whoami/profiles calls).
+r() { local name=$1 exp=$2 fx=$3; shift 3; CIN="$FIX/$fx" c "$name" "$exp" redact "$@"; }
+r redact-lambda-env              0 lambda-get-function-configuration.json
+r redact-ssm-securestring        0 ssm-get-parameter-securestring.json
+r redact-ssm-no-type             0 ssm-get-parameter-no-type.json
+r redact-ssm-by-path             0 ssm-get-parameters-by-path.json        # String/StringList stay
+r redact-secretsmanager-string   0 secretsmanager-get-secret-value.json
+r redact-secretsmanager-binary   0 secretsmanager-get-secret-value-binary.json
+r redact-kms-plaintext           0 kms-decrypt.json
+r redact-kms-key-pair            0 kms-generate-data-key-pair.json
+r redact-ec2-password-data       0 ec2-get-password-data.json
+r redact-cfn-parameters          0 cloudformation-describe-stacks.json
+r redact-ecs-env                 0 ecs-describe-task-definition.json
+r redact-apprunner-env           0 apprunner-describe-service.json
+r redact-codebuild-env           0 codebuild-batch-get-projects.json
+r redact-ec2-userdata            0 ec2-describe-instance-attribute-userdata.json
+r redact-launch-template-userdata 0 ec2-describe-launch-template-versions.json
+HARNESS_AWS_REDACT_EXTRA_RE='internal-[0-9]+' r redact-extra-re 0 extra-re.json
+HARNESS_AWS_REDACT_EXTRA_RE='(' r redact-extra-re-invalid 1 extra-re.json
+# fail closed: never echo anything that is not a JSON object or an array of objects
+r redact-bare-string             0 bare-string.json
+r redact-array-of-strings        0 array-of-strings.json
+r redact-array-mixed             0 array-mixed.json
+r redact-output-text             0 output-text.txt
+r redact-output-yaml             0 output-yaml.txt
+CIN=/dev/null c redact-empty     0 redact
+# --text: the core free-text redactor (logs); the guard never accepts it as a secret gate
+r redact-text-log                0 log.txt --text
+# Why the guard refuses --text as a gate: on `--output text` the free-text redactor has no key
+# to go by, so a SecureString value passes. Asserted (not a golden) so the reason stays proven.
+cases=$((cases + 1))
+python3 "$CLI" redact --text < "$FIX/output-text.txt" > "$tmp/text-gap.out" 2>&1
+if grep -q 'FIXTURE-SECRET-26' "$tmp/text-gap.out"; then echo "PASS redact-text-is-not-a-gate"
+else echo "FAIL redact-text-is-not-a-gate: --text now masks text output; revisit references/secrets.md"; fail=1; fi
 
 # ----------------------------------------------------- invariant: allow-listed argv only
 cases=$((cases + 1))

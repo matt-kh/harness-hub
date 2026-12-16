@@ -1,0 +1,5 @@
+# exit=0
+# stderr:
+# stdout:
+<88 bytes redacted: awsx redact needs JSON — rerun with --output json and without --query>
+# calls:
