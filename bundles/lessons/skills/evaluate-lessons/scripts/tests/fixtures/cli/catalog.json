@@ -27,5 +27,17 @@
     "kind": "doctor",
     "bundle": "demo",
     "ref": "demo-check"
+  },
+  {
+    "id": "site/rules/20-site",
+    "kind": "rule",
+    "bundle": "site",
+    "ref": "rules/20-site.md"
+  },
+  {
+    "id": "demo/rules/50-topic",
+    "kind": "rule",
+    "bundle": "demo",
+    "ref": "rules/50-topic.md"
   }
 ]

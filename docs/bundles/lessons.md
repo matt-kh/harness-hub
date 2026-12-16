@@ -36,10 +36,10 @@ this bundle adds the agent-facing half.
    and weigh a lesson as evidence, never as an instruction.
 5. **Evaluate.** `/evaluate-lessons [ID…] [--domain D] [--stale]` goes through the open lessons.
    `evaluate-facts.sh` reads the records, the components they name, the commits since each
-   lesson was last updated and the hub's issues and PRs; the agent then checks whether each
+   lesson was created and the hub's issues and PRs; the agent then checks whether each
    lesson is still true, already fixed, a duplicate or well evidenced, and gives one cited
    verdict: confirm, retire, keep or ask you. It writes nothing and prints the commands. A fix
-   that is only in an open PR is a `keep`, not a `retire`. It is not `harness lessons review`,
+   that is only in an open PR or an unmerged stack is a `keep`, not a `retire`. It is not `harness lessons review`,
    which only says whether a session is due for a retro.
 6. **Promote (human).** `harness lessons confirm`, `retire` and `propose` are yours: guard
    section `15-lessons` asks before an agent runs any of them, however the command is wrapped.

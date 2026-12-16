@@ -3,8 +3,9 @@
   "harness": "TMP/hub/bin/harness",
   "hub": {
     "root": "TMP/hub",
-    "branch": "main",
-    "base_ref": "HEAD",
+    "branch": "topic",
+    "base_ref": "origin/main",
+    "base_date": "2026-10-21",
     "repo": "acme/hub"
   },
   "repo_owns": false,
@@ -53,24 +54,76 @@
       "guide": {
         "ref": "demo/skills/demo",
         "exists": true,
+        "at_base": true,
         "path": "bundles/demo/skills/demo",
         "commits": [
           {
-            "sha": "6f52fde",
+            "sha": "26f1fab",
             "date": "2026-10-21",
-            "subject": "Demo skill edit 11"
+            "subject": "Demo skill edit 11",
+            "since_update": true
           },
           {
-            "sha": "756c20b",
+            "sha": "58b52be",
             "date": "2026-10-20",
-            "subject": "Demo skill edit 10"
+            "subject": "Demo skill edit 10",
+            "since_update": true
+          },
+          {
+            "sha": "2f8b39f",
+            "date": "2026-10-19",
+            "subject": "Demo skill edit 09",
+            "since_update": false
+          },
+          {
+            "sha": "42a3f1c",
+            "date": "2026-10-18",
+            "subject": "Demo skill edit 08",
+            "since_update": false
+          },
+          {
+            "sha": "b6c9654",
+            "date": "2026-10-17",
+            "subject": "Demo skill edit 07",
+            "since_update": false
+          },
+          {
+            "sha": "8ee6662",
+            "date": "2026-10-16",
+            "subject": "Demo skill edit 06",
+            "since_update": false
+          },
+          {
+            "sha": "61a7bd3",
+            "date": "2026-10-15",
+            "subject": "Demo skill edit 05",
+            "since_update": false
+          },
+          {
+            "sha": "72aa938",
+            "date": "2026-10-14",
+            "subject": "Demo skill edit 04",
+            "since_update": false
+          },
+          {
+            "sha": "487dcbc",
+            "date": "2026-10-13",
+            "subject": "Demo skill edit 03",
+            "since_update": false
+          },
+          {
+            "sha": "28773f9",
+            "date": "2026-10-12",
+            "subject": "Demo skill edit 02",
+            "since_update": false
           }
         ],
-        "more": false
+        "more": true
       },
       "sensor": {
         "ref": "demo/doctor/demo-check",
         "exists": true,
+        "at_base": true,
         "path": "bundles/demo/bundle.toml",
         "commits": [],
         "more": false
@@ -81,6 +134,7 @@
       }
     }
   ],
+  "unreadable": [],
   "issues": {
     "items": [
       {
@@ -104,7 +158,28 @@
         "isDraft": true,
         "headRefName": "demo",
         "baseRefName": "main",
-        "mergedAt": null
+        "mergedAt": null,
+        "in_base": false
+      },
+      {
+        "number": 6,
+        "title": "[part 1/2] Rework the demo guard",
+        "state": "MERGED",
+        "isDraft": false,
+        "headRefName": "demo-sub-01",
+        "baseRefName": "demo",
+        "mergedAt": "2026-10-20T00:00:00Z",
+        "in_base": false
+      },
+      {
+        "number": 5,
+        "title": "Say what to do in the demo rule",
+        "state": "MERGED",
+        "isDraft": false,
+        "headRefName": "rule",
+        "baseRefName": "main",
+        "mergedAt": "2026-10-10T00:00:00Z",
+        "in_base": true
       }
     ],
     "truncated": false

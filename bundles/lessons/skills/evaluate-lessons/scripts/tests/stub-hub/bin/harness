@@ -7,8 +7,8 @@ cli="${STUB_FIXTURES:?}/cli"
 case "${1:-} ${2:-}" in
   'lessons list') case " $* " in *' --domain '*) cat "$cli/list-domain.json" ;; *) cat "$cli/${STUB_LIST:-list}.json" ;; esac
                   exit "${STUB_LIST_RC:-0}" ;;
-  'lessons stats') cat "$cli/stats.json" ;;
-  'lessons show') cat "$XDG_STATE_HOME/harness/lessons/$3.md" ;;
+  'lessons stats') [ "${STUB_READ_RC:-0}" = 0 ] || exit "$STUB_READ_RC"; cat "$cli/stats.json" ;;
+  'lessons show') [ "${STUB_READ_RC:-0}" = 0 ] || exit "$STUB_READ_RC"; cat "$XDG_STATE_HOME/harness/lessons/$3.md" ;;
   'catalog --json') [ "${STUB_CATALOG_RC:-0}" = 0 ] || exit "$STUB_CATALOG_RC"; cat "$cli/catalog.json" ;;
   *) exit 64 ;;
 esac

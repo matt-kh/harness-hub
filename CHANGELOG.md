@@ -13,8 +13,8 @@ prints every one between your applied version and the new one.
 - **`/evaluate-lessons` in the `lessons` bundle** (#167). Goes through the open lessons and
   recommends one decision for each: confirm, retire, keep or a question for you.
   `evaluate-facts.sh` reads, without writing or fetching, the records with their history and
-  stats, whether the guide and the sensor they name still exist, the commits since the last
-  update and the hub's issues and PRs (`gh`, optional). Every verdict cites a check; a fix that is
+  stats, whether the guide and the sensor they name still exist, the commits since the
+  lesson was created and the hub's issues and PRs (`gh`, optional). Every verdict cites a check; a fix that is
   only in an open PR is a keep. It prints the `harness lessons confirm|retire|propose` commands
   and runs none of them; `/retro` stays the only writer. The `lessons-stale-candidates` doctor
   check and the /retro report point to it. No Migration: no config key or guard decision changes.

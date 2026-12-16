@@ -3,8 +3,9 @@
   "harness": "TMP/hub/bin/harness",
   "hub": {
     "root": "TMP/hub",
-    "branch": "main",
-    "base_ref": "HEAD",
+    "branch": "topic",
+    "base_ref": "origin/main",
+    "base_date": "2026-10-21",
     "repo": "acme/hub"
   },
   "repo_owns": false,
@@ -67,15 +68,17 @@
       "guide": {
         "ref": "demo/rules/10-demo",
         "exists": null,
+        "at_base": null,
         "path": null,
-        "commits": [],
+        "commits": null,
         "more": false
       },
       "sensor": {
         "ref": "demo/guard.d/10-demo",
         "exists": null,
+        "at_base": null,
         "path": null,
-        "commits": [],
+        "commits": null,
         "more": false
       },
       "can": {
@@ -84,6 +87,7 @@
       }
     }
   ],
+  "unreadable": [],
   "issues": {
     "items": null,
     "reason": "offline"

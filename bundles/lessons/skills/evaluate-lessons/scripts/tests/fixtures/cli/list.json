@@ -76,5 +76,36 @@
       "test: evidence of delivery-001"
     ],
     "stale": false
+  },
+  {
+    "id": "delivery-002",
+    "status": "recurring",
+    "scope": "domain",
+    "domain": "delivery",
+    "bundles": [],
+    "guide_ref": "site/rules/20-site",
+    "sensor_ref": "demo/rules/50-topic",
+    "source": "retro",
+    "created": "2026-10-01",
+    "updated": "2026-10-05",
+    "uses": 0,
+    "helped": 0,
+    "recurred": 2,
+    "recurred_objective": 2,
+    "candidate_edit": "",
+    "validation": "none",
+    "validated_at": "",
+    "validated_guard_id": "",
+    "situation": "situation of delivery-002",
+    "lesson": "lesson of delivery-002",
+    "evidence": [
+      "test: evidence of delivery-002"
+    ],
+    "stale": false
+  },
+  {
+    "id": "delivery-003",
+    "status": "unreadable",
+    "reason": "no front matter"
   }
 ]

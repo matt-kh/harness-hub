@@ -36,13 +36,20 @@ echo b > "$d/rules/10-demo.md"; commit 2026-10-10 "Say what to do in the demo ru
 for i in 01 02 03 04 05 06 07 08 09 10 11; do echo "$i" > "$d/skills/demo/SKILL.md"; commit "2026-10-$((10#$i + 10))" "Demo skill edit $i"; done
 fake=hunter2   # a made-up password in the origin URL: it must never reach the output
 git -C "$hub" remote add origin "https://u:${fake}@github.com/acme/hub.git"
-before=$(git -C "$hub" status --porcelain; git -C "$hub" for-each-ref; git -C "$hub" rev-parse HEAD)
+# origin's main is the base; the checkout is on a topic branch whose commit must not be reported
+git -C "$hub" update-ref refs/remotes/origin/main HEAD
+git -C "$hub" symbolic-ref HEAD refs/heads/topic
+echo c > "$d/rules/10-demo.md"; echo c > "$d/rules/50-topic.md"; commit 2026-10-25 "Topic branch only"
+# the private overlay: ignored by the hub, like local/ in a real checkout
+echo local/ >> "$hub/.git/info/exclude"; mkdir -p "$hub/local/bundles/site/rules"; echo a > "$hub/local/bundles/site/rules/20-site.md"
+hubstate() { git -C "$hub" status --porcelain; git -C "$hub" for-each-ref; git -C "$hub" rev-parse HEAD; cat "$hub/.git/config"; find "$hub/local" "$hub/bundles" -type f | sort; }
+before=$(hubstate)
 
 mkrepo() {  # DIR [FIXTURE]: a git repository on branch topic, no commits
   mkdir -p "$1"; git -C "$1" init -q 2>/dev/null; git -C "$1" symbolic-ref HEAD refs/heads/topic
   [ -z "${2:-}" ] || cp -R "$2/." "$1/"
 }
-mkrepo "$tmp/repos/shop"; mkrepo "$tmp/repos/owns" "$here/fixtures/repos/owns"
+mkrepo "$tmp/repos/shop"; mkrepo "$tmp/repos/owns" "$here/fixtures/repos/owns"; mkrepo "$tmp/repos/owns-base" "$here/fixtures/repos/owns-base"
 
 # golden NAME DIR [args...]  (env prefixes select the stubs' answers)
 golden() {
@@ -65,16 +72,36 @@ STUB_LIST=none STUB_LIST_RC=4 golden list-error "$tmp/repos/shop" --offline
 STUB_CATALOG_RC=1 golden no-catalog "$tmp/repos/shop" base-001 --offline
 STUB_GH_RC=4 golden gh-fails "$tmp/repos/shop" base-001
 golden repo-owns            "$tmp/repos/owns" base-001 --offline
+golden repo-owns-base       "$tmp/repos/owns-base" base-001 --offline
+STUB_READ_RC=4 golden show-and-stats-fail "$tmp/repos/shop" base-001 --offline
+# origin/HEAD names the default branch when it is not main or master; without any remote branch: HEAD
+git -C "$hub" update-ref refs/remotes/origin/trunk refs/remotes/origin/main
+git -C "$hub" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+golden origin-head          "$tmp/repos/shop" base-001
+git -C "$hub" symbolic-ref -d refs/remotes/origin/HEAD; git -C "$hub" update-ref -d refs/remotes/origin/trunk
+main=$(git -C "$hub" rev-parse refs/remotes/origin/main); git -C "$hub" update-ref -d refs/remotes/origin/main
+golden no-remote-branch     "$tmp/repos/shop" base-001
+git -C "$hub" update-ref refs/remotes/origin/main "$main"
 golden bad-id               "$tmp/repos/shop" '../base-001'
 # the CLI found on PATH through a symlink: the hub is the checkout the link points into
 mkdir -p "$tmp/pathbin"; ln -s "$hub/bin/harness" "$tmp/pathbin/harness"
 HARNESS_HOME="$tmp/nohub" PATH="$tmp/pathbin:$PATH" golden cli-on-path "$tmp/repos/shop" base-001 --offline
 # neither the CLI nor gh
 mkdir -p "$tmp/sysbin"; for b in bash git jq sed cat grep mkdir dirname readlink wc cp diff; do ln -s "$(command -v "$b")" "$tmp/sysbin/$b" 2>/dev/null; done
+printf '#!/usr/bin/env bash\nshift; exec "$@"\n' > "$tmp/sysbin/timeout"; chmod +x "$tmp/sysbin/timeout"   # hn_timeout needs one
 HARNESS_HOME="$tmp/nohub" PATH="$tmp/sysbin" golden no-cli "$tmp/repos/shop"
+PATH="$tmp/sysbin" golden no-gh "$tmp/repos/shop" base-001
+(cd "$tmp/repos/shop" && STUB_GH_MANY=1 bash "$F" base-001) > "$tmp/many.raw" 2> "$tmp/many.err"
+[ "$(jq -c '[.issues.truncated, .prs.truncated]' "$tmp/many.raw")" = '[true,false]' ]; ok $? "200 issues are reported as truncated, 3 PRs are not"
+# a relation the goldens could lose in an UPDATE=1: assert it directly
+jq_ok() { jq -e "$1" "$tmp/$2.raw" >/dev/null; ok $? "$3"; }
+jq_ok '[.prs.items[] | [.number, .in_base]] == [[8,false],[6,false],[5,true]]' all-open "a PR merged into a stack branch is not in_base"
+jq_ok '(.lessons | length) == 1 and .issues.reason == "gh not found"' no-gh "without gh the lessons are still read"
+jq_ok '.hub.base_ref == "origin/main" and ([.lessons[].guide.commits // [] | .[].subject] | index("Topic branch only") | not)' all-open "commits come from origin/main, not from the checked-out branch"
+jq_ok '.lessons[] | select(.id == "delivery-002") | .sensor.exists and .sensor.at_base == false and .guide.path == "local/bundles/site/rules/20-site.md" and .guide.commits == null' all-open "branch-only and overlay components are told apart from unchanged ones"
 
 diff -r "$here/fixtures/state" "$tmp/state" >/dev/null; ok $? "lessons fixture byte-identical after every run"
-after=$(git -C "$hub" status --porcelain; git -C "$hub" for-each-ref; git -C "$hub" rev-parse HEAD)
+after=$(hubstate)
 [ "$before" = "$after" ]; ok $? "hub checkout unchanged after every run"
 bad=$(cat "$tmp"/*.out | sed -n '/^# calls:/,/^# exit/p' | grep -vE '^# |^lessons (list|stats) --json|^lessons show [a-z]+-[0-9]{3}( |$)|^catalog --json|^gh (issue|pr) list -R acme/hub --state all ' || true)
 [ -z "$bad" ]; ok $? "only reading subcommands are asked${bad:+ — $bad}"

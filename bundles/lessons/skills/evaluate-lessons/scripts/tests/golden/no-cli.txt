@@ -10,6 +10,7 @@
   },
   "unknown_ids": [],
   "lessons": null,
+  "unreadable": [],
   "issues": {
     "items": null,
     "reason": "harness CLI not found"

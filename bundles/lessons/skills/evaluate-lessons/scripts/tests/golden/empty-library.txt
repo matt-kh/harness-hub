@@ -3,8 +3,9 @@
   "harness": "TMP/hub/bin/harness",
   "hub": {
     "root": "TMP/hub",
-    "branch": "main",
-    "base_ref": "HEAD",
+    "branch": "topic",
+    "base_ref": "origin/main",
+    "base_date": "2026-10-21",
     "repo": "acme/hub"
   },
   "repo_owns": false,
@@ -15,6 +16,7 @@
   },
   "unknown_ids": [],
   "lessons": [],
+  "unreadable": [],
   "issues": {
     "items": [
       {
@@ -38,7 +40,28 @@
         "isDraft": true,
         "headRefName": "demo",
         "baseRefName": "main",
-        "mergedAt": null
+        "mergedAt": null,
+        "in_base": false
+      },
+      {
+        "number": 6,
+        "title": "[part 1/2] Rework the demo guard",
+        "state": "MERGED",
+        "isDraft": false,
+        "headRefName": "demo-sub-01",
+        "baseRefName": "demo",
+        "mergedAt": "2026-10-20T00:00:00Z",
+        "in_base": false
+      },
+      {
+        "number": 5,
+        "title": "Say what to do in the demo rule",
+        "state": "MERGED",
+        "isDraft": false,
+        "headRefName": "rule",
+        "baseRefName": "main",
+        "mergedAt": "2026-10-10T00:00:00Z",
+        "in_base": true
       }
     ],
     "truncated": false

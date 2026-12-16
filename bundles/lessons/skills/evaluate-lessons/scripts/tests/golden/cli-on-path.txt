@@ -3,8 +3,9 @@
   "harness": "TMP/pathbin/harness",
   "hub": {
     "root": "TMP/hub",
-    "branch": "main",
-    "base_ref": "HEAD",
+    "branch": "topic",
+    "base_ref": "origin/main",
+    "base_date": "2026-10-21",
     "repo": "acme/hub"
   },
   "repo_owns": false,
@@ -67,12 +68,14 @@
       "guide": {
         "ref": "demo/rules/10-demo",
         "exists": true,
+        "at_base": true,
         "path": "bundles/demo/rules/10-demo.md",
         "commits": [
           {
-            "sha": "7b9f54a",
+            "sha": "fbcea5d",
             "date": "2026-10-10",
-            "subject": "Say what to do in the demo rule"
+            "subject": "Say what to do in the demo rule",
+            "since_update": true
           }
         ],
         "more": false
@@ -80,6 +83,7 @@
       "sensor": {
         "ref": "demo/guard.d/10-demo",
         "exists": true,
+        "at_base": true,
         "path": "bundles/demo/guard.d/10-demo.sh",
         "commits": [],
         "more": false
@@ -90,6 +94,7 @@
       }
     }
   ],
+  "unreadable": [],
   "issues": {
     "items": null,
     "reason": "offline"
