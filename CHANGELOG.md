@@ -313,9 +313,55 @@ prints every one between your applied version and the new one.
       when the command sets `AWS_CONFIG_FILE`, access keys or `set -a`, or sources a file,
       without `--profile`. Global options match any unique prefix (`--p`, `--q`). These rules
       yield when the repository owns `infrastructure`.
+    - **The read fast path: plain reads run without a prompt.** A command whose every stage is
+      a plain `aws` read, `awsx` (any subcommand) or a stdin filter (`jq`, `head`, `tail`,
+      `grep`, `sort`, `uniq`, `wc`, `cut`, `tr`, `column` without file operands or file,
+      follow or program options; no `env`/`$ENV`/`import`/`include` in a `jq` filter) is
+      **allowed**, production and subagents included; secret and env-carrying reads piped
+      into bare `awsx redact` qualify. The plain word `aws`, with only `AWS_PROFILE=`,
+      `AWS_REGION=` and an empty `AWS_PAGER=` in front; no wrapper, path, `$`-word, `$( )`,
+      subshell, `&`, heredoc, loop or redirection other than `2>/dev/null` and `2>&1`; stages
+      chained with `;`, `&&`, `||` or pipes. Excluded (they pass to the provider's prompt as
+      before): `s3 cp|sync` and every `s3` command but `ls`, the operations whose CLI form
+      writes an outfile (an output payload of type blob in the AWS CLI 2.24 models, e.g.
+      `s3api get-object`), a positional argument that looks like a local path,
+      `logs start-query`, `--dry-run`/`--dryrun` readings, `history`, `configure` but
+      `list|list-profiles`, `--debug`, `--cli-auto-prompt`, `--no-verify-ssl`, `--ca-bundle`,
+      `--cli-input-*`, `file://` arguments, any `--endpoint-url`, the CLI customisations
+      `emr get|put|ssh|socks` and `gamelift get-game-session-log`, an unquoted glob, `{X..Y}`
+      sequence or control character in any word (the walker now treats such a word as
+      dynamic, which also makes a glob service, operation or command word unreadable), jq
+      filters naming `ENV` or a `$` before a blank, and a generated list of secret-bearing
+      reads (sensitive members in the AWS CLI models) unless piped as JSON into bare
+      `awsx redact`. The allow is
+      emitted after every later section (`pending_allow`), so shell hygiene and supply chain,
+      and any ask of section 27, still win; it yields with the section. New config key
+      `aws.read_extra_re` (rendered to `guard.env` as `HARNESS_AWS_READ_EXTRA_RE`; the guard
+      reads it from `guard.env` only, never from the environment or a `.harness.toml`
+      override, and only from the default `guard.env` beside the guard, never a relocated
+      `HARNESS_GUARD_ENV`; the engine deny-lists it as a repo override): a POSIX ERE over the
+      whole `SERVICE OPERATION` that makes more operations reads; it never lifts the
+      credential, secret, config or session rules, never widens an operation named by a
+      changing verb (`create-*`, `delete-*`, `put-*`, `reboot-*`, `rb`, …), and is ignored whole
+      when it matches a canary change (`.*`, `ec2 .*`). New doctor check `aws-read-extra-re`
+      (compiles, not too broad). Secret lists widened from the AWS CLI models: denied
+      `ecr get-login`, `location describe-key`, `ivs get-stream-key|batch-get-stream-key`,
+      `ivs-realtime get-ingest-configuration`; redactor-gated `codepipeline
+      get-job-details|get-third-party-job-details`, `datazone get-connection --with-secret`,
+      `storagegateway describe-chap-credentials`, `cognito-idp describe-identity-provider`,
+      `mediapackage describe-channel|list-channels`, `amplify get-app|list-apps|get-branch|list-branches`;
+      env-carrying `lambda list-versions-by-function`, `ec2
+      get-launch-template-data|describe-spot-instance-requests|describe-spot-fleet-requests`;
+      always asked (fields awsx redact does not mask) `sagemaker
+      describe-model|describe-training-job|describe-processing-job|describe-transform-job`,
+      `glue get-job(s)`, `emr describe-cluster`, `elasticbeanstalk
+      describe-configuration-settings`, `mwaa get-environment`, `cloudfront-keyvaluestore
+      get-key|list-keys`. `permissions.toml` adds `Bash(aws sts get-caller-identity:*)`,
+      `Bash(aws configure list:*)`, `Bash(aws configure list-profiles:*)` and denies
+      `Bash(aws configure export-credentials:*)`.
 
-    `awsx classify`, the read fast path and the `aws-triage` agent follow in a later part. The
-    roadmap reserves `28-gcp` and `29-azure`.
+    `awsx classify` and the `aws-triage` agent follow in a later part. The roadmap reserves
+    `28-gcp` and `29-azure`.
 
   **Migration:** new config keys `aws.prod_re` (default
   `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
@@ -330,6 +376,15 @@ prints every one between your applied version and the new one.
   command or a loop must run them one command at a time (or move to IaC the repository
   owns). A one-liner such as `python3 -c 'import boto3; …'` now asks: use the aws CLI for
   reads. `aws.prod_re` also tags these asks with `[PROD]`.
+  Plain reads in the fast-path shape are now **allowed** by the guard instead of passing to
+  the provider's prompt: if you relied on that prompt to review AWS reads, note that a
+  subagent's plain reads run promptless too (IAM, a `ReadOnlyAccess` default profile, still
+  bounds them). New config key `aws.read_extra_re` (default empty: no extra reads): set only in
+  the user's harness config (rendered to guard.env); environment and repository values are
+  ignored, so an exported `HARNESS_AWS_READ_EXTRA_RE` has no effect, and so is a guard.env
+  that `HARNESS_GUARD_ENV` relocates. A regex matching a canary change (`.*`) is ignored whole,
+  and operations named by a changing verb are never widened: list exact read operations. Run
+  `harness apply` and `harness doctor` after editing it.
   Nothing changes for an install that does not enable the `aws` bundle, and no existing
   default or guard decision of another bundle changes.
 

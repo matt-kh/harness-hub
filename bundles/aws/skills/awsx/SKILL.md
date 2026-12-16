@@ -50,7 +50,11 @@ awsx redact [--text] < input                           # stdin -> stdout: AWS JS
   **suggestion for the human**, with its blast radius.
 - **Explicit profile and region.** Pass `--profile P --region R` on every AWS CLI read; never
   rely on, or change, the shell's `AWS_PROFILE` or the CLI's default profile.
-- **Reads only.** Describe, list and get calls. Any change (create, update, delete, put,
+- **Reads only.** Describe, list and get calls. A command made only of plain `aws` reads,
+  `awsx` and stdin filters (`jq`, `head`, `tail`, `grep`, `sort`, `uniq`, `wc`, `cut`, `tr`,
+  `column`) runs without a prompt; write reads that way (`aws … --profile P --region R | jq …`,
+  no `sudo`, path, `$VAR`, `$( )`, redirection but `2>/dev/null`, or other command in the same
+  line). `references/read-verbs.md` ("The read fast path") lists the exclusions. Any change (create, update, delete, put,
   start, stop, invoke, deploy) is the human's: write it as **one** command with its profile,
   region and blast radius and hand it over. `references/read-verbs.md` lists what the guard
   counts as a read; everything else asks (one change per command), and a subagent is denied.
@@ -105,7 +109,12 @@ awsx whoami --profile example-dev --md
 ```
 
 **Step 2 — Read.** Narrow AWS CLI reads with the profile and region from Step 1, `--output
-json` and `--max-items`, and keep only the fields you need (`jq`).
+json` and `--max-items`, and keep only the fields you need (`jq`):
+
+```bash
+# hook: allow
+aws ec2 describe-instances --profile example-dev --region eu-west-1 --output json --max-items 50 | jq -r '.Reservations[].Instances[] | [.InstanceId, .State.Name] | @tsv'
+```
 
 **Step 3 — Report.** Profile, account (and `[PROD]`) · what you found, with the command and the
 field that proves it · **changes for the human**, one command each, with its blast radius.

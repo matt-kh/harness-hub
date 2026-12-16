@@ -12,8 +12,10 @@ up over its later parts: reads are free, production included; printing a credent
 secret value is denied; every AWS change is exactly one command a human approves. Guard
 section 27 denies credential printing and secret minting, allows secret reads only through
 `awsx redact`, denies local AWS config and kubeconfig edits, and classifies every other `aws`
-call as a read (passes) or a change (one per command, asked with profile, region and [PROD];
-denied from a subagent). `awsx classify` and a read fast path follow in a later part.
+call as a read or a change (one per command, asked with profile, region and [PROD]; denied from
+a subagent). A command made only of plain reads, `awsx` and stdin filters (jq, head, grep, …)
+is allowed without a prompt (the read fast path); other reads pass to the provider's prompt.
+`awsx classify` follows in a later part.
 """
 depends_on = ["core"]
 recommends = ["k8s", "obs"]
@@ -53,6 +55,12 @@ default = ""
 description = "Extra Python regex of token shapes awsx output redacts in addition to the built-in list; compiled on its own, so a leading global flag such as (?i) works. Used by `awsx redact`. HARNESS_AWS_REDACT_EXTRA_RE."
 example = "(?i)x-internal-token=[^ ]+"
 
+[requires.config."aws.read_extra_re"]
+type = "string"
+default = ""
+description = "POSIX ERE (grep -E) matched against the whole `SERVICE OPERATION` of a raw aws call (e.g. `sts decode-authorization-message`); a match makes an operation the guard would count as a change a read, so it passes and may take the read fast path, in a subagent too. It never lifts the credential, secret-minting or secret-value rules, the env-carrying ask, the sso/configure rules or the four read-named operations that act, and never widens an operation named by a changing verb (create-, delete-, put-, update-, reboot-, rb, …). Set only in the user's harness config (rendered to the guard's own guard.env as HARNESS_AWS_READ_EXTRA_RE); environment and repository values are ignored, and so is a guard.env relocated by HARNESS_GUARD_ENV. Invalid, or matching a canary change (`.*`, `ec2 .*`) = ignored whole (doctor aws-read-extra-re). Empty = none."
+example = "sts decode-authorization-message|route53 test-dns-answer"
+
 [requires.secrets.aws_credentials]
 where = "~/.aws/"
 written_by = "aws configure sso / aws sso login"
@@ -74,6 +82,7 @@ bin = [{ name = "awsx", target = "skills/awsx/scripts/awsx.py" }]
 HARNESS_AWS_PROD_RE = "{{ aws.prod_re }}"
 HARNESS_AWS_DEFAULT_PROFILE = "{{ aws.default_profile }}"
 HARNESS_AWS_REDACT_EXTRA_RE = "{{ aws.redact_extra_re }}"
+HARNESS_AWS_READ_EXTRA_RE = "{{ aws.read_extra_re }}"
 
 [[manual_steps]]
 id = "aws-cli-install"
@@ -176,6 +185,15 @@ expect = { exit = 0 }
 offline_skip = false
 fix = "Edit aws.prod_re in local/harness.toml (POSIX ERE: [0-9], not \\d), then harness apply"
 
+[[doctor_checks]]
+id = "aws-read-extra-re"
+title = "aws.read_extra_re compiles as a POSIX ERE (grep -E) and matches no canary change (else the guard ignores it whole)"
+severity = "fail"
+cmd = "printf 'sts get-caller-identity\\n' | grep -Eq -- '{{ aws.read_extra_re }}'; test $? -le 1 && ! printf '%s\\n' 'ec2 terminate-instances' 'ec2 run-instances' 'iam delete-user' 'iam create-access-key' 'iam attach-role-policy' 's3 rb' 's3 rm' 's3 cp' 's3api put-object' 's3api delete-bucket' 'lambda invoke' 'lambda update-function-code' 'cloudformation delete-stack' 'rds delete-db-instance' 'dynamodb delete-table' 'kms schedule-key-deletion' 'secretsmanager put-secret-value' 'ssm send-command' 'ecs update-service' 'eks delete-cluster' 'route53 change-resource-record-sets' 'sts assume-role' 'organizations leave-organization' | grep -Exq -- '{{ aws.read_extra_re }}'"
+expect = { exit = 0 }
+offline_skip = false
+fix = "Edit aws.read_extra_re in local/harness.toml: a POSIX ERE over `SERVICE OPERATION` ([0-9], not \\d) listing exact read operations (no .* or SERVICE .*), then harness apply"
+
 [uninstall]
 keeps = ["~/.aws/**"]
 notes = "~/.aws is the AWS CLI's; uninstall removes only the rendered skill, the awsx link and the permission rules."
@@ -188,17 +206,17 @@ function = "client"
 
 # Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
 [harness]
-coverage_note = "Guard section 27 reads raw `aws` commands with a quote-aware walker (wrappers and prefixes such as aws-vault exec, sh -c / bash -c / eval strings, $( ), heredocs and literal echo fed to a shell, loops and { } bodies); a $VAR service or operation, a $-command word, odd quoting, code a pipe rewrites into a shell, and an aws word, aws-cli image or SDK name inside an interpreter, ssh or docker string count as changes (asked). It does not see commands in script files or heredoc files run later, make/npm/just targets, curl -K config files, what SDK code does beyond its name, or aliases and shell functions defined in an earlier command; IAM (a ReadOnlyAccess default profile) limits those. The read rule is a name convention (describe|list|get|… prefixes, references/read-verbs.md): a future read-named operation that acts would pass, and a new read asks until the list learns it. Reads pass to the provider (no allow) until the read fast path of a later part. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws."
+coverage_note = "Guard section 27 reads raw `aws` commands with a quote-aware walker (wrappers and prefixes such as aws-vault exec, sh -c / bash -c / eval strings, $( ), heredocs and literal echo fed to a shell, loops and { } bodies); a $VAR service or operation, a $-command word, odd quoting, code a pipe rewrites into a shell, and an aws word, aws-cli image or SDK name inside an interpreter, ssh or docker string count as changes (asked). It does not see commands in script files or heredoc files run later, make/npm/just targets, curl -K config files, what SDK code does beyond its name, or aliases and shell functions defined in an earlier command; IAM (a ReadOnlyAccess default profile) limits those. The read rule is a name convention (describe|list|get|… prefixes, references/read-verbs.md, widened only by the user's aws.read_extra_re): a future read-named operation that acts would pass, and a new read asks until the list learns it. The read fast path allows a command only when every stage is a plain `aws` read, `awsx` or a stdin filter (jq, head, tail, grep, sort, uniq, wc, cut, tr, column) with no wrapper, redirection (but 2>/dev/null, 2>&1), subshell, nested code or loop; it excludes s3 cp|sync, the operations whose CLI form writes an outfile (AWS CLI 2.24 models), emr get|put|ssh|socks and gamelift get-game-session-log, logs start-query, --dry-run readings, file:// arguments, --endpoint-url, --ca-bundle, unquoted globs, {X..Y} sequences and control characters in any word, a positional argument that looks like a local path, and the generated secret-bearing reads (sensitive members in the AWS CLI models) unless piped as JSON into bare awsx redact. An unlisted future outfile operation given a bare file name (no / . ~) would still be allowed, and so would a future secret-bearing read until the list is regenerated; jq filters are checked for env, ENV, a $ before a blank or #, import and include only. Other reads pass to the provider's own prompt. awsx's own AWS CLI calls are proven read-only by the skill suite's allow-list log against a fake aws."
 guides = [
-  { kind = "rule", ref = "rules/27-aws.md", checks = ["guard.d/27-aws.sh", "guard.d/tests.sh"], note = "read-only default, explicit --profile and --region, credentials never printed, secret minting for the human, secret values only through `| awsx redact`, local config and sessions for the human, every AWS change one human-approved command (references/read-verbs.md)" },
+  { kind = "rule", ref = "rules/27-aws.md", checks = ["guard.d/27-aws.sh", "guard.d/tests.sh"], note = "read-only default, explicit --profile and --region, credentials never printed, secret minting for the human, secret values only through `| awsx redact`, local config and sessions for the human, every AWS change one human-approved command (references/read-verbs.md), plain reads promptless (the read fast path)" },
   { kind = "skill", ref = "skills/awsx", checks = ["skills/awsx/scripts/tests/run.sh", "doctor_checks"], note = "the awsx CLI: whoami first, explicit --profile and --region, reads only (references/read-verbs.md); secret values only through `--output json | awsx redact` (references/secrets.md)" },
-  { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard"], note = "awsx allowed" },
+  { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard"], note = "awsx, aws sts get-caller-identity and aws configure list|list-profiles allowed; aws configure export-credentials denied" },
 ]
 sensors = [
-  { kind = "guard", ref = "guard.d/27-aws.sh", note = "credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; configure set|import|add-model and eks update-kubeconfig denied; sso login|logout, login, configure sso and logs tail --follow asked; every aws call not a read (references/read-verbs.md), deployment tools (cdk, sam, copilot, eb, serverless, cdktf, chalice, amplify, awscurl) and curl --aws-sigv4 asked with profile, region, [PROD] and bulk flags, denied from a subagent; unreadable aws calls (a $-word, a pipe rewriting code into a shell, an interpreter, ssh or docker string) counted as changes; two changes in one command or one in a loop, xargs, parallel, watch, find -exec, a trap, function or alias denied" },
-  { kind = "test", ref = "guard.d/tests.sh", note = "guard rows for every decision incl. wrapper, quoting, nesting, heredoc and loop bypasses, data-only heredocs and awsx classify strings, reads across services, one change asked (main) and denied (subagent), [PROD] and profile resolution, bulk flags, two changes and loops denied, and the infrastructure yield" },
+  { kind = "guard", ref = "guard.d/27-aws.sh", note = "credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; configure set|import|add-model and eks update-kubeconfig denied; sso login|logout, login, configure sso and logs tail --follow asked; every aws call not a read (references/read-verbs.md), deployment tools (cdk, sam, copilot, eb, serverless, cdktf, chalice, amplify, awscurl) and curl --aws-sigv4 asked with profile, region, [PROD] and bulk flags, denied from a subagent; unreadable aws calls (a $-word, a pipe rewriting code into a shell, an interpreter, ssh or docker string) counted as changes; two changes in one command or one in a loop, xargs, parallel, watch, find -exec, a trap, function or alias denied; a command made only of plain aws reads, awsx and stdin filters allowed (read fast path, emitted after every later section; never for a glob, {X..Y} or control-character word, --endpoint-url, --ca-bundle or a secret-bearing read outside awsx redact; aws.read_extra_re widens reads, never changing verbs, ignored when too broad)" },
+  { kind = "test", ref = "guard.d/tests.sh", note = "guard rows for every decision incl. wrapper, quoting, nesting, heredoc and loop bypasses, data-only heredocs and awsx classify strings, reads across services, one change asked (main) and denied (subagent), [PROD] and profile resolution, bulk flags, two changes and loops denied, the read fast path (allowed shapes, every exclusion, filter options, wrappers, redirections, nesting, mixed commands, aws.read_extra_re incl. its never-yields and secret limits, canary and changing-verb limits, the relocated guard.env and the .harness.toml override bypass, globs, sequences and control characters) and the infrastructure yield" },
   { kind = "test", ref = "skills/awsx/scripts/tests/run.sh", note = "awsx against a fake aws: goldens, every logged argv on the allow-list, secret configure keys refused, ~/.aws never opened; awsx redact goldens per AWS secret shape, fail-closed on non-JSON, no fixture secret in any output" },
   { kind = "test", ref = "tests/run.sh", note = "this bundle's guard rows against core + aws only, then the skill suites" },
-  { kind = "doctor", ref = "doctor_checks", note = "the AWS CLI, awsx, the default profile's identity and aws.prod_re" },
+  { kind = "doctor", ref = "doctor_checks", note = "the AWS CLI, awsx, the default profile's identity, aws.prod_re and aws.read_extra_re" },
   { kind = "lint", ref = "permissions-vs-guard", note = "each Bash allow rule of permissions.toml run through the guard: no allowed command the guard denies or asks" },
 ]

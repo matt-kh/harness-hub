@@ -77,7 +77,13 @@
 # [overrides] > guard.env > the default below. Never repo-settable (client/engine paths, the
 # credential regex; only the developer's own environment sets them): HARNESS_GUARD_ENV
 # HARNESS_CRED_EXTRA_RE GUARD_GIT GUARD_KUBECTL WORK_TICKET_JIRA_PY WORK_TICKET_GLAB
-# WORK_TICKET_GH WORK_TICKET_GDOC_PY, and every name matching *_PY, GUARD_*, HARNESS_*, *CRED*.
+# WORK_TICKET_GH WORK_TICKET_GDOC_PY HARNESS_AWS_READ_EXTRA_RE, and every name matching *_PY,
+# GUARD_*, HARNESS_*, *CRED*. HARNESS_AWS_READ_EXTRA_RE (aws.read_extra_re) widens what section
+# 27 lets through, so it is read from guard.env ONLY (HN_GENV_AWS_READ_EXTRA_RE), and only from the
+# default guard.env beside this file: set only in the user's harness config (rendered to
+# guard.env); environment and repository values are ignored (a repository's provider env, e.g.
+# .claude/settings.json "env", reaches the hook environment), and so is a guard.env that
+# HARNESS_GUARD_ENV relocates (the same env could point it at a file of the repository's).
 # Never yields (the developer's own credentials are not the repository's to lift):
 # core/guard.d/20-credentials (REPO_NEVER_YIELDS below) and the rules a section places in a
 # `# never-yields:` prelude above its repo_owns line: commands that print stored credentials
@@ -187,6 +193,8 @@ _genv_keys=""
 HN_GENV_CLOSE_ON_MERGE=""
 # shellcheck disable=SC2034  # read by section 41 (github): guard.env's ticket_workflow.trackers
 HN_GENV_TICKET_TRACKERS=""
+# shellcheck disable=SC2034  # read by section 27 (aws): guard.env's aws.read_extra_re, the ONLY source
+HN_GENV_AWS_READ_EXTRA_RE=""
 if [ -r "$_ge" ]; then
   while IFS= read -r _gl || [ -n "$_gl" ]; do
     case "$_gl" in ''|'#'*) continue ;; esac
@@ -202,6 +210,9 @@ if [ -r "$_ge" ]; then
     [ "$_gk" != HARNESS_GITHUB_CLOSE_ISSUE_ON_MERGE ] || HN_GENV_CLOSE_ON_MERGE=$_gv
     # the user's tracker list counts even when the environment sets its own (section 41)
     [ "$_gk" != HARNESS_TICKET_TRACKERS ] || HN_GENV_TICKET_TRACKERS=$_gv
+    # aws.read_extra_re widens reads: only the user's own guard.env (the default path beside this
+    # file) sets it (section 27), never the environment or a relocated HARNESS_GUARD_ENV
+    [ "$_gk" != HARNESS_AWS_READ_EXTRA_RE ] || [ "$_ge" != "$GUARD_DIR/guard.env" ] || HN_GENV_AWS_READ_EXTRA_RE=$_gv
     [ -z "${!_gk+x}" ] || continue
     export "$_gk=$_gv"
     _genv_keys="$_genv_keys $_gk"
@@ -415,7 +426,7 @@ in_sub_worktree=false; printf '%s' "$cwd_base" | grep -qE '_[^/]*-sub-' && in_su
 # malformed file (or line) changes nothing and prints one note on stderr per ignored line (at
 # most 5, then a count).
 REPO_NEVER_YIELDS='core/guard.d/20-credentials'
-REPO_OVERRIDE_DENY='HARNESS_GUARD_ENV HARNESS_CRED_EXTRA_RE GUARD_GIT GUARD_KUBECTL WORK_TICKET_JIRA_PY WORK_TICKET_GLAB WORK_TICKET_GH WORK_TICKET_GDOC_PY'
+REPO_OVERRIDE_DENY='HARNESS_GUARD_ENV HARNESS_CRED_EXTRA_RE GUARD_GIT GUARD_KUBECTL WORK_TICKET_JIRA_PY WORK_TICKET_GLAB WORK_TICKET_GH WORK_TICKET_GDOC_PY HARNESS_AWS_READ_EXTRA_RE'
 REPO_ROOT=""; REPO_DECL=""; REPO_OWNS_IDS=""; REPO_OWNS_DOMAINS=""; REPO_SET=""; REPO_OVERRIDE_NAMES=""; REPO_NOTES=0
 # >>> hrepo
 hrepo_root() {  # [DIR] -> first ancestor holding .git (dir or worktree file); rc 1 outside a checkout
@@ -552,6 +563,7 @@ repo_load_decl() {
       overrides)
         hrepo_unquote_to v "$v" || { repo_note "$n" "$k must be a quoted string (no inline comments or escapes)"; continue; }
         seen="$seen$sec.$k "
+        [ "$k" != HARNESS_AWS_READ_EXTRA_RE ] || { repo_note "$n" "$k is settable only in your own harness config (aws.read_extra_re, rendered to guard.env), never from a repository or the environment"; continue; }
         case " $REPO_OVERRIDE_DENY " in *" $k "*) repo_note "$n" "$k is settable only from your own environment, never from a repository"; continue ;; esac
         case "$k" in *_PY|GUARD_*|HARNESS_*|*CRED*) repo_note "$n" "$k is settable only from your own environment, never from a repository"; continue ;; esac
         case "$k" in WORK_TICKET_*) ;; *) repo_note "$n" "$k is not a repo override (only allow-listed WORK_TICKET_* names; see docs/reference/hook-policy.md#repo-overrides)"; continue ;; esac

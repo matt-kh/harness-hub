@@ -1,11 +1,18 @@
 # Claude Code permission rules contributed by bundle `aws` (merged into settings.json
 # `permissions` by the claude provider; other providers translate what they can).
-# The awsx CLI is allowed: every AWS CLI call it makes is allow-listed and read-only.
-# Raw `aws` commands get their decisions from guard section 27 (guard.d/27-aws.sh).
+# The awsx CLI is allowed: every AWS CLI call it makes is allow-listed and read-only; so are the
+# identity and profile reads. Raw `aws` commands get their decisions from guard section 27
+# (guard.d/27-aws.sh), which runs before these rules: a prefix allow never lifts its deny or
+# ask (`aws sts get-caller-identity; aws sts get-session-token` is still denied).
 
 [permissions]
 allow = [
   "Bash(awsx:*)",
+  "Bash(aws sts get-caller-identity:*)",
+  "Bash(aws configure list:*)",
+  "Bash(aws configure list-profiles:*)",
 ]
 ask = []
-deny = []
+deny = [
+  "Bash(aws configure export-credentials:*)",
+]
