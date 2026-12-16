@@ -1,0 +1,3 @@
+# Release-tag signers (SSH). harness release check verifies a signed tag against this file
+# as committed at the tag. Format: <principal> <key type> <public key> (ssh-keygen ALLOWED SIGNERS).
+73719887+matt-kh@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHFsv6iRaMq+C9QBIQLyRZEG8iJaUcyfRPEbMblTzUxf
