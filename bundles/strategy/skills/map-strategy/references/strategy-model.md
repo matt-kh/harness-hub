@@ -335,7 +335,8 @@ checkout, say) without a prompt.
   created exclusively: a version file is never overwritten; one created meanwhile by another
   save moves `N` up (50 tries). `N` runs from 1 to 999999 without leading zeros, read the same
   way by `strategy-facts.sh` (`strategy.v010.json` is no version);
-- every file gets mode `0600` (owner-only).
+- every file gets mode `0600` and every directory it creates `0700` (owner-only);
+- a map holds at most 2000 steps (`MAX_STEPS`): the graph checks grow with the square of the steps.
 
 ## Refused (exit 1, nothing written)
 

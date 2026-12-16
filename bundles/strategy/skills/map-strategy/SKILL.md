@@ -123,7 +123,9 @@ python3 {{ provider.skills_dir }}/map-strategy/scripts/render-strategy.py --fact
   by another user or holding a symlink; a bad slug; a `strategy.dir` that is blank or relative
   in the rendered config) or a missing or unsafe viewer file → fix the command line (a fresh
   `mktemp -d`); a config or viewer error is a hub install problem: quote it and stop (suggest
-  `harness doctor`).
+  `harness doctor`). One exit 2 is a partial save: "no free strategy.v<N>.json" means
+  `strategy.json`, `.md` and `.html` were saved but no version file was kept; tell the user to
+  move old version files out of `strategy.dir/<slug>/` and save again.
 
 ### Step 5 — Preview
 Show a summary of `$SCRATCH/out/strategy.md` (the goal, the end state with its criteria, the

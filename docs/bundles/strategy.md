@@ -155,11 +155,16 @@ and names the JSON path to fix. The full list:
   config (`HARNESS_CONFIG_JSON`, else `build/config.json` under `HARNESS_HOME`, else the default
   `~/.local/state/harness/strategy`), refuses a `--store` that is not that directory, a
   relative or blank `strategy.dir`, a symlinked map directory or file, and an `--out-dir`
-  outside the system temp directory, owned by someone else or holding a symlink; so the
+  outside the system temp directory, below a directory that is someone else's or writable by
+  others, or holding a symlink; so the
   allow-listed command can write only the map files in the scratch directory or in
   `strategy.dir/<slug>/`, never into a checkout. Like `strategy-facts.sh`, it trusts the
-  environment's `HARNESS_CONFIG_JSON` and `HARNESS_HOME`; a command line that changes them is
-  beyond what the renderer can sense (guide-only: the skill never sets them).
+  environment's `HARNESS_CONFIG_JSON`, `HARNESS_HOME`, `HOME` and `TMPDIR`, and the rendered
+  `build/config.json`: a command line that sets one of them, or an edit of that file, is beyond
+  what the renderer can sense (guide-only: the skill never sets them; a variable prefix also
+  keeps the command from matching its allow rule, so the provider asks). Maps, their
+  directories and the scratch output are owner-only (files 0600, directories 0700), and a map
+  holds at most 2000 steps.
 - **`--to-repo` never switches your checkout.** It fetches the default branch and works in a
   scratch `git worktree` under the system temp directory, which it removes afterwards. Push
   and PR/MR creation are not allow-listed: the git, github and gitlab guards and your

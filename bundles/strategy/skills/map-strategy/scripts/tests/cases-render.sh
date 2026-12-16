@@ -466,6 +466,52 @@ ok $? "render: a version file taken by a concurrent save moves N up (v1, v2 take
   "$tmp/st8/invoice-export/strategy.json" "$tmp/st8/invoice-export/strategy.md" "$tmp/st8/invoice-export/strategy.html" \
   "$tmp/st8/invoice-export/strategy.v1.json" "$tmp/srender/modes/strategy.json" "$tmp/srender/modes/strategy.html"
 ok $? "render: even with umask 000 every saved and scratch file is 0600 (strategy.json, .md, .html, .v1.json)"
+"$SPY" -c 'import os, sys; m = {oct(os.stat(p).st_mode & 0o777) for p in sys.argv[1:]}; sys.exit(0 if m == {"0o700"} else 1)' \
+  "$tmp/st8" "$tmp/st8/invoice-export" "$tmp/srender/modes"
+ok $? "render: even with umask 000 the directories it creates are 0700 (strategy.dir, the slug dir, the out-dir)"
+# a half-written version file is removed, never left behind as a version
+cat > "$tmp/partial.py" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("render_strategy", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+target = os.path.join(sys.argv[2], "invoice-export")
+real = mod.os.fdopen
+class Boom:
+    def __init__(self, fd): self.fh = real(fd, "w")
+    def __enter__(self): return self
+    def __exit__(self, *a): self.fh.close()
+    def write(self, text): self.fh.write(text[:1]); raise OSError("disk full")
+mod.os.fdopen = lambda fd, *a, **k: Boom(fd)
+try:
+    mod.save(target, {"strategy.json": "{}\n", "strategy.md": "m\n"})
+except OSError:
+    pass
+else:
+    sys.exit("save did not fail")
+left = sorted(f for f in os.listdir(target) if f.startswith("strategy.v"))
+assert left == [], left
+PY
+PYTHONDONTWRITEBYTECODE=1 "$SPY" "$tmp/partial.py" "$SR" "$tmp/st-partial" > "$tmp/partial.out" 2>&1
+ok $? "render: a version file whose write fails is removed, never left half-written$( [ -s "$tmp/partial.out" ] && printf ' (%s)' "$(tail -1 "$tmp/partial.out")")"
+# an --out-dir below a directory others may write to is refused (they could swap a component for a symlink)
+mkdir -p "$tmp/ww"; chmod 0777 "$tmp/ww"
+srender --facts "$SFACTS" --model "$SMIN" --out-dir "$tmp/ww/out" > /dev/null 2> "$tmp/ww.err"; rc=$?
+[ "$rc" = 2 ] && grep -q "writable by others" "$tmp/ww.err" && [ ! -e "$tmp/ww/out" ]
+ok $? "render: an --out-dir below a world-writable directory exits 2 and writes nothing (exit $rc)"
+chmod 0700 "$tmp/ww"
+# a map over MAX_STEPS steps is refused before the graph work (ancestor sets grow with the square)
+"$SPY" - "$SMIN" > "$tmp/sv-huge.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+steps = [{"id": "S%d" % k, "title": "Step %d" % k, "deliverable": "d", "exit_criteria": ["done"],
+          "depends_on": [], "covers": ["SC1"], "next_skill": "manual", "rationale": "r"} for k in range(1, 2002)]
+m["phases"] = [{"id": "P1", "title": "Too many", "horizon": "later", "steps": steps}]
+json.dump(m, sys.stdout)
+PY
+srender --facts "$SFACTS" --model "$tmp/sv-huge.json" --check > /dev/null 2> "$tmp/huge.err"; rc=$?
+[ "$rc" = 1 ] && grep -q '^strategy: map\.phases: 2001 steps; a map holds at most 2000' "$tmp/huge.err"
+ok $? "render: a 2001-step map is refused with the step limit (exit $rc)"
 
 # strategy.dir comes from the rendered config, never from the command line
 mkdir -p "$tmp/fakerepo/.git"; fr_before=$(tree_sum "$tmp/fakerepo")
@@ -510,7 +556,7 @@ for d in "$sys_tmp/.X11-unix" "$sys_tmp/.ICE-unix"; do
   if [ -d "$d" ] && [ ! -O "$d" ]; then foreign=$d; break; fi
 done
 if [ -n "$foreign" ]; then   # only where the system temp directory holds a directory of another user
-  susage out-dir-foreign 'is owned by another user' "" --facts "$SFACTS" --model "$SMIN" --out-dir "$foreign"
+  susage out-dir-foreign "is another user's or writable by others" "" --facts "$SFACTS" --model "$SMIN" --out-dir "$foreign"
 fi
 
 # ------------------------------------------------------------------ strategy.html (safety sensor)

@@ -204,6 +204,7 @@ DATE_ARG_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # strategy.v<N>.json: N from 1 to 999999 without leading zeros, the same rule as strategy-facts.sh
 VERSION_FILE_RE = re.compile(r"^strategy\.v([1-9][0-9]{0,5})\.json$")
 VERSION_MAX = 999999
+MAX_STEPS = 2000   # a bound on the graph work (ancestor sets grow with the square of the steps)
 VERSION_RETRIES = 50   # a version file created by a concurrent save: try the next N, this many times
 # the default of strategy.dir (defaults.toml), used when the rendered config or the key is missing
 DEFAULT_STRATEGY_DIR = "~/.local/state/harness/strategy"
@@ -389,6 +390,10 @@ def check_shape(model: Any) -> List[str]:
             if not st["exit_criteria"]:
                 problems.append("map.phases[%d].steps[%d].exit_criteria: empty; say how the step is known to be done"
                                 % (p, s))
+    total = sum(len(ph["steps"]) for ph in model["phases"])
+    if total > MAX_STEPS:
+        problems.append("map.phases: %d steps; a map holds at most %d: split the goal into several maps, or merge "
+                        "steps into coarser ones" % (total, MAX_STEPS))
     for n, a in enumerate(model.get("assumptions") or []):
         if a.get("test") is not None and not isinstance(a.get("test"), str):
             problems.append("map.assumptions[%d].test: expected a step id or null, got %s" % (n, _shape_kind(a["test"])))
@@ -1015,6 +1020,25 @@ def plan_save(root: str, store: Optional[str], slug: str, names: List[str]) -> T
     return None, target
 
 
+def foreign_parent(tmp_root: str, out_real: str) -> Optional[str]:
+    """The first existing directory between TMP_ROOT (excluded) and OUT_REAL (included) that is not the user's,
+    or that others may write to: such a directory could swap a component for a symlink before the write."""
+    getuid = getattr(os, "getuid", None)
+    if getuid is None:
+        return None
+    rel = os.path.relpath(out_real, tmp_root).split(os.sep)
+    cur = tmp_root
+    for part in rel:
+        cur = os.path.join(cur, part)
+        try:
+            st = os.lstat(cur)
+        except FileNotFoundError:
+            return None
+        if st.st_uid != getuid() or st.st_mode & 0o022:
+            return cur
+    return None
+
+
 def plan_out_dir(out_dir: str, names: List[str]) -> Optional[str]:
     """An error for an --out-dir owned by another user or holding a map file that is a symlink; None if fine."""
     if os.path.lexists(out_dir):
@@ -1037,7 +1061,10 @@ def plan_out_dir(out_dir: str, names: List[str]) -> Optional[str]:
 def save(target: str, files: Dict[str, str]) -> str:
     """Write the files into TARGET and keep the JSON as strategy.v<N>.json; returns the version file's path.
     A version file that appears meanwhile (a concurrent save) moves N up, VERSION_RETRIES times at most."""
-    os.makedirs(target, exist_ok=True)
+    # owner-only, like the files: slugs can name projects (makedirs gives the mode to the last directory only)
+    os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+    os.makedirs(target, mode=0o700, exist_ok=True)
+    os.chmod(target, 0o700)
     for name, text in files.items():
         write_file(os.path.join(target, name), text)
     have = [int(m.group(1)) for m in (VERSION_FILE_RE.match(f) for f in os.listdir(target)) if m]
@@ -1052,8 +1079,12 @@ def save(target: str, files: Dict[str, str]) -> str:
         except FileExistsError:
             n += 1
             continue
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(files["strategy.json"])
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(files["strategy.json"])
+        except BaseException:
+            os.unlink(vpath)   # never leave a half-written version file behind
+            raise
         return vpath
     print("strategy: no free strategy.v<N>.json in %s (N up to %d, %d tries); strategy.json, strategy.md and "
           "strategy.html are saved, the version file is not: move old version files away and save again"
@@ -1090,6 +1121,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if os.path.commonpath([tmp_root, out_real]) != tmp_root or out_real == tmp_root:
             return usage("--out-dir %s is not under the system temp directory %s; pass a scratch directory "
                          "(SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % (a.out_dir, tmp_root))
+        bad = foreign_parent(tmp_root, out_real)
+        if bad:
+            return usage("--out-dir %s: %s is another user's or writable by others; pass a scratch directory you "
+                         "made (SCRATCH=$(mktemp -d), then --out-dir \"$SCRATCH/out\")" % (a.out_dir, bad))
     names = ["strategy.json", "strategy.md", "strategy.html"]
     if a.out_dir:
         err = plan_out_dir(a.out_dir, names)
@@ -1142,7 +1177,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if viewer:
         files["strategy.html"] = render_html(result, data, a.date, viewer)
     if a.out_dir:
-        os.makedirs(a.out_dir, exist_ok=True)
+        os.makedirs(a.out_dir, mode=0o700, exist_ok=True)
         for name, text in files.items():
             write_file(os.path.join(a.out_dir, name), text)
         print(os.path.join(a.out_dir, "strategy.md"))

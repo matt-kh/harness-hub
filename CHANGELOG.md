@@ -59,8 +59,9 @@ prints every one between your applied version and the new one.
   without recursion, computes a deterministic layered layout and the critical path
   (independent of input order and `PYTHONHASHSEED`) and writes `strategy.json`, `strategy.md`
   (with a Mermaid fallback whose node ids are `n_`-prefixed and a hand-off table) and
-  `strategy.html`, mode 0600 through a temporary file and a rename, to a scratch directory under
-  the system temp directory (yours, no symlinked map file), or with `--save` to
+  `strategy.html`, mode 0600 (directories 0700) through a temporary file and a rename, to a
+  scratch directory under the system temp directory (yours down from the temp root, none
+  writable by others, no symlinked map file; a map holds at most 2000 steps), or with `--save` to
   `strategy.dir/<slug>/` plus a never-overwritten `strategy.v<N>.json` per revision. The renderer
   is allow-listed, so it reads `strategy.dir` itself from the rendered config (the default when
   there is none, as the facts script does) and refuses a `--store` that is not that directory:
