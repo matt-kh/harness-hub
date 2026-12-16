@@ -1,0 +1,29 @@
+[
+  {
+    "number": 8,
+    "title": "Rework the demo guard",
+    "state": "OPEN",
+    "isDraft": true,
+    "headRefName": "demo",
+    "baseRefName": "main",
+    "mergedAt": null
+  },
+  {
+    "number": 6,
+    "title": "[part 1/2] Rework the demo guard",
+    "state": "MERGED",
+    "isDraft": false,
+    "headRefName": "demo-sub-01",
+    "baseRefName": "demo",
+    "mergedAt": "2026-10-20T00:00:00Z"
+  },
+  {
+    "number": 5,
+    "title": "Say what to do in the demo rule",
+    "state": "MERGED",
+    "isDraft": false,
+    "headRefName": "rule",
+    "baseRefName": "main",
+    "mergedAt": "2026-10-10T00:00:00Z"
+  }
+]

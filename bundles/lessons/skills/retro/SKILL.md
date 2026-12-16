@@ -9,7 +9,8 @@ description: >-
   "run /retro", or when work-ticket / create-ticket invoke it because `harness lessons review`
   is due. NOT for editing bundles, rules or skills (a lesson becomes a PR only through
   `harness lessons propose`, run by a human), NOT for confirming, retiring or proposing
-  lessons (human commands), and NOT for summarising a session for the user.
+  lessons (human commands), NOT for judging the lessons already in the library
+  (/evaluate-lessons), and NOT for summarising a session for the user.
 argument-hint: "[--workflow work-ticket|create-ticket|manual] [--arg KEY] [--no-record]"
 model: {{ core.model_policy.execute }}
 ---
@@ -141,4 +142,5 @@ Next (yours, never run by the agent):
   harness lessons confirm <id>          # when the lesson is right
   harness lessons retire <id> --reason "…"
   harness lessons propose <id> --out <dir>   # confirmed lessons; read body.md before create.sh
+  /evaluate-lessons                      # not sure which: checks every open lesson first
 ```

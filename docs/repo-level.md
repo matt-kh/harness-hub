@@ -243,7 +243,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 
 | domain | guard sections that yield | skills that yield |
 |---|---|---|
-| `base` | `core/guard.d/35-shell-hygiene`, `lessons/guard.d/15-lessons` | `lessons/skills/retro`, `skill-router/skills/route-task` |
+| `base` | `core/guard.d/35-shell-hygiene`, `lessons/guard.d/15-lessons` | `lessons/skills/evaluate-lessons`, `lessons/skills/retro`, `skill-router/skills/route-task` |
 | `scm` | `core/guard.d/30-git`, `github/guard.d/60-github`, `gitlab/guard.d/50-gitlab`, `repo-bootstrap/guard.d/67-repo-bootstrap`, `stack/guard.d/65-stack` | `repo-bootstrap/skills/bootstrap-repo`, `stack/skills/stk` |
 | `tracker` | `github/guard.d/41-github-closing`, `gitlab/guard.d/40-gitlab-closing`, `jira/guard.d/70-jira` | `jira/skills/jira` |
 | `delivery` | `ticket-workflow/guard.d/75-ticket-workflow` | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |
@@ -270,6 +270,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `k8s/guard.d/25-k8s-rules` | guard | kubernetes | k8s |
 | `k8s/skills/k8s` | skill | kubernetes | k8s |
 | `lessons/guard.d/15-lessons` | guard | base | lessons |
+| `lessons/skills/evaluate-lessons` | skill | base | lessons |
 | `lessons/skills/retro` | skill | base | lessons |
 | `linux/guard.d/83-linux-rules` | guard | infrastructure | linux |
 | `linux/skills/linux` | skill | infrastructure | linux |

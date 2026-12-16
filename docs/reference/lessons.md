@@ -9,7 +9,8 @@ human confirms a lesson, or it recurs often enough with guard-journal evidence, 
 can it become an `agent-drafted` issue carrying a guide edit and its paired sensor
 (`propose`). No lesson changes a bundle by itself: the edit lands as a PR a human merges
 ([principle 6](../../principles/06-harness-engineering.md)). The `/retro` skill that writes
-lessons and the hooks that record prompt signals ship with the `lessons` bundle; this page
+lessons, the `/evaluate-lessons` skill that checks the open ones and recommends a decision for
+each, and the hooks that record prompt signals ship with the `lessons` bundle; this page
 covers the engine command, which every provider gets.
 
 ## Where things live
@@ -117,6 +118,9 @@ differs from the current guard's is **stale**: counted, never attributed to a ru
 current guard.
 
 ## Review criteria
+
+The review is about a **session** (is a retro due?), not about the lessons: to check the lessons
+themselves, run the [`lessons`](../bundles/lessons.md) bundle's `/evaluate-lessons`.
 
 `harness lessons review` decides whether a retro is due for one session (`--session S`, else
 the session in `retro/current`, which names the last session that produced a signal: with two

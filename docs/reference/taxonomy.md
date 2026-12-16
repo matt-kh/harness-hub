@@ -142,7 +142,7 @@ A value exists only while a component uses it. To add one:
 
 | value | meaning | components using it |
 |---|---|---|
-| `base` | the harness itself: engine, credentials, conventions, core agents | 32 (core, lessons, skill-router) |
+| `base` | the harness itself: engine, credentials, conventions, core agents | 33 (core, lessons, skill-router) |
 | `scm` | source hosts, branches, MRs/PRs | 45 (core, github, gitlab, repo-bootstrap, stack) |
 | `tracker` | tickets, issues, their state | 15 (github, gitlab, jira) |
 | `delivery` | ticket-to-merge workflow spanning tracker and SCM | 12 (ticket-workflow) |
@@ -160,7 +160,7 @@ A value exists only while a component uses it. To add one:
 |---|---|---|
 | `govern` | constrains the agent and says what to do instead | 57 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 | `client` | thin interface to one system | 17 (gdoc, jira, k8s, linux, obs, repo-bootstrap, stack, supply-chain, ticket-workflow) |
-| `workflow` | multi-step governed procedure | 12 (lessons, product, provision, skill-router, strategy, supply-chain, ticket-workflow) |
+| `workflow` | multi-step governed procedure | 13 (lessons, product, provision, skill-router, strategy, supply-chain, ticket-workflow) |
 | `investigate` | diagnoses to a root cause, never applies the fix | 4 (k8s, linux, obs, supply-chain) |
 | `plan` | designs; read-only | 5 (core, k8s, provision, strategy, supply-chain) |
 | `execute` | implements autonomously | 1 (core) |
@@ -172,14 +172,14 @@ A value exists only while a component uses it. To add one:
 | value | meaning | components using it |
 |---|---|---|
 | `read-only` | reads only | 91 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
-| `local` | edits the checkout and its own branches; other remote writes pass the guard | 6 (core, lessons, provision, supply-chain, ticket-workflow) |
+| `local` | edits the checkout and its own branches; other remote writes pass the guard | 7 (core, lessons, provision, supply-chain, ticket-workflow) |
 | `label-gated` | writes promptlessly only to agent-* artefacts; human ones ask | 14 (gdoc, jira, product, repo-bootstrap, stack, strategy, ticket-workflow) |
 
 ### yields
 
 | value | meaning | components using it |
 |---|---|---|
-| `declaration` | returns early when the repository's .harness.toml owns its id or domain | 37 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `declaration` | returns early when the repository's .harness.toml owns its id or domain | 38 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 | `name` | the provider shadows it with a repository component of the same name | 14 (core, k8s, linux, obs, provision, strategy, supply-chain) |
 | `text` | concatenated with the repository's instructions, which come last and win | 18 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 | `config` | merged by the provider's permission system; a repository can add rules, never lift a deny | 16 (gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |

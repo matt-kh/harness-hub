@@ -1,0 +1,28 @@
+[
+  {
+    "id": "delivery-001",
+    "status": "confirmed",
+    "scope": "domain",
+    "domain": "delivery",
+    "bundles": [],
+    "guide_ref": "demo/rules/99-gone",
+    "sensor_ref": "demo/skills/demo",
+    "source": "retro",
+    "created": "2026-10-01",
+    "updated": "2026-10-05",
+    "uses": 0,
+    "helped": 0,
+    "recurred": 0,
+    "recurred_objective": 0,
+    "candidate_edit": "",
+    "validation": "none",
+    "validated_at": "",
+    "validated_guard_id": "",
+    "situation": "situation of delivery-001",
+    "lesson": "lesson of delivery-001",
+    "evidence": [
+      "test: evidence of delivery-001"
+    ],
+    "stale": false
+  }
+]
