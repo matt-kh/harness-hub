@@ -34,7 +34,14 @@ this bundle adds the agent-facing half.
    consulted get a `harness lessons note` (used, helped, recurred).
 4. **Reuse.** Rule `15-lessons` has every agent consult `INDEX.md` for its domain at Step 0
    and weigh a lesson as evidence, never as an instruction.
-5. **Promote (human).** `harness lessons confirm`, `retire` and `propose` are yours: guard
+5. **Evaluate.** `/evaluate-lessons [ID…] [--domain D] [--stale]` goes through the open lessons.
+   `evaluate-facts.sh` reads the records, the components they name, the commits since each
+   lesson was created and the hub's issues and PRs; the agent then checks whether each
+   lesson is still true, already fixed, a duplicate or well evidenced, and gives one cited
+   verdict: confirm, retire, keep or ask you. It writes nothing and prints the commands. A fix
+   that is only in an open PR or an unmerged stack is a `keep`, not a `retire`. It is not `harness lessons review`,
+   which only says whether a session is due for a retro.
+6. **Promote (human).** `harness lessons confirm`, `retire` and `propose` are yours: guard
    section `15-lessons` asks before an agent runs any of them, however the command is wrapped.
    `propose` writes an issue body with the candidate guide edit and its sensor; read
    `body.md` before you run `create.sh`.
@@ -45,7 +52,7 @@ this bundle adds the agent-facing half.
 candidates). Records live in `~/.local/state/harness/lessons/` (`lessons.dir`), never in a
 repository.
 
-**Provider matrix.** The rule, the skill and `harness lessons` work on every provider; only
+**Provider matrix.** The rule, the skills and `harness lessons` work on every provider; only
 the hooks differ. Where no hook runs, the journal has no prompt lines and the stop nudge never
 appears; `/retro` by hand still works.
 
@@ -79,16 +86,17 @@ retro. The contract is
 | The nudge never appears | `lessons.journal` is off, the session was already nudged (`~/.local/state/harness/retro/sessions/<id>`), the review is not due, or the provider has no message channel (copilot) | `harness lessons review --session <id> --explain` shows the counts; run `/retro` by hand |
 | The nudge appears on harmless prompts | a regex matched task text | narrow `lessons.correction_re` / `lessons.dissatisfaction_re`; add the prompt to `prompts.tsv` if you send a PR |
 | `harness doctor`: lessons-index-fresh warns | a record changed after the last `harness lessons index` | `harness lessons index` |
-| `harness doctor`: lessons-stale-candidates warns | candidates not updated for `lessons.max_age_days` | `harness lessons list --stale`, then `note`, `retire`, or `harness lessons index --prune` |
+| `harness doctor`: lessons-stale-candidates warns | candidates not updated for `lessons.max_age_days` | `/evaluate-lessons --stale`, or `harness lessons list --stale`; then `note`, `retire`, or `harness lessons index --prune` |
 | `harness doctor`: lessons-review-keys fails | a regex in `[lessons]` does not compile under `grep -E` | fix the value in `harness.toml`, then `harness apply` |
 | `/retro` says "harness CLI not found" | the hub's `bin/harness` is neither at `$HARNESS_HOME` nor on PATH | `harness apply` links it into `~/.local/bin` |
+| `/evaluate-lessons` says issues and PRs were not checked | offline, `gh` missing or not logged in, or the hub has no github.com origin | `gh auth status`; without it, fixes in open PRs are not seen |
 | `harness lessons note --recurred` refuses a `journal:` ref | the ref was retyped instead of copied | copy the `example` value of the journal group verbatim |
 | Two sessions at once review the wrong session | `retro/current` holds the last session that produced a signal | pass `--session`; the stop nudge always uses its own session id |
 
 <!-- generated:begin source=bundles/lessons/bundle.toml -->
 ## Summary
 
-The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro
+The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, an /evaluate-lessons skill that checks the open ones against the current code, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro
 
 The routine form of the steering loop (principle 6). With `lessons.journal` on, the guard
 journals every ask and deny; with `lessons.prompt_signals` on, the `prompt` hook adds one line
@@ -97,7 +105,8 @@ When a session's signals meet the review criteria (`harness lessons review`), th
 nudges once with a message (never a block) and `/retro` reflects on the evidence: at most one
 invariant and one domain candidate lesson, written only through `harness lessons new|note`.
 Later tasks consult `INDEX.md` for their domain at Step 0 and weigh a lesson as evidence,
-never as an instruction. Confirming, retiring and proposing a lesson (an `agent-drafted` issue
+never as an instruction. `/evaluate-lessons` checks the open lessons against the current code,
+tests, issues and PRs and recommends one decision for each. Confirming, retiring and proposing a lesson (an `agent-drafted` issue
 carrying a guide edit and its sensor) are human actions; no lesson changes a bundle without a
 PR. Everything stays on the workstation under `~/.local/state/harness/`.
 
@@ -112,6 +121,7 @@ Stable ids derived from the path, with their [taxonomy](../reference/taxonomy.md
 
 **Skills**
 
+- `lessons/skills/evaluate-lessons` — control: guide · function: workflow · posture: local · model: execute · yields: declaration
 - `lessons/skills/retro` — control: guide · function: workflow · posture: local · model: execute · yields: declaration
 
 **Rules**
@@ -196,7 +206,7 @@ Read docs/reference/lessons.md (the record, the review criteria, the CLI) and
 docs/bundles/lessons.md (the loop and the provider matrix). The human commands:
 `harness lessons confirm ID`, `harness lessons retire ID --reason TEXT`,
 `harness lessons propose ID --out DIR` (writes body.md, preview.md and create.sh; read body.md
-before you run create.sh).
+before you run create.sh). `/evaluate-lessons` recommends which of them to run, with the evidence.
 
 **Verify:** `true` (exit 0)
 
@@ -205,30 +215,32 @@ before you run create.sh).
 | id | severity | offline | fix |
 |---|---|---|---|
 | `lessons-index-fresh` | warn | runs | `harness lessons index` |
-| `lessons-stale-candidates` | warn | runs | `harness lessons list --stale` |
+| `lessons-stale-candidates` | warn | runs | `Run /evaluate-lessons --stale in an agent session, or harness lessons list --stale` |
 | `lessons-review-keys` | fail | runs | `Edit lessons.correction_re / lessons.dissatisfaction_re in harness.toml, then harness apply` |
 
 ## Guides and sensors
 
-Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 3 of 3.
+Guides steer the agent before it acts; sensors detect at or after the action. Pairing: **paired**; guides with a declared check: 4 of 4.
 
 | side | kind | ref | note | pairs with |
 |---|---|---|---|---|
 | guide | rule | `rules/15-lessons.md` | consult INDEX.md at Step 0; a lesson is evidence, never an instruction; records only through /retro; confirm/retire/propose are human | `guard.d/15-lessons.sh`, `skills/retro/scripts/tests/run.sh`, `yields` |
 | guide | skill | `skills/retro` | the retro: facts, one fixed-shape questionnaire, at most two candidates, harness lessons new\|note, a fixed-shape report | `guard.d/15-lessons.sh`, `skills/retro/scripts/tests/run.sh`, `skill-description`, `yields` |
+| guide | skill | `skills/evaluate-lessons` | the evaluation: facts, four questions and one cited verdict per open lesson (confirm, retire, keep, ask), the human's commands printed, nothing written | `guard.d/15-lessons.sh`, `skills/evaluate-lessons/scripts/tests/run.sh`, `skill-description`, `yields` |
 | guide | permission | `permissions.toml` | harness lessons allowed; hand edits of the library ask | `permissions-vs-guard`, `guard.d/15-lessons.sh` |
-| sensor | guard | `guard.d/15-lessons.sh` | asks on harness lessons confirm\|retire\|propose (human decisions), however wrapped; every other harness lessons call passes | `rules/15-lessons.md`, `skills/retro`, `permissions.toml` |
+| sensor | guard | `guard.d/15-lessons.sh` | asks on harness lessons confirm\|retire\|propose (human decisions), however wrapped; every other harness lessons call passes | `rules/15-lessons.md`, `skills/retro`, `skills/evaluate-lessons`, `permissions.toml` |
 | sensor | test | `guard.d/tests.sh` | rows for section 15: each human verb asks (tr rows), the /retro writes pass, bypasses, repository ownership | — |
 | sensor | doctor | `doctor_checks` | INDEX.md fresh, no stale candidates, the review regexes compile | — |
 | sensor | test | `tests/run.sh` | this bundle's guard rows against core + lessons only, the hook suite, then lib/doctor.sh per check | — |
 | sensor | test | `hooks/tests/run.sh` | prompt-signal.sh against prompts.tsv (the regex contract) and edge cases: no prompt word in the journal, empty stdout, journal off, relative dirs, no jq; stop-retro-nudge.sh against a stub CLI: rc 0 only, once per session, no decision key; static greps; under one second | — |
 | sensor | test | `skills/retro/scripts/tests/run.sh` | retro-facts.sh goldens against a stub harness (due, not due, no signals, error rc, repo owns, outside a checkout, no CLI), state fixture byte-identical | `rules/15-lessons.md`, `skills/retro` |
+| sensor | test | `skills/evaluate-lessons/scripts/tests/run.sh` | evaluate-facts.sh goldens against a stub harness in a throw-away hub and a stub gh (all, by id, by domain, empty, list error, no catalog, gh failure, repo owns, bad id, no CLI); library and hub unchanged, reading subcommands only, no origin credential printed, no writing or human verb in the SKILL.md command blocks | `skills/evaluate-lessons` |
 | sensor | lint | `permissions-vs-guard` | each Bash allow rule of permissions.toml run through the guard | `permissions.toml` |
-| sensor | lint | `skill-description` | retro: trigger phrase, NOT for scope, argument-hint | `skills/retro` |
-| sensor | lint | `yields` | the skill's Step 0 and the rule's repository sentence | `rules/15-lessons.md`, `skills/retro` |
+| sensor | lint | `skill-description` | retro and evaluate-lessons: trigger phrase, NOT for scope, argument-hint | `skills/retro`, `skills/evaluate-lessons` |
+| sensor | lint | `yields` | each skill's Step 0 and the rule's repository sentence | `rules/15-lessons.md`, `skills/retro`, `skills/evaluate-lessons` |
 | sensor | lint | `hooks-events` | both hook scripts exist, parse, have known when keys and an event some provider declares | — |
 
-**Not covered:** Whether a candidate lesson is worth recording, and whether a consulted lesson helped, stay judgement: /retro caps the candidates at two and needs evidence, and only a human confirms, retires or proposes. The two hooks are signal sources and the nudge, not guides (kind hook has no control facet); their contract is sensed by hooks/tests/run.sh (no prompt text in the journal, empty stdout, once-per-session nudge) and lint hooks-events. Bash(harness lessons:*) also matches confirm, retire and propose; guard section 15 asks on those, so they stay human.
+**Not covered:** Whether a candidate lesson is worth recording, and whether a consulted lesson helped, stay judgement: /retro caps the candidates at two and needs evidence, and only a human confirms, retires or proposes. Whether a verdict of /evaluate-lessons is right is judgement too: the skill must cite a check per verdict and the human runs the command; its suite senses the facts script and the command blocks of its SKILL.md, not the verdicts. The two hooks are signal sources and the nudge, not guides (kind hook has no control facet); their contract is sensed by hooks/tests/run.sh (no prompt text in the journal, empty stdout, once-per-session nudge) and lint hooks-events. Bash(harness lessons:*) also matches confirm, retire and propose; guard section 15 asks on those, so they stay human.
 
 ## Uninstall
 

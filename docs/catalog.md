@@ -17,7 +17,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`gitlab`](bundles/gitlab.md#components) | scm | label-gated | govern, setup | stable | GitLab via glab: MR-based workflow, agent-label write gates, stacked-MR rules, Jira closing-keyword deny |
 | [`jira`](bundles/jira.md#components) | tracker | label-gated | govern, client, setup | stable | Jira Server client (jira CLI + skill), read-only jira-mcp server, Jira write governance in the guard |
 | [`k8s`](bundles/k8s.md#components) | kubernetes | read-only | govern, client, investigate, plan, review, setup | stable | Read-only Kubernetes client (k8s CLI + skill), triage / audit / architect agents, kubeconfig and Secret guards |
-| [`lessons`](bundles/lessons.md#components) | base | local | govern, workflow, setup | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro |
+| [`lessons`](bundles/lessons.md#components) | base | local | govern, workflow, setup | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, an /evaluate-lessons skill that checks the open ones against the current code, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro |
 | [`linux`](bundles/linux.md#components) | infrastructure | read-only | govern, client, investigate, review, setup | experimental | Linux hosts over SSH aliases: read-only lx CLI, skill and triage / audit agents; guards on remote mutations, interactive sessions, tunnels, uploads, disabled host-key checking, copied private keys and local disk / network changes |
 | [`obs`](bundles/obs.md#components) | operations | read-only | govern, client, investigate, setup | experimental | Read-only observability client (obs CLI + skill) for SigNoz, Prometheus and Grafana, an obs-triage agent, and API-key and raw-backend guards |
 | [`product`](bundles/product.md#components) | product | label-gated | govern, workflow, setup | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide |
@@ -37,6 +37,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `gdoc/skills/gdoc` | guide | workspace | client | label-gated | execute | declaration | Read, write and search the user's corporate Google Workspace ({{ google.domain }}) — Google Docs, Drive, Sheets and Gmail — with the `gdoc` CLI. |
 | `jira/skills/jira` | guide | tracker | client | label-gated | execute | declaration | Interact with the org's self-hosted Jira Server ({{ jira.url }}) — read/search/update tickets, sprints, versions, transitions, attachments, comments. |
 | `k8s/skills/k8s` | guide | kubernetes | client | read-only | execute | declaration | Read-only Kubernetes operator client for every context in the user's kubeconfig via the `k8s` CLI and explicit-context kubectl. |
+| `lessons/skills/evaluate-lessons` | guide | base | workflow | local | execute | declaration | Evaluate the open lessons of the private lessons library against the hub's current code, tests, issues and PRs, and recommend one decision per lesson with its… |
 | `lessons/skills/retro` | guide | base | workflow | local | execute | declaration | Reflect on the task just finished and record at most two evidence-backed candidate lessons (one invariant, one for the task's domain) in the private lessons li… |
 | `linux/skills/linux` | guide | infrastructure | client | read-only | execute | declaration | Read-only Linux host client over the aliases in ~/.ssh/config via the `lx` CLI and plain read-only `ssh HOST <command>`. |
 | `obs/skills/obs` | guide | operations | client | read-only | execute | declaration | Read-only observability client for SigNoz, Prometheus and Grafana via the `obs` CLI. |
@@ -339,7 +340,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 
 | domain | read-only | local | label-gated |
 |---|---|---|---|
-| base | `core/agents/Plan`, `core/agents/code-reviewer`, `skill-router/skills/route-task` | `core/agents/Auto`, `lessons/skills/retro` | — |
+| base | `core/agents/Plan`, `core/agents/code-reviewer`, `skill-router/skills/route-task` | `core/agents/Auto`, `lessons/skills/evaluate-lessons`, `lessons/skills/retro` | — |
 | scm | — | — | `repo-bootstrap/bin/repoboot`, `repo-bootstrap/skills/bootstrap-repo`, `stack/bin/stk`, `stack/skills/stk` |
 | tracker | `jira/mcp/jira-mcp` | — | `jira/bin/jira`, `jira/skills/jira` |
 | delivery | — | `ticket-workflow/bin/render-ticket` | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |

@@ -1,0 +1,111 @@
+# exit 0
+{
+  "harness": "TMP/hub/bin/harness",
+  "hub": {
+    "root": "TMP/hub",
+    "branch": "topic",
+    "base_ref": "origin/main",
+    "base_date": "2026-10-21",
+    "repo": "acme/hub"
+  },
+  "repo_owns": false,
+  "filter": {
+    "ids": [
+      "base-001"
+    ],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [],
+  "lessons": [
+    {
+      "id": "base-001",
+      "status": "candidate",
+      "scope": "domain",
+      "domain": "base",
+      "bundles": [],
+      "guide_ref": "demo/rules/10-demo",
+      "sensor_ref": "demo/guard.d/10-demo",
+      "source": "retro",
+      "created": "2026-10-01",
+      "updated": "2026-10-05",
+      "uses": 0,
+      "helped": 0,
+      "recurred": 0,
+      "recurred_objective": 0,
+      "candidate_edit": "",
+      "validation": "none",
+      "validated_at": "",
+      "validated_guard_id": "",
+      "situation": "situation of base-001",
+      "lesson": "lesson of base-001",
+      "evidence": [
+        "test: evidence of base-001"
+      ],
+      "stale": false,
+      "history": [
+        "2026-10-01 created (source retro)",
+        "2026-10-05 note: used"
+      ],
+      "stats": [
+        {
+          "scope": "domain base",
+          "window": "before",
+          "sessions": 2,
+          "asks": 1,
+          "denies": 2,
+          "corrections": 0
+        },
+        {
+          "scope": "domain base",
+          "window": "after",
+          "sessions": 2,
+          "asks": 1,
+          "denies": 2,
+          "corrections": 0
+        }
+      ],
+      "guide": {
+        "ref": "demo/rules/10-demo",
+        "exists": true,
+        "at_base": true,
+        "path": "bundles/demo/rules/10-demo.md",
+        "commits": [
+          {
+            "sha": "fbcea5d",
+            "date": "2026-10-10",
+            "subject": "Say what to do in the demo rule",
+            "since_update": true
+          }
+        ],
+        "more": false
+      },
+      "sensor": {
+        "ref": "demo/guard.d/10-demo",
+        "exists": true,
+        "at_base": true,
+        "path": "bundles/demo/guard.d/10-demo.sh",
+        "commits": [],
+        "more": false
+      },
+      "can": {
+        "confirm": true,
+        "propose": false
+      }
+    }
+  ],
+  "unreadable": [],
+  "issues": {
+    "items": null,
+    "reason": "gh not found"
+  },
+  "prs": {
+    "items": null,
+    "reason": "gh not found"
+  }
+}
+# calls:
+lessons list --json --config /home/u/harness.toml
+lessons stats --json --config /home/u/harness.toml
+catalog --json --config /home/u/harness.toml
+lessons show base-001 --config /home/u/harness.toml

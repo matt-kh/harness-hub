@@ -1,0 +1,30 @@
+# exit 0
+{
+  "harness": "TMP/hub/bin/harness",
+  "hub": {
+    "root": "TMP/hub",
+    "branch": "topic",
+    "base_ref": "origin/main",
+    "base_date": "2026-10-21",
+    "repo": "acme/hub"
+  },
+  "repo_owns": false,
+  "filter": {
+    "ids": [],
+    "domain": null,
+    "stale": false
+  },
+  "unknown_ids": [],
+  "lessons": null,
+  "unreadable": [],
+  "issues": {
+    "items": null,
+    "reason": "offline"
+  },
+  "prs": {
+    "items": null,
+    "reason": "offline"
+  }
+}
+# calls:
+lessons list --json --config /home/u/harness.toml
