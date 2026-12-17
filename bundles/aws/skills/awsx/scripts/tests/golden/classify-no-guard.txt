@@ -1,0 +1,5 @@
+# exit=2
+# stderr:
+awsx: no rendered guard hook (~/.claude/hooks/guard-bash.sh, ~/.copilot/hooks/guard-bash.sh, ~/.gemini/hooks/guard-bash.sh): run `harness apply` with a provider that has a guard hook (claude, copilot, gemini), or set AWSX_GUARD_BASH
+# stdout:
+# calls:

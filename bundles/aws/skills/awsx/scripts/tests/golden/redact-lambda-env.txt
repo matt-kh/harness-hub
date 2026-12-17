@@ -1,0 +1,18 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "FunctionName": "example-api",
+  "Runtime": "python3.12",
+  "Handler": "app.handler",
+  "Environment": {
+    "Variables": {
+      "DATABASE_URL": "***REDACTED***",
+      "LOG_LEVEL": "***REDACTED***"
+    }
+  },
+  "TracingConfig": {
+    "Mode": "PassThrough"
+  }
+}
+# calls:

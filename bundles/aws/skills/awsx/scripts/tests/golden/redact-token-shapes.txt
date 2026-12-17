@@ -1,0 +1,17 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Items": [
+    {
+      "Description": "rotate ***REDACTED*** and ***REDACTED***",
+      "Note": "token ***REDACTED***",
+      "Blob": "***REDACTED***",
+      "Endpoint": "https://***:***@db.example.com/x",
+      "Link": "https://b.s3.amazonaws.com/k?X-Amz-Credential=***REDACTED***&X-Amz-Signature=***REDACTED***&x=1",
+      "password": "***REDACTED***",
+      "Name": "example"
+    }
+  ]
+}
+# calls:

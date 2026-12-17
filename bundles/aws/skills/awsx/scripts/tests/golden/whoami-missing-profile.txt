@@ -1,0 +1,7 @@
+# exit=2
+# stderr:
+awsx: unknown profile: The config profile (missing) could not be found — `awsx profiles` lists the configured ones
+# stdout:
+# calls:
+aws configure list-profiles --no-cli-pager
+aws sts get-caller-identity --profile missing --no-cli-pager --output json

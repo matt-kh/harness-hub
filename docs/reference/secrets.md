@@ -12,6 +12,7 @@ the provider starts the server; naming the path in config is not a leak.
 <!-- generated:begin source=bundles/*/bundle.toml -->
 | secret | bundle | where | written by | mode | rotate | notes |
 |---|---|---|---|---|---|---|
+| `aws_credentials` | aws | `~/.aws/` | aws configure sso / aws sso login | 0600 | docs/runbooks/rotate-aws-credentials.md | The AWS CLI's config, SSO token cache and any credentials file. awsx never opens a file under ~/.aws; it asks the AWS CLI for named, non-secret settings only. |
 | `gdoc_client` | gdoc | `~/.config/gdoc/client_secret.json` | human (downloaded from the GCP console) | 0600 |  | OAuth Desktop client. Not a bearer credential on its own; still never printed (`gdoc auth status` reports presence and mode). |
 | `gdoc_token` | gdoc | `~/.config/gdoc/token.json` | gdoc auth login | 0600 | docs/runbooks/rotate-google-oauth.md | Refresh + access token. |
 | `gh_token` | github | `~/.config/gh/hosts.yml` | gh auth login | 0600 | docs/runbooks/rotate-github-token.md | OAuth token / PAT stored by gh. The hub never reads or writes it; the guard denies agents reading it and `gh auth token`. |

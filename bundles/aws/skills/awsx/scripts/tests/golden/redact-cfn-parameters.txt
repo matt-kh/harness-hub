@@ -1,0 +1,33 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Stacks": [
+    {
+      "StackName": "example-app",
+      "StackStatus": "CREATE_COMPLETE",
+      "Parameters": [
+        {
+          "ParameterKey": "DbPassword",
+          "ParameterValue": "***REDACTED***"
+        },
+        {
+          "ParameterKey": "ApiToken",
+          "ParameterValue": "***REDACTED***"
+        },
+        {
+          "ParameterKey": "DbUrlParam",
+          "ParameterValue": "***REDACTED***",
+          "ResolvedValue": "***REDACTED***"
+        }
+      ],
+      "Outputs": [
+        {
+          "OutputKey": "Endpoint",
+          "OutputValue": "***REDACTED***"
+        }
+      ]
+    }
+  ]
+}
+# calls:

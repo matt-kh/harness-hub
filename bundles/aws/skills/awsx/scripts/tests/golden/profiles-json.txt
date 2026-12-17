@@ -1,0 +1,88 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "command": "profiles",
+  "default_profile": "",
+  "generated_at": "TIMESTAMP",
+  "profiles": [
+    {
+      "default": false,
+      "name": "example-dev",
+      "output": "json",
+      "prod": false,
+      "region": "eu-west-1",
+      "role_arn": "",
+      "source_profile": "",
+      "sso_account_id": "123456789012",
+      "sso_role_name": "AdministratorAccess",
+      "sso_start_url": "https://example.awsapps.com/start"
+    },
+    {
+      "default": false,
+      "name": "example-dev-ro",
+      "output": "",
+      "prod": false,
+      "region": "eu-west-1",
+      "role_arn": "",
+      "source_profile": "",
+      "sso_account_id": "123456789012",
+      "sso_role_name": "ReadOnlyAccess",
+      "sso_start_url": "https://example.awsapps.com/start"
+    },
+    {
+      "default": false,
+      "name": "example-prod",
+      "output": "json",
+      "prod": true,
+      "region": "us-east-1",
+      "role_arn": "",
+      "source_profile": "",
+      "sso_account_id": "111122223333",
+      "sso_role_name": "AdministratorAccess",
+      "sso_start_url": "https://example.awsapps.com/start"
+    },
+    {
+      "default": false,
+      "name": "example-assume",
+      "output": "",
+      "prod": false,
+      "region": "",
+      "role_arn": "arn:aws:iam::123456789012:role/example-reader",
+      "source_profile": "example-dev-ro",
+      "sso_account_id": "",
+      "sso_role_name": "",
+      "sso_start_url": ""
+    }
+  ]
+}
+# calls:
+aws configure list-profiles --no-cli-pager
+aws configure get region --profile example-dev --no-cli-pager
+aws configure get output --profile example-dev --no-cli-pager
+aws configure get sso_start_url --profile example-dev --no-cli-pager
+aws configure get sso_account_id --profile example-dev --no-cli-pager
+aws configure get sso_role_name --profile example-dev --no-cli-pager
+aws configure get role_arn --profile example-dev --no-cli-pager
+aws configure get source_profile --profile example-dev --no-cli-pager
+aws configure get region --profile example-dev-ro --no-cli-pager
+aws configure get output --profile example-dev-ro --no-cli-pager
+aws configure get sso_start_url --profile example-dev-ro --no-cli-pager
+aws configure get sso_account_id --profile example-dev-ro --no-cli-pager
+aws configure get sso_role_name --profile example-dev-ro --no-cli-pager
+aws configure get role_arn --profile example-dev-ro --no-cli-pager
+aws configure get source_profile --profile example-dev-ro --no-cli-pager
+aws configure get region --profile example-prod --no-cli-pager
+aws configure get output --profile example-prod --no-cli-pager
+aws configure get sso_start_url --profile example-prod --no-cli-pager
+aws configure get sso_account_id --profile example-prod --no-cli-pager
+aws configure get sso_role_name --profile example-prod --no-cli-pager
+aws configure get role_arn --profile example-prod --no-cli-pager
+aws configure get source_profile --profile example-prod --no-cli-pager
+aws configure get region --profile example-assume --no-cli-pager
+aws configure get output --profile example-assume --no-cli-pager
+aws configure get sso_start_url --profile example-assume --no-cli-pager
+aws configure get sso_account_id --profile example-assume --no-cli-pager
+aws configure get sso_role_name --profile example-assume --no-cli-pager
+aws configure get role_arn --profile example-assume --no-cli-pager
+aws configure get source_profile --profile example-assume --no-cli-pager

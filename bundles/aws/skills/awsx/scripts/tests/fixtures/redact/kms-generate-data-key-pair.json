@@ -1,0 +1,6 @@
+{
+    "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+    "KeyPairSpec": "RSA_2048",
+    "PrivateKeyPlaintext": "RklYVFVSRS1TRUNSRVQtMTA=",
+    "PublicKey": "cHVibGljLWtleS1pcy1maW5l"
+}

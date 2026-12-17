@@ -1,0 +1,17 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "app": {
+    "appId": "d1example",
+    "name": "example-web",
+    "environmentVariables": {
+      "API_KEY": "***REDACTED***",
+      "STAGE": "***REDACTED***"
+    },
+    "buildSpec": "***REDACTED***",
+    "basicAuthCredentials": "***REDACTED***",
+    "enableBasicAuth": "***REDACTED***"
+  }
+}
+# calls:

@@ -1,0 +1,11 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "name": "example-worker",
+  "latestRevision": {
+    "revision": 1,
+    "propertiesFileContent": "***REDACTED***"
+  }
+}
+# calls:

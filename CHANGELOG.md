@@ -300,6 +300,196 @@ prints every one between your applied version and the new one.
 
   `make lint-tools` installs the pinned tools into `.venv-lint`. See CONTRIBUTING "Python
   lint and types".
+- **`aws` bundle** (experimental, #123; the first per-provider cloud bundle). It ships the
+  stdlib `awsx` CLI and the `awsx` skill.
+  - `awsx whoami [--profile P] [--region R]` shows the identity, account alias, region and a
+    `profile=<p> account=<id> [PROD]` banner.
+  - `awsx profiles` lists the configured profiles and their non-secret settings.
+  - Every AWS CLI call goes through one allow-listed, time-bounded chokepoint. It refuses the
+    credential `configure get` keys and every mutating operation, and never opens a file
+    under `~/.aws`. A suite against a fake `aws` proves both.
+  - The bundle also brings the permission `Bash(awsx:*)`, doctor checks, manual steps
+    (install, SSO login, a read-only default profile), `docs/bundles/aws.md` and the
+    credential rotation runbook.
+  - `awsx redact [--text]` is a stdin → stdout filter. On JSON it runs the shared core
+    redactor plus an AWS layer that masks Secrets Manager `SecretString`/`SecretBinary`, SSM
+    `Value` (unless `Type` is `String`/`StringList`; a missing `Type` is masked), KMS
+    `Plaintext`/`PrivateKeyPlaintext`, EC2 `PasswordData` and `UserData`, CloudFormation
+    `ParameterValue`/`ResolvedValue`/`OutputValue`, the Lambda, ECS/Batch (also on EKS),
+    App Runner, CodeBuild (also exported) and Amplify environment variables, VPN
+    `PreSharedKey` and `CustomerGatewayConfiguration`, CloudFront origin `HeaderValue`, Cloud
+    Control `Properties`, MSK Connect worker and connector configuration, EventBridge
+    connection parameter values, Proton output values, IVS stream keys, IAM virtual MFA seeds
+    and a few bearer URLs, keeping keys and structure; then it masks token shapes (access key
+    ids `AKIA`/`ASIA`, JWTs, PEM keys, URL credentials, presigned-URL signatures) in every
+    string left. It fails closed: anything but a JSON object or an array of objects, or a
+    document it cannot handle (too deep, an odd shape), prints only `<N bytes redacted: …>`.
+    `--text` is the core free-text redactor for logs and is never accepted by the guard as a
+    secret gate.
+    `references/secrets.md` lists the credential-printing commands, the secret-value and
+    env-carrying reads and the secret-minting changes the guard section will quote.
+  - Guard section `27-aws` and the rule `27-aws.md` (first piece). A quote-aware walker reads
+    every `aws` call in command position, through wrappers (`env`, `sudo`, `command`,
+    `timeout`, `xargs`, `find -exec`, `watch`, `parallel`), `sh -c` / `bash -c` / `eval`
+    strings, `$( )`, heredocs fed to a shell and loops. Quoted text and data-only heredocs
+    (`awsx classify '…'`, `cat > notes.md <<EOF`) are not commands. Decisions:
+    - **Denied, even when the repository owns `infrastructure`:** the credential-printing
+      commands of `references/secrets.md` list (a), an `aws` call that names the AWS
+      credentials or config file or an ssh private key in its arguments, and the
+      secret-minting commands of list (d).
+    - **Denied:** the secret reads of list (b), unless each one's JSON output is piped
+      directly into bare `awsx redact`. `--query`, a non-JSON `--output`, a stage in between
+      or `awsx redact --text` keep the deny. Also denied: `aws configure set|import|add-model`
+      and `aws eks update-kubeconfig`.
+    - **Asked:** the env / parameter-carrying reads of list (c) unless piped the same way,
+      `aws sso login|logout`, `aws login|logout`, `aws configure sso|sso-session` and
+      `aws logs tail --follow`.
+    - **Fail closed:** a list (a)/(d) operation in a form the walker cannot read precisely is
+      denied too: a `$VAR`, `$( )` or brace service or operation, a `$`-command word (`$c`,
+      `${AWS:-aws}`), an interpreter or runner stage (`python3 -c`, `perl`, `node`, `awk`,
+      `.`/`source`, `make`, `docker`, `uv run`, `su`, `script`, `ssh`, …), a shell running a
+      script file or stdin (`echo '…' | bash`), `xargs`/`parallel` feeding the operation,
+      unbalanced quotes, more than 64 nested items or a walker failure. A list (b) read inside
+      such a stage is denied after the `repo_owns` line. `$'…'` is decoded, `{a,b}` is
+      expanded, `${…}` and `((…))` are no heredocs, and wrapper options with values
+      (`sudo -iu`, `--user`, `env --unset`, `timeout --signal`) are read.
+    - **The redactor gate is stricter:** only bare `awsx redact` (or `~/.local/bin/awsx`)
+      counts, not `./awsx` or another path; a secret read is denied with a stdout redirection,
+      with `--debug` unless stderr is discarded or piped into the redactor, or when the same
+      command defines an `awsx` function or alias, assigns `PATH`, `BASH_ENV` or `ENV`, or
+      sources a file. Long options also match their argparse abbreviations (`--quer`, `--deb`).
+    - **One human-approved change per command.** Every other `aws` call is a read or a change
+      (the skill's new `references/read-verbs.md`). Reads pass: `describe`, `list`, `get`,
+      `head`, `lookup`, `search`, `batch-get`, `scan`, `query`, `filter`, `select`,
+      `validate`, `estimate`, `simulate`, `preview`, `wait` operations, `help`, `s3 ls`, an
+      `s3 cp|sync` from S3 to a local path, `logs tail|start-query`, `ec2 … --dry-run`,
+      `aws s3 … --dryrun` and `--generate-cli-skeleton`; never `test-`, `check-`,
+      `detect-`. Exactly one change **asks** with
+      `profile=… region=… [PROD] [bulk: …]` in the reason (an unknown profile is production)
+      and is **denied** from a subagent. Two changes in one command, or one in a loop,
+      `xargs`, `parallel`, `rush`, `sem`, `watch`, `find -exec`, `fd -x`, a zsh `repeat` or
+      `{ }` loop body, a `DEBUG`/`ERR`/`RETURN` trap, `yes | sh`, a function or an alias
+      (also `alias -g`, or one defined inside `eval` text), are **denied**. Counted as a
+      change the guard cannot read: an `aws` call with a `$VAR` service or operation, a bare
+      `aws` word among an `aws` call's arguments, a `$`-command word in a command that names
+      `aws` (each one), code piped into a shell through a decoder or rewriter, or from
+      `aws` (`sed … | sh`, `base64 -d | sh`: one change per `aws` word upstream), and an `aws`
+      word, `amazon/aws-cli` image or SDK name (`boto3`, `@aws-sdk/`, `Aws::`) inside an
+      interpreter, `ssh` or `docker` string. Prefixes such as `aws-vault exec`, `op run`,
+      `doppler run`, `envchain`, `noglob` or `=aws` do not hide an `aws` call. Deployment
+      tools ask the same way, with their `--profile`, `--region` and `[bulk: --all]`:
+      `cdk|aws-cdk deploy|destroy|bootstrap|watch|import|rollback|gc`, `sam deploy|delete|sync`,
+      `copilot deploy|delete`, `eb deploy|terminate|create`, `serverless|sls deploy|remove`,
+      `cdktf deploy|destroy`, `chalice deploy|delete`, `amplify push|publish|delete`, `awscurl`
+      with a method other than GET (also through `npx`, `pnpm`, `yarn`, `uvx`, `pipx`), and
+      `curl --aws-sigv4`. Four read-named operations that send, create or start something ask
+      (`cognito-idp get-user-attribute-verification-code`, `cognito-identity get-id`,
+      `iot describe-endpoint`, `sagemaker get-scaling-configuration-recommendation`), and the
+      QuickSight embed-URL operations and `emr-serverless get-dashboard-for-job-run` join list
+      (a) (denied). The profile follows `AWS_PROFILE=` into `sh -c` and `eval`, is labelled
+      `(hook env)` when it comes from the hook's environment, and is `unknown` (production)
+      when the command sets `AWS_CONFIG_FILE`, access keys or `set -a`, or sources a file,
+      without `--profile`. Global options match any unique prefix (`--p`, `--q`). These rules
+      yield when the repository owns `infrastructure`.
+    - **The read fast path: plain reads run without a prompt.** A command whose every stage is
+      a plain `aws` read, `awsx` (any subcommand) or a stdin filter (`jq`, `head`, `tail`,
+      `grep`, `sort`, `uniq`, `wc`, `cut`, `tr`, `column` without file operands or file,
+      follow or program options; no `env`/`$ENV`/`import`/`include` in a `jq` filter) is
+      **allowed**, production and subagents included; secret and env-carrying reads piped
+      into bare `awsx redact` qualify. The plain word `aws`, with only `AWS_PROFILE=`,
+      `AWS_REGION=` and an empty `AWS_PAGER=` in front; no wrapper, path, `$`-word, `$( )`,
+      subshell, `&`, heredoc, loop or redirection other than `2>/dev/null` and `2>&1`; stages
+      chained with `;`, `&&`, `||` or pipes. Excluded (they pass to the provider's prompt as
+      before): `s3 cp|sync` and every `s3` command but `ls`, the operations whose CLI form
+      writes an outfile (an output payload of type blob in the AWS CLI 2.24 models, e.g.
+      `s3api get-object`), a positional argument that looks like a local path,
+      `logs start-query`, `--dry-run`/`--dryrun` readings, `history`, `configure` but
+      `list|list-profiles`, `--debug`, `--cli-auto-prompt`, `--no-verify-ssl`, `--ca-bundle`,
+      `--cli-input-*`, `file://` arguments, any `--endpoint-url`, the CLI customisations
+      `emr get|put|ssh|socks` and `gamelift get-game-session-log`, an unquoted glob, `{X..Y}`
+      sequence or control character in any word (the walker now treats such a word as
+      dynamic, which also makes a glob service, operation or command word unreadable), jq
+      filters naming `ENV` or a `$` before a blank, and a generated list of secret-bearing
+      reads (sensitive members in the AWS CLI models) unless piped as JSON into bare
+      `awsx redact` **and** on the redact-proven list `aws_redok`. The redactor masks by key
+      and shape, not by meaning, so piping alone proved nothing (358 of the 480 reads still
+      printed a sensitive field through it, among them VPN pre-shared keys). The dev-only
+      `bundles/aws/tools/redact-proof.py` builds each read's output from the models' secret
+      leaves (`tools/redact-leaves.txt`, generated), runs it through the redactor and grants
+      the fast path only when no secret leaf survives; identity data (names, e-mail
+      addresses, phone numbers, addresses) and public ids and keys may stay, by the reviewed
+      `tools/redact-nonsecret.txt`. 219 of 480 are proven; a secret-bearing read piped into
+      `awsx redact` but not proven **asks**, and the list fails closed (a new read is
+      unproven). The bundle suite runs the proof on every run, without the models. The allow is
+      emitted after every later section (`pending_allow`), so shell hygiene and supply chain,
+      and any ask of section 27, still win; it yields with the section. New config key
+      `aws.read_extra_re` (rendered to `guard.env` as `HARNESS_AWS_READ_EXTRA_RE`; the guard
+      reads it from `guard.env` only, never from the environment or a `.harness.toml`
+      override, and only from the default `guard.env` beside the guard, never a relocated
+      `HARNESS_GUARD_ENV`; the engine deny-lists it as a repo override): a POSIX ERE over the
+      whole `SERVICE OPERATION` that makes more operations reads; it never lifts the
+      credential, secret, config or session rules, never widens an operation named by a
+      changing verb (`create-*`, `delete-*`, `put-*`, `reboot-*`, `rb`, …), and is ignored whole
+      when it matches a canary change (`.*`, `ec2 .*`). New doctor check `aws-read-extra-re`
+      (compiles, not too broad). Secret lists widened from the AWS CLI models: denied
+      `ecr get-login`, `location describe-key`, `ivs get-stream-key|batch-get-stream-key`,
+      `ivs-realtime get-ingest-configuration`; redactor-gated `codepipeline
+      get-job-details|get-third-party-job-details`, `datazone get-connection --with-secret`,
+      `storagegateway describe-chap-credentials`, `cognito-idp describe-identity-provider`,
+      `mediapackage describe-channel|list-channels`, `amplify get-app|list-apps|get-branch|list-branches`;
+      env-carrying `lambda list-versions-by-function`, `ec2
+      get-launch-template-data|describe-spot-instance-requests|describe-spot-fleet-requests`;
+      always asked (fields awsx redact does not mask) `sagemaker
+      describe-model|describe-training-job|describe-processing-job|describe-transform-job`,
+      `glue get-job(s)`, `emr describe-cluster`, `elasticbeanstalk
+      describe-configuration-settings`, `mwaa get-environment`, `cloudfront-keyvaluestore
+      get-key|list-keys`. `permissions.toml` adds `Bash(aws sts get-caller-identity:*)`,
+      `Bash(aws configure list:*)`, `Bash(aws configure list-profiles:*)` and denies
+      `Bash(aws configure export-credentials:*)`.
+
+  - `awsx classify 'COMMAND' [--subagent] [--cwd DIR] [--json]` asks the installed guard
+    (`AWSX_GUARD_BASH`, else the rendered `guard-bash.sh` of claude, copilot or gemini) how
+    it would decide a command, without running it, and prints `decision: allow|ask|deny|pass`
+    with the reason; it holds no verb list of its own and writes no journal line. The
+    read-only `aws-triage` agent (execution model, function investigate) triages a failing
+    AWS resource and hands the remediation commands to the human. The skill gains read
+    recipes per service (`references/services.md`: EC2, S3, IAM, CloudWatch Logs and metrics,
+    ECS, EKS, RDS, Lambda, CloudFormation, CloudTrail, Cost Explorer with its per-call cost)
+    and how to propose a change. The dev-only `bundles/aws/tools/gen-read-lists.py`
+    regenerates the guard's secret-bearing and outfile read lists and the secret leaves from the AWS CLI models
+    (`--check` against section 27; the bundle suite runs it when `AWSX_BOTOCORE_DATA` is
+    set). The `platform-engineer` profile now includes `aws`; the docs page gains its
+    troubleshooting rows. The roadmap reserves `28-gcp` and `29-azure`.
+
+  **Migration:** new config keys `aws.prod_re` (default
+  `(^|[-_.])(prod|production)($|[-_.])`), `aws.default_profile` (default empty) and
+  `aws.redact_extra_re` (default empty), exported as `HARNESS_AWS_PROD_RE`,
+  `HARNESS_AWS_DEFAULT_PROFILE` and `HARNESS_AWS_REDACT_EXTRA_RE`. With the `aws` bundle
+  enabled, raw `aws` commands get the new guard decisions above. Pipe secret reads through
+  `awsx redact`, and hand credential, secret-minting and local-config commands to the human.
+  The pipe makes a secret-bearing read promptless only when the redactor is proven to mask it
+  (`aws_redok`); the others now ask even when piped: approve them, or select the fields you
+  need with `--query` and approve that.
+  Every AWS change (any `aws` operation that is not a read, a deployment tool's deploy or
+  delete, `awscurl -X POST`, `curl --aws-sigv4`, and an `aws` call, SDK use or code the guard
+  cannot read inside an interpreter, `ssh`, `docker` or a pipe into a shell) now asks, one
+  per command, and a subagent is denied; batch scripts that ran several changes in one
+  command or a loop must run them one command at a time (or move to IaC the repository
+  owns). A one-liner such as `python3 -c 'import boto3; …'` now asks: use the aws CLI for
+  reads. `aws.prod_re` also tags these asks with `[PROD]`.
+  Plain reads in the fast-path shape are now **allowed** by the guard instead of passing to
+  the provider's prompt: if you relied on that prompt to review AWS reads, note that a
+  subagent's plain reads run promptless too (IAM, a `ReadOnlyAccess` default profile, still
+  bounds them). New config key `aws.read_extra_re` (default empty: no extra reads): set only in
+  the user's harness config (rendered to guard.env); environment and repository values are
+  ignored, so an exported `HARNESS_AWS_READ_EXTRA_RE` has no effect, and so is a guard.env
+  that `HARNESS_GUARD_ENV` relocates. A regex matching a canary change (`.*`) is ignored whole,
+  and operations named by a changing verb are never widened: list exact read operations. Run
+  `harness apply` and `harness doctor` after editing it.
+  The `platform-engineer` profile now selects `aws`: an install built from that profile gets
+  the bundle (and its guard section) at its next `harness apply`; drop `aws` from your own
+  selection if you do not want it. Otherwise nothing changes for an install that does not
+  enable the `aws` bundle, and no existing default or guard decision of another bundle changes.
 
 ### Taxonomy
 
@@ -321,6 +511,52 @@ prints every one between your applied version and the new one.
   band `77` is reserved for it (ARCHITECTURE §3, [roadmap](docs/roadmap.md#product-track)),
   with no section in v1. `[owns] domains = ["product"]` is accepted now; it takes effect for
   the product skills once they land (no component yields by declaration yet).
+
+### Changed
+
+- **Guard: `human_decision` and `human_decision_defer` take an optional subagent note.** The
+  second argument replaces the default "a subagent never merges, approves or changes PR/MR,
+  issue or ticket state" text in the subagent deny reason, so a bundle can deny its own
+  human-approved actions (e.g. cloud changes) from a subagent with a message that fits them.
+  Existing callers pass no note and behave as before; the main thread still asks or defers. No
+  configuration or default decision changes.
+
+### Fixed
+
+- **Redactor: secret-looking keys keep only a real byte size, and STS key ids are masked.** The
+  shared core redactor (`bundles/core/lib/redact.py`, inlined into `k8s`, `obs`, `lx`, `supply`
+  and `awsx`) kept any value under a secret-looking key that merely started with `<` and ended
+  with `bytes>` (`"password": "<hunter2 bytes>"` stayed); it now keeps only an exact
+  `<N bytes>` size. Free text masks temporary `ASIA…` access key ids as well as `AKIA…`. No
+  configuration changes.
+
+- **Guard: literal text that a command only writes is no longer read as a command in sections
+  20 and 25** (#123). A note, issue comment or commit message that only mentions a credential
+  path (`~/.aws`, `~/.ssh`, `~/.config/jira` …) or a kubeconfig, Secret or cluster-mutation
+  command (`aws eks update-kubeconfig`, `kubectl config use-context` …) was denied when it was
+  written with `cat > f <<'EOF'`, `gh issue comment N -F - <<'EOF'` or `echo '…' >> f`.
+  - The engine builds `$flat_code` from `$flat` and sections 20 and 25 match on it. Exactly
+    two things are dropped: the body of a heredoc with a **quoted** delimiter (`<<'EOF'`,
+    `<<"EOF"`, `<<\EOF`), which bash neither expands nor joins, and the **single-quoted**
+    arguments of `echo` / `printf`.
+  - They are dropped only when every stage of the whole command is `cat`, `tee`, `echo`,
+    `printf` (not `-v`), `mkdir`, `cd`, `true`, or `git` / `gh` / `glab` with a built-in
+    subcommand and no global option (`-c`, `-C`, `--config`). There may be no `VAR=x` prefix,
+    wrapper or path command, and with git, gh or glab present no `tee` and no `>` other than
+    to `/dev/null`.
+  - Anything else keeps the whole command matched as before: `${`, `$(`, a backtick, `$'…'`,
+    an unquoted `( ) { }` or backslash, a `#` inside a word, a backslash-newline, `/dev/tcp`,
+    `/dev/udp`, an unbalanced quote or an unterminated heredoc. The command's own arguments
+    are never dropped (`cat ~/.aws/credentials <<'EOF'` still denies).
+  - Still denied or asked: unquoted-delimiter bodies (`cat >> f <<EOF`, since bash expands
+    `$NAME` there), double-quoted `echo "…"` text, and any command with another program in it
+    (`… && sort f`).
+  - Every deny and ask row that holds `<<`, `echo` or `printf` is also run against a guard with
+    `$flat_code` set to `$flat`, and the test fails if the real decision is weaker. The core
+    suite also re-runs these rows under mawk and the other awks it finds.
+
+  **Migration:** none needed. No configuration changes. The only decisions that change are
+  the commands described above, which used to deny or ask and now pass.
 
 ## [0.2.0] - 2026-12-04
 

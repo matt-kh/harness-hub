@@ -1,0 +1,13 @@
+{
+    "app": {
+        "appId": "d1example",
+        "name": "example-web",
+        "environmentVariables": {
+            "API_KEY": "FIXTURE-SECRET-32",
+            "STAGE": "FIXTURE-SECRET-33"
+        },
+        "buildSpec": "version: 1\nfrontend:\n  phases:\n    build:\n      commands:\n        - export NPM_TOKEN=FIXTURE-SECRET-34\n",
+        "basicAuthCredentials": "FIXTURE-SECRET-35",
+        "enableBasicAuth": true
+    }
+}

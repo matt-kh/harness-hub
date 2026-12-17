@@ -1,0 +1,11 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "TypeName": "AWS::Lambda::Function",
+  "ResourceDescription": {
+    "Identifier": "example-fn",
+    "Properties": "***REDACTED***"
+  }
+}
+# calls:

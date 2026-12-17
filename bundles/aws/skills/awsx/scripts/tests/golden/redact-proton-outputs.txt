@@ -1,0 +1,12 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "outputs": [
+    {
+      "key": "DbEndpoint",
+      "valueString": "***REDACTED***"
+    }
+  ]
+}
+# calls:

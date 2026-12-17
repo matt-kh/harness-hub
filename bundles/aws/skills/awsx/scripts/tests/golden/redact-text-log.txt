@@ -1,0 +1,7 @@
+# exit=0
+# stderr:
+# stdout:
+TIMESTAMP INFO connect password=***REDACTED*** host=db.example.com
+TIMESTAMP INFO Authorization: ***REDACTED*** path=/v1
+TIMESTAMP INFO request ok
+# calls:

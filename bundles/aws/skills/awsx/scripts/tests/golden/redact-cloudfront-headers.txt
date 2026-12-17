@@ -1,0 +1,27 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "ETag": "E2EXAMPLE",
+  "DistributionConfig": {
+    "Origins": {
+      "Quantity": 1,
+      "Items": [
+        {
+          "Id": "origin-1",
+          "DomainName": "origin.example.com",
+          "CustomHeaders": {
+            "Quantity": 1,
+            "Items": [
+              {
+                "HeaderName": "X-Origin-Verify",
+                "HeaderValue": "***REDACTED***"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
+# calls:

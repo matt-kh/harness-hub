@@ -1,0 +1,11 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Parameter": {
+    "Name": "/example/api/key",
+    "Value": "***REDACTED***",
+    "Version": 1
+  }
+}
+# calls:

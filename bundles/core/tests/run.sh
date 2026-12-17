@@ -35,8 +35,10 @@ fi
 
 # 1b. section 35 (an awk lexer) must run on every POSIX awk: rerun its rows with each other awk
 #     found on PATH (mawk, busybox awk, original-awk / nawk when not gawk) first on PATH as `awk`.
-#     None installed: nothing to run.
+#     None installed: nothing to run. The engine's flat_code (another awk matcher, read by
+#     sections 20 and 25) is checked the same way with its rows.
 sed -n '/^# ---- shell hygiene (35)/,/^# ---- end shell hygiene (35)/p' "$core/guard.d/tests.sh" > "$tmp/rows35.sh"
+sed -n '/^# ---- flat_code (20\/25)/,/^# ---- end flat_code (20\/25)/p' "$core/guard.d/tests.sh" >> "$tmp/rows35.sh"
 for alt in mawk "busybox awk" original-awk nawk; do
   a1=${alt%% *}
   command -v "$a1" >/dev/null 2>&1 || continue
@@ -50,7 +52,7 @@ for alt in mawk "busybox awk" original-awk nawk; do
     pass=0; fail=0; . "$1/guard/tests/lib.sh"; . "$2"
     rm -rf "$ghd" "$rpd" "$tjd"; echo "passed=$pass failed=$fail"; [ "$fail" -eq 0 ]' _ "$core" "$tmp/rows35.sh" \
     > "$tmp/rows35-$a1.log" 2>&1; rc=$?
-  ck "section 35 rows under $alt ($(tail -1 "$tmp/rows35-$a1.log"))" [ "$rc" = 0 ]
+  ck "section 35 and flat_code rows under $alt ($(tail -1 "$tmp/rows35-$a1.log"))" [ "$rc" = 0 ]
   [ "$rc" = 0 ] || grep -A1 '^FAIL' "$tmp/rows35-$a1.log" | head -20
 done
 
@@ -150,6 +152,10 @@ ck "redact.py warns once about an empty-matching extra regex" \
   [ "$(printf '{"a":"b","c":["d"]}' | rd 'x*' 2>&1 >/dev/null)" = 'redact: extra pattern matches the empty string; ignored' ]
 ck "redact.py never applies the extra regex to Secret byte sizes" \
   [ "$(printf '{"kind":"Secret","data":{"k":"aGVsbG8="},"note":"5 bytes"}' | rd 'bytes')" = '{"kind": "Secret", "data": {"k": "<5 bytes>"}, "note": "5 ***REDACTED***"}' ]
+ck "redact.py masks a secret key whose value only looks like a byte size" \
+  [ "$(printf '{"password":"<hunter2 bytes>","token":"<12 bytes>x","secret":"<12 bytes>"}' | rd)" = '{"password": "***REDACTED***", "token": "***REDACTED***", "secret": "<12 bytes>"}' ]
+ck "redact.py masks STS temporary (ASIA) and long-term (AKIA) key ids in text" \
+  [ "$(printf 'k1 ASIA%s k2 AKIA%s\n' ABCDEFGHIJKLMNOP ABCDEFGHIJKLMNOP | rd)" = 'k1 ***REDACTED*** k2 ***REDACTED***' ]
 ck "redact.py masks only the scheme-looking word when it is not a scheme (no bare Key)" \
   [ "$(printf 'ts INFO api_key=Key rotated ok\n' | rd)" = 'ts INFO api_key=***REDACTED*** rotated ok' ]
 printf 'x\n' | rd '(' > /dev/null 2> "$tmp/rd-bad.err"; rc=$?

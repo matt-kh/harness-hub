@@ -554,7 +554,10 @@ def repo_overrides_body(bundles: Sequence[M.Bundle]) -> str:
     deny = ", ".join(code(n) for n in T.REPO_OVERRIDE_DENY)
     return (table(["name", "default", "effect", "honoured by", "set from"], rows)
             + "\nPrecedence per name: environment > `.harness.toml` `[overrides]` > `guard.env` > default. "
-            "Never settable from `.harness.toml` (only from the developer's own environment): %s.\n" % deny)
+            "Never settable from `.harness.toml` (only from the developer's own environment): %s. "
+            "`HARNESS_AWS_READ_EXTRA_RE` widens what the guard allows, so it is read from the default `guard.env` "
+            "beside the guard only (the user's harness config, `aws.read_extra_re`); environment and repository "
+            "values are ignored, and so is a `guard.env` relocated by `HARNESS_GUARD_ENV`.\n" % deny)
 
 
 def repo_yields_body(bundles: Sequence[M.Bundle]) -> str:

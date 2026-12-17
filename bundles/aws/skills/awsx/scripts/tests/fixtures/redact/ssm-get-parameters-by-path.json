@@ -1,0 +1,29 @@
+{
+    "Parameters": [
+        {
+            "Name": "/example/region",
+            "Type": "String",
+            "Value": "eu-west-1",
+            "Version": 1
+        },
+        {
+            "Name": "/example/zones",
+            "Type": "StringList",
+            "Value": "eu-west-1a,eu-west-1b",
+            "Version": 2
+        },
+        {
+            "Name": "/example/token",
+            "Type": "SecureString",
+            "Value": "FIXTURE-SECRET-05",
+            "Version": 7
+        },
+        {
+            "Name": "/example/odd",
+            "Type": "SomeFutureType",
+            "Value": "FIXTURE-SECRET-06",
+            "Version": 1
+        }
+    ],
+    "InvalidParameters": []
+}

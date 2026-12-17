@@ -250,13 +250,15 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `kubernetes` | `k8s/guard.d/25-k8s-rules` | `k8s/skills/k8s` |
 | `workspace` | `gdoc/guard.d/80-gdoc` | `gdoc/skills/gdoc` |
 | `operations` | `obs/guard.d/32-obs` | `obs/skills/obs` |
-| `infrastructure` | `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `linux/skills/linux`, `provision/skills/provision` |
+| `infrastructure` | `aws/guard.d/27-aws`, `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `aws/skills/awsx`, `linux/skills/linux`, `provision/skills/provision` |
 | `security` | `supply-chain/guard.d/38-supply-chain` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps`, `supply-chain/skills/supply` |
 | `product` | — | `product/skills/plan-epic`, `product/skills/prioritise`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 | `strategy` | — | `strategy/skills/map-strategy` |
 
 | id | kind | domain | bundle |
 |---|---|---|---|
+| `aws/guard.d/27-aws` | guard | infrastructure | aws |
+| `aws/skills/awsx` | skill | infrastructure | aws |
 | `core/guard.d/30-git` | guard | scm | core |
 | `core/guard.d/35-shell-hygiene` | guard | base | core |
 | `gdoc/guard.d/80-gdoc` | guard | workspace | gdoc |
@@ -296,7 +298,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `ticket-workflow/skills/create-ticket` | skill | delivery | ticket-workflow |
 | `ticket-workflow/skills/work-ticket` | skill | delivery | ticket-workflow |
 
-Never yield, whatever the file says: `core/guard.d/20-credentials`, `core/permissions`, and the `# never-yields:` prelude rules of `core/guard.d/30-git`, `github/guard.d/60-github`, `k8s/guard.d/25-k8s-rules`, `linux/guard.d/83-linux-rules`, `obs/guard.d/32-obs`, `provision/guard.d/85-provision`, `supply-chain/guard.d/38-supply-chain` (marked `never` in the [hook policy](reference/hook-policy.md)). Agents yield by name, rules by text and permission lists by config ([taxonomy](reference/taxonomy.md)).
+Never yield, whatever the file says: `core/guard.d/20-credentials`, `core/permissions`, and the `# never-yields:` prelude rules of `aws/guard.d/27-aws`, `core/guard.d/30-git`, `github/guard.d/60-github`, `k8s/guard.d/25-k8s-rules`, `linux/guard.d/83-linux-rules`, `obs/guard.d/32-obs`, `provision/guard.d/85-provision`, `supply-chain/guard.d/38-supply-chain` (marked `never` in the [hook policy](reference/hook-policy.md)). Agents yield by name, rules by text and permission lists by config ([taxonomy](reference/taxonomy.md)).
 <!-- generated:end -->
 
 Override names and defaults: [hook policy → Repo overrides](reference/hook-policy.md#repo-overrides).

@@ -1,0 +1,10 @@
+{
+    "streamKeys": [
+        {
+            "arn": "example-stream-key-arn",
+            "channelArn": "example-channel-arn",
+            "value": "FIXTURE-SECRET-46"
+        }
+    ],
+    "errors": []
+}

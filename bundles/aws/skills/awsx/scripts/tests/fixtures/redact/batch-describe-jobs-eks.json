@@ -1,0 +1,23 @@
+{
+    "jobs": [
+        {
+            "jobName": "example-job",
+            "eksProperties": {
+                "podProperties": {
+                    "containers": [
+                        {
+                            "name": "main",
+                            "image": "example/app:1",
+                            "env": [
+                                {
+                                    "name": "API_TOKEN",
+                                    "value": "FIXTURE-SECRET-45"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

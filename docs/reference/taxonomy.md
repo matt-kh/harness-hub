@@ -149,7 +149,7 @@ A value exists only while a component uses it. To add one:
 | `kubernetes` | clusters, Helm, GitOps, IaC targeting them | 18 (k8s) |
 | `workspace` | docs, drive, sheets, mail | 15 (gdoc) |
 | `operations` | running systems: signals, incidents, reliability targets | 13 (obs) |
-| `infrastructure` | hosts, operating systems, provisioning, cloud accounts, containers, databases and IaC outside Kubernetes | 30 (linux, provision) |
+| `infrastructure` | hosts, operating systems, provisioning, cloud accounts, containers, databases and IaC outside Kubernetes | 44 (aws, linux, provision) |
 | `security` | security posture of code, dependencies, artefacts and credentials: supply chain, appsec, vulnerabilities | 15 (supply-chain) |
 | `product` | product requirements, roadmaps, prioritisation and release communication | 8 (product) |
 | `strategy` | turning a goal with a known start and end into options, phases, steps, risks and assumptions | 6 (strategy) |
@@ -158,20 +158,20 @@ A value exists only while a component uses it. To add one:
 
 | value | meaning | components using it |
 |---|---|---|
-| `govern` | constrains the agent and says what to do instead | 57 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
-| `client` | thin interface to one system | 17 (gdoc, jira, k8s, linux, obs, repo-bootstrap, stack, supply-chain, ticket-workflow) |
+| `govern` | constrains the agent and says what to do instead | 60 (aws, core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `client` | thin interface to one system | 19 (aws, gdoc, jira, k8s, linux, obs, repo-bootstrap, stack, supply-chain, ticket-workflow) |
 | `workflow` | multi-step governed procedure | 13 (lessons, product, provision, skill-router, strategy, supply-chain, ticket-workflow) |
-| `investigate` | diagnoses to a root cause, never applies the fix | 4 (k8s, linux, obs, supply-chain) |
+| `investigate` | diagnoses to a root cause, never applies the fix | 5 (aws, k8s, linux, obs, supply-chain) |
 | `plan` | designs; read-only | 5 (core, k8s, provision, strategy, supply-chain) |
 | `execute` | implements autonomously | 1 (core) |
 | `review` | assesses and reports | 4 (core, k8s, linux, supply-chain) |
-| `setup` | installs, verifies or configures once | 109 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `setup` | installs, verifies or configures once | 117 (aws, core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 
 ### posture
 
 | value | meaning | components using it |
 |---|---|---|
-| `read-only` | reads only | 91 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `read-only` | reads only | 99 (aws, core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 | `local` | edits the checkout and its own branches; other remote writes pass the guard | 7 (core, lessons, provision, supply-chain, ticket-workflow) |
 | `label-gated` | writes promptlessly only to agent-* artefacts; human ones ask | 14 (gdoc, jira, product, repo-bootstrap, stack, strategy, ticket-workflow) |
 
@@ -179,12 +179,12 @@ A value exists only while a component uses it. To add one:
 
 | value | meaning | components using it |
 |---|---|---|
-| `declaration` | returns early when the repository's .harness.toml owns its id or domain | 38 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
-| `name` | the provider shadows it with a repository component of the same name | 14 (core, k8s, linux, obs, provision, strategy, supply-chain) |
-| `text` | concatenated with the repository's instructions, which come last and win | 18 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
-| `config` | merged by the provider's permission system; a repository can add rules, never lift a deny | 16 (gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `declaration` | returns early when the repository's .harness.toml owns its id or domain | 40 (aws, core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `name` | the provider shadows it with a repository component of the same name | 15 (aws, core, k8s, linux, obs, provision, strategy, supply-chain) |
+| `text` | concatenated with the repository's instructions, which come last and win | 19 (aws, core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `config` | merged by the provider's permission system; a repository can add rules, never lift a deny | 17 (aws, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 | `never` | the developer's own credentials: no repository setting lifts it | 2 (core) |
-| `n/a` | no repository-level equivalent | 122 (core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
+| `n/a` | no repository-level equivalent | 131 (aws, core, gdoc, github, gitlab, jira, k8s, lessons, linux, obs, product, provision, repo-bootstrap, skill-router, stack, strategy, supply-chain, ticket-workflow) |
 
 ### Facets by kind
 

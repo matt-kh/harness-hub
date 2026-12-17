@@ -111,6 +111,84 @@ t deny  'grep token ~/.kube/config'
 t deny  'cp ~/.kube/config /tmp/kc'
 t deny  'aws eks update-kubeconfig --name eks-prod --region ap-southeast-1'
 t deny  'eksctl utils write-kubeconfig --cluster eks-prod'
+# literal text that the command only writes is not a command ($flat_code, engine.sh; the rows
+# are also checked against flat_code = $flat in lib.sh) …
+t pass  "cat > /tmp/notes.md <<'EOF'
+The guard denies aws eks update-kubeconfig and kubectl config use-context.
+EOF"
+t pass  "cat >> runbook.md <<'EOF'
+kubectl get secret db -o yaml, kubectl delete ns shop and helm uninstall shop need a human.
+EOF"
+t pass  "git commit -F - <<'EOF'
+k8s: explain why eksctl utils write-kubeconfig is denied
+EOF"
+t pass  $'tee notes.md <<-\'EOF\'\n\tkubectl config view --raw\n\tEOF'
+t pass  "echo 'run aws eks update-kubeconfig yourself' >> notes.md"
+t pass  "printf '%s\n' 'kubectl delete ns shop' >> notes.md"
+# … remaining false positives: unquoted-delimiter bodies and double-quoted echo text stay matched
+t deny  'cat >> notes.md <<EOF
+aws eks update-kubeconfig --name eks-prod
+EOF'
+t ask   'echo "kubectl delete ns shop" >> notes.md'
+# … while shells, interpreters, pipes and substitutions still see it as code
+t deny  'bash -c "aws eks update-kubeconfig --name eks-prod"'
+t deny  "sh <<'EOF'
+aws eks update-kubeconfig --name eks-prod
+EOF"
+t deny  "python3 <<'EOF'
+import os; os.system('aws eks update-kubeconfig --name eks-prod')
+EOF"
+t deny  "cat <<'EOF' | sh
+aws eks update-kubeconfig --name eks-prod
+EOF"
+t deny  "echo 'aws eks update-kubeconfig --name eks-prod' | xargs -I{} sh -c {}"
+t deny  "cat > f <<'EOF'
+aws eks update-kubeconfig --name eks-prod"                                      # unterminated: fail closed
+t deny  "cat > f <<'A'; bash <<'B'
+x
+A
+aws eks update-kubeconfig --name eks-prod
+B"                                                                              # two heredocs, one fed to bash
+t deny  "cat > f <<'EOF'
+x
+EOF
+aws eks update-kubeconfig --name eks-prod"                                      # code after the body
+t deny  "eval \"\$(cat <<'EOF'
+aws eks update-kubeconfig --name eks-prod
+EOF
+)\""
+t deny  "sh -c \"\$(cat <<'EOF'
+kubectl get secret db -o yaml
+EOF
+)\""
+t ask   "bash <<'EOF'
+kubectl delete ns shop
+EOF"
+t ask   "cat <<'EOF' | xargs kubectl
+delete ns shop
+EOF"
+# C1/C2 repros: parser mismatches and executors keep everything matched
+t deny  'echo ${x/<<EOF/}
+aws eks update-kubeconfig --name prod
+EOF/}'
+t ask   "echo \$(true)#'
+cat > /dev/null <<EOF
+'
+kubectl delete ns prod
+EOF"
+t deny  'cat <<EOF >/dev/null
+EOF\
+
+aws eks update-kubeconfig --name prod
+EOF'
+t ask   'cat <<EOF >/dev/null
+EOF\
+
+kubectl -n prod delete deploy api
+EOF'
+t ask   "printf -v c '%s' 'kubectl delete ns prod'; time \$c"
+t deny  "printf -v c '%s' 'aws eks update-kubeconfig --name prod'; trap \"\$c\" EXIT"
+t deny  "echo 'aws eks update-kubeconfig --name prod' > /tmp/x; read -r c < /tmp/x; nice \$c"
 # ---- other infra tools ------------------------------------------------------------
 t ask   'flux reconcile kustomization apps --with-source'
 t ask   'eksctl scale nodegroup --cluster eks-prod --name ng-1 --nodes 3'

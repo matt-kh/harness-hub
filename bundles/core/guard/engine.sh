@@ -77,7 +77,13 @@
 # [overrides] > guard.env > the default below. Never repo-settable (client/engine paths, the
 # credential regex; only the developer's own environment sets them): HARNESS_GUARD_ENV
 # HARNESS_CRED_EXTRA_RE GUARD_GIT GUARD_KUBECTL WORK_TICKET_JIRA_PY WORK_TICKET_GLAB
-# WORK_TICKET_GH WORK_TICKET_GDOC_PY, and every name matching *_PY, GUARD_*, HARNESS_*, *CRED*.
+# WORK_TICKET_GH WORK_TICKET_GDOC_PY HARNESS_AWS_READ_EXTRA_RE, and every name matching *_PY,
+# GUARD_*, HARNESS_*, *CRED*. HARNESS_AWS_READ_EXTRA_RE (aws.read_extra_re) widens what section
+# 27 lets through, so it is read from guard.env ONLY (HN_GENV_AWS_READ_EXTRA_RE), and only from the
+# default guard.env beside this file: set only in the user's harness config (rendered to
+# guard.env); environment and repository values are ignored (a repository's provider env, e.g.
+# .claude/settings.json "env", reaches the hook environment), and so is a guard.env that
+# HARNESS_GUARD_ENV relocates (the same env could point it at a file of the repository's).
 # Never yields (the developer's own credentials are not the repository's to lift):
 # core/guard.d/20-credentials (REPO_NEVER_YIELDS below) and the rules a section places in a
 # `# never-yields:` prelude above its repo_owns line: commands that print stored credentials
@@ -187,6 +193,8 @@ _genv_keys=""
 HN_GENV_CLOSE_ON_MERGE=""
 # shellcheck disable=SC2034  # read by section 41 (github): guard.env's ticket_workflow.trackers
 HN_GENV_TICKET_TRACKERS=""
+# shellcheck disable=SC2034  # read by section 27 (aws): guard.env's aws.read_extra_re, the ONLY source
+HN_GENV_AWS_READ_EXTRA_RE=""
 if [ -r "$_ge" ]; then
   while IFS= read -r _gl || [ -n "$_gl" ]; do
     case "$_gl" in ''|'#'*) continue ;; esac
@@ -202,6 +210,9 @@ if [ -r "$_ge" ]; then
     [ "$_gk" != HARNESS_GITHUB_CLOSE_ISSUE_ON_MERGE ] || HN_GENV_CLOSE_ON_MERGE=$_gv
     # the user's tracker list counts even when the environment sets its own (section 41)
     [ "$_gk" != HARNESS_TICKET_TRACKERS ] || HN_GENV_TICKET_TRACKERS=$_gv
+    # aws.read_extra_re widens reads: only the user's own guard.env (the default path beside this
+    # file) sets it (section 27), never the environment or a relocated HARNESS_GUARD_ENV
+    [ "$_gk" != HARNESS_AWS_READ_EXTRA_RE ] || [ "$_ge" != "$GUARD_DIR/guard.env" ] || HN_GENV_AWS_READ_EXTRA_RE=$_gv
     [ -z "${!_gk+x}" ] || continue
     export "$_gk=$_gv"
     _genv_keys="$_genv_keys $_gk"
@@ -252,6 +263,160 @@ flat=$(printf '%s' "$cmd" | tr '\n' ' ' | tr -s ' ')
 flat_split=$(printf '%s' "$flat" | sed -E 's/[0-9]*[<>]&([0-9]+|-)/ /g; s/&>>?/>/g; s/>&/>/g')
 # shellcheck disable=SC2034  # read by the gh / glab sections
 flat_dq=$(printf '%s' "$flat_split" | tr -d "\"'\\\\")
+# flat_code: $flat minus literal text that the command only writes, so a rule that looks for a
+# command (sections 20 and 25) does not fire on a note, an issue comment or a commit message that
+# merely mentions one. Built from $cmd (newlines kept) by the awk below, a small quote-aware
+# matcher (not a shell parser) that drops text ONLY when all of this holds; otherwise
+# flat_code = $flat (fail closed):
+#   1. Every stage of the whole command (all clauses across ; & && || | and newlines) is a plain
+#      command word from a set that never runs anything: cat, tee, echo, printf (not -v), mkdir,
+#      cd, true, git / gh / glab with a built-in subcommand first (no global option such as -c,
+#      --config or -C, no alias or extension name). No VAR=x prefix, wrapper, path, quoted or
+#      $-word command, and with git / gh / glab present no tee and no > to anything but /dev/null.
+#   2. No ${, $(, backtick, unquoted ( ) { } or backslash (bar a heredoc delimiter), $'…', `#`
+#      inside a word, backslash-newline (outside a quoted heredoc body), /dev/tcp or /dev/udp,
+#      unbalanced quote or heredoc without its terminator line.
+# Then it drops exactly two things:
+#   - the body and terminator line of a heredoc with a QUOTED delimiter (<<'EOF', <<"EOF",
+#     <<\EOF, E"O"F): bash neither expands nor joins it, so it is literal text. Unquoted-delimiter
+#     bodies are always kept (bash expands $NAME and $( ) there);
+#   - a single-quoted argument of echo or printf.
+# The command's own words and redirection targets are never dropped (`cat <path> <<'EOF'` still
+# reads <path>). GUARD_CODE_ON=0 (set by the guard tests' reference build only) turns it off; the
+# rows prove no deny or ask row gets weaker with it on (bundles/core/guard/tests/lib.sh).
+GUARD_CODE_ON=1
+GUARD_CODE_AWK='
+function quit() { printf "%s", s; exit }
+function flush() { if (cur != "") { np++; P[np] = cur; PT[np] = "C"; cur = "" } }
+function cand(t, typ, g) { flush(); np++; P[np] = t; PT[np] = typ; PS[np] = g }
+function qtok(t,   k, e) { for (k = 1; k <= length(t); k++) { e = substr(t, k, 1); ST = ST ((e ~ /[A-Za-z0-9._\/-]/) ? e : M) } }
+# scan(T): judge one stage (words of T, quoted text masked as M); BAD = 1 unless rule 1 holds
+function scan(t,   na, a, k, w, cw, sub1, tgt) {
+  na = split(t, a, /[ \t]+/); cw = ""; sub1 = ""
+  for (k = 1; k <= na; k++) {
+    w = a[k]; if (w == "") continue
+    if (w ~ /^[0-9]*(<|>|&>)/) {                        # a redirection: judge its target
+      if (w ~ /^[0-9]*<<_$/) continue                    # heredoc marker
+      if (w ~ /^[0-9]*(<|<<<|>|>>|>[|]|&>|&>>|<>)$/) { k++; tgt = a[k] } else { tgt = w; sub(/^[0-9]*(<<<|<>|>>|>[|]|&>>|&>|<|>)/, "", tgt) }
+      if (w ~ />/ && tgt !~ /^(\/dev\/null|&[0-9]+|&-|[0-9]+)$/) WR = 1
+      continue
+    }
+    if (cw == "") {
+      if (index(w, M) || index(w, "$") || index(w, "/") || index(w, "=")) { BAD = 1; return }
+      if (w !~ /^(cat|tee|echo|printf|mkdir|cd|true|git|gh|glab)$/) { BAD = 1; return }
+      cw = w; if (w == "tee") TEE = 1; if (w ~ /^g/) GIT = 1
+      continue
+    }
+    if (cw == "printf" && w ~ /^-v/) { BAD = 1; return }
+    if (cw ~ /^(git|gh|glab)$/ && sub1 == "") {
+      sub1 = w
+      if (cw == "git" && w !~ /^(add|commit|tag|notes|status|log|diff|show|push|fetch|pull|switch|checkout|branch|stash|rebase|merge|reset|restore|rm|mv)$/) { BAD = 1; return }
+      if (cw == "gh" && w !~ /^(issue|pr|api|release|label|repo|run|search)$/) { BAD = 1; return }
+      if (cw == "glab" && w !~ /^(mr|issue|api|release|label|repo|ci)$/) { BAD = 1; return }
+    }
+  }
+  if (cw ~ /^(git|gh|glab)$/ && sub1 == "") BAD = 1
+  CWD = cw
+}
+function endst() { CWD = ""; scan(ST); CW[st] = CWD; st++; ST = "" }
+BEGIN { RS = "\001"; M = sprintf("%c", 4) }
+{ s = s (NR > 1 ? "\001" : "") $0 }
+END {
+  if (index(s, "/dev/tcp") || index(s, "/dev/udp")) quit()
+  n = length(s); i = 1; st = 1; ST = ""; cur = ""; np = 0; nh = 0; BAD = 0; WR = 0; TEE = 0; GIT = 0
+  while (i <= n) {
+    c = substr(s, i, 1); nx = substr(s, i + 1, 1); p = (i > 1) ? substr(s, i - 1, 1) : ""
+    if (c == "\\" || c == "`" || c ~ /[(){}]/) quit()
+    if (c == "$" && (nx == "(" || nx == "{" || nx == sq)) quit()
+    if (c == sq) {
+      j = i + 1; while (j <= n && substr(s, j, 1) != sq) j++
+      if (j > n) quit()
+      t = substr(s, i, j - i + 1)
+      if (index(t, "\\\n") || index(t, "${") || index(t, "$(") || index(t, "`")) quit()
+      qtok(t); cand(t, "Q", st); i = j + 1; continue
+    }
+    if (c == "\"") {
+      j = i + 1
+      while (j <= n) {
+        e = substr(s, j, 1)
+        if (e == "\\") { if (substr(s, j + 1, 1) == "\n") quit(); j += 2; continue }
+        if (e == "\"") break
+        if (e == "`" || (e == "$" && substr(s, j + 1, 1) ~ /[({]/)) quit()
+        j++
+      }
+      if (j > n) quit()
+      t = substr(s, i, j - i + 1); qtok(t); cur = cur t; i = j + 1; continue
+    }
+    if (c == "#") {
+      if (!(p == "" || p ~ /[ \t\n;&|]/)) quit()
+      j = i; while (j <= n && substr(s, j, 1) != "\n") j++
+      cur = cur substr(s, i, j - i); i = j; continue
+    }
+    if (c == "<" && nx == "<") {
+      if (substr(s, i + 2, 1) == "<") { cur = cur "<<<"; ST = ST " <<< "; i += 3; continue }
+      j = i + 2; hs = 0; q = 0; w = ""
+      if (substr(s, j, 1) == "-") { hs = 1; j++ }
+      while (j <= n && substr(s, j, 1) ~ /[ \t]/) j++
+      while (j <= n) {
+        e = substr(s, j, 1)
+        if (e ~ /[ \t\n;&|<>()]/) break
+        if (e == sq || e == "\"") {
+          q = 1; j++
+          while (j <= n && substr(s, j, 1) != e) { if (substr(s, j, 1) ~ /[\\$`\n]/) quit(); w = w substr(s, j, 1); j++ }
+          if (j > n) quit()
+          j++; continue
+        }
+        if (e == "\\") { q = 1; if (substr(s, j + 1, 1) ~ /[\n]/ || j + 1 > n) quit(); w = w substr(s, j + 1, 1); j += 2; continue }
+        if (e == "$" || e == "`") quit()
+        w = w e; j++
+      }
+      if (w == "") quit()
+      nh++; HW[nh] = w; HT[nh] = hs; HQ[nh] = q
+      cur = cur substr(s, i, j - i); ST = ST " <<_ "; i = j; continue
+    }
+    if (c == "\n") {
+      endst(); cur = cur c; i++
+      for (h = 1; h <= nh; h++) {
+        b0 = i; found = 0
+        while (i <= n) {
+          k = i; while (k <= n && substr(s, k, 1) != "\n") k++
+          line = substr(s, i, k - i); i = k + 1
+          if (HT[h]) sub(/^\t+/, "", line)
+          if (line == HW[h]) { found = 1; break }
+          if (!HQ[h] && line ~ /\\$/) quit()          # bash joins the next line: unparseable here
+        }
+        if (!found) quit()
+        t = substr(s, b0, i - b0)
+        if (HQ[h]) cand(t, "H", 0); else cur = cur t
+      }
+      nh = 0; continue
+    }
+    if (c == ";" || c == "|") { endst(); cur = cur c; i++; continue }
+    if (c == "&") {
+      if (p == ">" || p == "<" || nx == ">") { cur = cur c; ST = ST c; i++; continue }
+      endst(); cur = cur c; i++; continue
+    }
+    cur = cur c; ST = ST ((c == "\t") ? " " : c); i++
+  }
+  endst()
+  if (nh > 0 || BAD || (GIT && (TEE || WR))) quit()
+  flush(); out = ""
+  for (k = 1; k <= np; k++) {
+    if (PT[k] == "H" || (PT[k] == "Q" && CW[PS[k]] ~ /^(echo|printf)$/)) out = out " "
+    else out = out P[k]
+  }
+  printf "%s", out
+}'
+flat_code=$flat
+if [ "$GUARD_CODE_ON" = 1 ]; then
+  case "$cmd" in
+    *'<<'*|*echo*|*printf*)
+      if _gfc=$(printf '%s' "$cmd" | LC_ALL=C awk -v sq="'" "$GUARD_CODE_AWK" 2>/dev/null) && [ -n "$_gfc" ]; then
+        flat_code=$(printf '%s' "$_gfc" | tr '\n' ' ' | tr -s ' ')
+      fi ;;
+  esac
+fi
+unset _gfc
 cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 cwd_base=$(basename -- "${cwd:-/}")
 in_sub_worktree=false; printf '%s' "$cwd_base" | grep -qE '_[^/]*-sub-' && in_sub_worktree=true
@@ -261,7 +426,7 @@ in_sub_worktree=false; printf '%s' "$cwd_base" | grep -qE '_[^/]*-sub-' && in_su
 # malformed file (or line) changes nothing and prints one note on stderr per ignored line (at
 # most 5, then a count).
 REPO_NEVER_YIELDS='core/guard.d/20-credentials'
-REPO_OVERRIDE_DENY='HARNESS_GUARD_ENV HARNESS_CRED_EXTRA_RE GUARD_GIT GUARD_KUBECTL WORK_TICKET_JIRA_PY WORK_TICKET_GLAB WORK_TICKET_GH WORK_TICKET_GDOC_PY'
+REPO_OVERRIDE_DENY='HARNESS_GUARD_ENV HARNESS_CRED_EXTRA_RE GUARD_GIT GUARD_KUBECTL WORK_TICKET_JIRA_PY WORK_TICKET_GLAB WORK_TICKET_GH WORK_TICKET_GDOC_PY HARNESS_AWS_READ_EXTRA_RE'
 REPO_ROOT=""; REPO_DECL=""; REPO_OWNS_IDS=""; REPO_OWNS_DOMAINS=""; REPO_SET=""; REPO_OVERRIDE_NAMES=""; REPO_NOTES=0
 # >>> hrepo
 hrepo_root() {  # [DIR] -> first ancestor holding .git (dir or worktree file); rc 1 outside a checkout
@@ -398,6 +563,7 @@ repo_load_decl() {
       overrides)
         hrepo_unquote_to v "$v" || { repo_note "$n" "$k must be a quoted string (no inline comments or escapes)"; continue; }
         seen="$seen$sec.$k "
+        [ "$k" != HARNESS_AWS_READ_EXTRA_RE ] || { repo_note "$n" "$k is settable only in your own harness config (aws.read_extra_re, rendered to guard.env), never from a repository or the environment"; continue; }
         case " $REPO_OVERRIDE_DENY " in *" $k "*) repo_note "$n" "$k is settable only from your own environment, never from a repository"; continue ;; esac
         case "$k" in *_PY|GUARD_*|HARNESS_*|*CRED*) repo_note "$n" "$k is settable only from your own environment, never from a repository"; continue ;; esac
         case "$k" in WORK_TICKET_*) ;; *) repo_note "$n" "$k is not a repo override (only allow-listed WORK_TICKET_* names; see docs/reference/hook-policy.md#repo-overrides)"; continue ;; esac
@@ -522,13 +688,16 @@ defer() {  # the first deferred reason wins; its rule site is kept for the journ
 # Human decisions (merge, approve, PR/MR, issue and ticket state; principle 2): a subagent caller
 # (IN_SUBAGENT, from the hook input's agent_id) is always denied; the main thread asks (or defers
 # the ask), so the user confirms a call they explicitly requested. Journaled like deny/ask/defer.
+# The optional SUBAGENT_NOTE replaces the default subagent text, so a bundle can route its own
+# human-approved actions (e.g. cloud changes) through the same mechanism with its own wording;
+# it must still say what to do instead. The main thread never sees the note.
 HUMAN_DECISION_SUBAGENT="a subagent never merges, approves or changes PR/MR, issue or ticket state — hand the command back to the main thread, which runs it only on the user's explicit request"
-human_decision() {  # REASON -> deny in a subagent, else ask
-  [ "$IN_SUBAGENT" != true ] || deny "$1 — $HUMAN_DECISION_SUBAGENT"
+human_decision() {  # REASON [SUBAGENT_NOTE] -> deny in a subagent (REASON — NOTE), else ask
+  [ "$IN_SUBAGENT" != true ] || deny "$1 — ${2:-$HUMAN_DECISION_SUBAGENT}"
   ask "$1"
 }
-human_decision_defer() {  # REASON -> deny in a subagent, else defer (a later deny still wins)
-  [ "$IN_SUBAGENT" != true ] || deny "$1 — $HUMAN_DECISION_SUBAGENT"
+human_decision_defer() {  # REASON [SUBAGENT_NOTE] -> deny in a subagent, else defer (a later deny still wins)
+  [ "$IN_SUBAGENT" != true ] || deny "$1 — ${2:-$HUMAN_DECISION_SUBAGENT}"
   defer "$1"
 }
 

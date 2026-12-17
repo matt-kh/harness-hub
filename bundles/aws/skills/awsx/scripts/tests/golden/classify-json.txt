@@ -1,0 +1,14 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "caller": "subagent",
+  "classified": "ask-me aws s3 rb s3://example-bucket",
+  "command": "classify",
+  "cwd": "SANDBOX/work",
+  "decision": "ask",
+  "guard": "HERE/guard-stub.sh",
+  "notes": "",
+  "reason": "stub: asks (subagent)"
+}
+# calls:

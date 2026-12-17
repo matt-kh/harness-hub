@@ -1,0 +1,12 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "Stacks": [
+    {
+      "StackName": "example-app",
+      "Description": "owned by team-blue, see ticket ***REDACTED***"
+    }
+  ]
+}
+# calls:

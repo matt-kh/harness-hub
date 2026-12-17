@@ -1,0 +1,7 @@
+{
+    "TypeName": "AWS::Lambda::Function",
+    "ResourceDescription": {
+        "Identifier": "example-fn",
+        "Properties": "{\"FunctionName\":\"example-fn\",\"Environment\":{\"Variables\":{\"DB_PASSWORD\":\"FIXTURE-SECRET-39\"}}}"
+    }
+}

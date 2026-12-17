@@ -1,0 +1,28 @@
+# exit=0
+# stderr:
+# stdout:
+{
+  "projects": [
+    {
+      "name": "example-build",
+      "environment": {
+        "type": "LINUX_CONTAINER",
+        "image": "aws/codebuild/standard:7.0",
+        "environmentVariables": [
+          {
+            "name": "NPM_TOKEN",
+            "value": "***REDACTED***",
+            "type": "PLAINTEXT"
+          },
+          {
+            "name": "DB",
+            "value": "***REDACTED***",
+            "type": "SECRETS_MANAGER"
+          }
+        ]
+      }
+    }
+  ],
+  "projectsNotFound": []
+}
+# calls:

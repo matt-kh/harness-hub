@@ -1,0 +1,1 @@
+PARAMETER	arn-omitted	text	2026-01-01	/example/db/password	SecureString	FIXTURE-SECRET-26	3

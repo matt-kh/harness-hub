@@ -1,0 +1,20 @@
+# exit=0
+# stderr:
+profile=example-dev-ro account=123456789012
+# stdout:
+# awsx whoami — example-dev-ro
+
+| field | value |
+|---|---|
+| profile_source | aws.default_profile |
+| account | 123456789012 |
+| account_aliases | example-dev |
+| arn | arn:aws:sts::123456789012:assumed-role/ExampleRole/dev@example.com |
+| user_id | AROAEXAMPLEID0000001:dev@example.com |
+| region | eu-west-1 |
+| configured_region | eu-west-1 |
+# calls:
+aws configure list-profiles --no-cli-pager
+aws sts get-caller-identity --profile example-dev-ro --no-cli-pager --output json
+aws iam list-account-aliases --profile example-dev-ro --no-cli-pager --output json
+aws configure get region --profile example-dev-ro --no-cli-pager

@@ -11,6 +11,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | posture | functions | stability | summary |
 |---|---|---|---|---|---|
+| [`aws`](bundles/aws.md#components) | infrastructure | read-only | govern, client, investigate, setup | experimental | AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command |
 | [`core`](bundles/core.md#components) | base | local | govern, plan, execute, review, setup | stable | Guard engine, credential and git rules, conventions, Plan / Auto / code-reviewer agents |
 | [`gdoc`](bundles/gdoc.md#components) | workspace | label-gated | govern, client, setup | beta | gdoc CLI for Google Docs / Drive / Sheets / Gmail with provenance-gated writes; drafts only, never sends |
 | [`github`](bundles/github.md#components) | scm | label-gated | govern, setup | stable | GitHub CLI, PR-based workflow, GitHub Issues as the tracker, gh governance rules |
@@ -35,6 +36,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | function | posture | model | yields | summary |
 |---|---|---|---|---|---|---|---|
+| `aws/skills/awsx` | guide | infrastructure | client | read-only | execute | declaration | Read-only AWS client via the `awsx` CLI and explicit-profile AWS CLI reads. |
 | `gdoc/skills/gdoc` | guide | workspace | client | label-gated | execute | declaration | Read, write and search the user's corporate Google Workspace ({{ google.domain }}) — Google Docs, Drive, Sheets and Gmail — with the `gdoc` CLI. |
 | `jira/skills/jira` | guide | tracker | client | label-gated | execute | declaration | Interact with the org's self-hosted Jira Server ({{ jira.url }}) — read/search/update tickets, sprints, versions, transitions, attachments, comments. |
 | `k8s/skills/k8s` | guide | kubernetes | client | read-only | execute | declaration | Read-only Kubernetes operator client for every context in the user's kubeconfig via the `k8s` CLI and explicit-context kubectl. |
@@ -63,6 +65,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | function | posture | model | yields | summary |
 |---|---|---|---|---|---|---|---|
+| `aws/agents/aws-triage` | guide | infrastructure | investigate | read-only | execute | name | Read-only AWS incident triage. |
 | `core/agents/Auto` | guide | base | execute | local | execute | name | Execution agent pinned to {{ core.model_policy.execute }} — the auto-mode counterpart to Plan. |
 | `core/agents/Plan` | guide | base | plan | read-only | plan | name | Software architect agent for designing implementation plans. |
 | `core/agents/code-reviewer` | sensor (inferential) | base | review | read-only | execute | name | Expert code review specialist. |
@@ -88,6 +91,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `skill-router/rules/05-routing` | guide | base | text | Choosing skills |
 | `k8s/rules/10-k8s` | guide | kubernetes | text | Kubernetes |
 | `lessons/rules/15-lessons` | guide | base | text | Lessons (lessons loop) |
+| `aws/rules/27-aws` | guide | infrastructure | text | AWS |
 | `obs/rules/32-obs` | guide | operations | text | Observability |
 | `core/rules/35-shell-hygiene` | guide | base | text | Shell hygiene |
 | `supply-chain/rules/38-supply-chain` | guide | security | text | Software supply chain |
@@ -113,6 +117,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | [`lessons/guard.d/15-lessons`](reference/hook-policy.md) | sensor | base | ask 1 | declaration | asks on harness lessons confirm\|retire\|propose (human decisions), however wrapped; every other harness lessons call passes |
 | [`core/guard.d/20-credentials`](reference/hook-policy.md) | sensor | base | deny 7 | never | denies credential file reads and secret env dumps before they run |
 | [`k8s/guard.d/25-k8s-rules`](reference/hook-policy.md) | sensor | kubernetes | deny 4 · ask 7 | declaration | kubeconfig, Secret data, cluster, release, GitOps and IaC mutations |
+| [`aws/guard.d/27-aws`](reference/hook-policy.md) | sensor | infrastructure | deny 12 · ask 9 · allow 1 | declaration | credential printing, credential files and secret minting denied (never yields), also when hidden in a form the walker cannot read; secret reads denied and env-carrying reads asked unless piped directly into bare awsx redact; a secret-bearing read piped into awsx redact asked unless the redactor is proven to mask it (aws_redok); configure set\|import\|add-model and eks update-kubeconfig denied; sso login\|logout, login, configure sso and logs tail --follow asked; every aws call not a read (references/read-verbs.md), deployment tools (cdk, sam, copilot, eb, serverless, cdktf, chalice, amplify, awscurl) and curl --aws-sigv4 asked with profile, region, [PROD] and bulk flags, denied from a subagent; unreadable aws calls (a $-word, a pipe rewriting code into a shell, an interpreter, ssh or docker string) counted as changes; two changes in one command or one in a loop, xargs, parallel, watch, find -exec, a trap, function or alias denied; a command made only of plain aws reads, awsx and stdin filters allowed (read fast path, emitted after every later section; never for a glob, {X..Y} or control-character word, --endpoint-url, --ca-bundle or a secret-bearing read outside awsx redact or not redact-proven; aws.read_extra_re widens reads, never changing verbs, ignored when too broad) |
 | [`core/guard.d/30-git`](reference/hook-policy.md) | sensor | scm | deny 1 · ask 6 · allow 1 | declaration | denies default-branch pushes; asks on force-push and destructive git |
 | [`obs/guard.d/32-obs`](reference/hook-policy.md) | sensor | operations | deny 2 · ask 4 | declaration | key files, literal API keys, raw backend requests, amtool/logcli/grafana-cli |
 | [`core/guard.d/35-shell-hygiene`](reference/hook-policy.md) | sensor | base | ask 1 | declaration | asks before a download is piped into an interpreter (also through groups, compound bodies and >( )), run through <( ), or run as the string of sh -c / eval or the program of python -c / perl -e |
@@ -145,6 +150,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | decisions | yields | note |
 |---|---|---|---|---|---|
+| `aws/permissions` | guide | infrastructure | deny 1 · allow 4 | config | awsx, aws sts get-caller-identity and aws configure list\|list-profiles allowed; aws configure export-credentials denied |
 | `core/permissions` | guide | base | deny 11 · ask 2 · allow 2 | never | denies reads of credential files in the provider's own permission system |
 | `gdoc/permissions` | guide | workspace | ask 1 · allow 12 | config | read commands allowed, writes left to the guard |
 | `github/permissions` | guide | scm | deny 1 · ask 73 · allow 34 | config | read-only gh commands allowed; token printing denied |
@@ -177,6 +183,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | posture | target |
 |---|---|---|---|
+| `aws/bin/awsx` | infrastructure | read-only | `skills/awsx/scripts/awsx.py` |
 | `gdoc/bin/gdoc` | workspace | label-gated | `skills/gdoc/scripts/gdoc.py` |
 | `jira/bin/jira` | tracker | label-gated | `skills/jira/scripts/jira.py` |
 | `k8s/bin/k8s` | kubernetes | read-only | `skills/k8s/scripts/k8s.py` |
@@ -201,6 +208,11 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | control | domain | title |
 |---|---|---|---|
+| [`aws/doctor/aws-cli`](bundles/aws.md#doctor-checks) | sensor | infrastructure | AWS CLI v2 on PATH |
+| [`aws/doctor/aws-identity`](bundles/aws.md#doctor-checks) | sensor | infrastructure | the default AWS profile is logged in (awsx whoami) |
+| [`aws/doctor/aws-prod-re`](bundles/aws.md#doctor-checks) | sensor | infrastructure | aws.prod_re compiles as a POSIX ERE (grep -E) |
+| [`aws/doctor/aws-read-extra-re`](bundles/aws.md#doctor-checks) | sensor | infrastructure | aws.read_extra_re compiles as a POSIX ERE (grep -E) and matches no canary change (else the guard ignores it whole) |
+| [`aws/doctor/awsx-cli`](bundles/aws.md#doctor-checks) | sensor | infrastructure | awsx CLI on PATH |
 | [`core/doctor/bash-version`](bundles/core.md#doctor-checks) | sensor | base | bash >= 4 on PATH |
 | [`core/doctor/guard-denies-credentials`](bundles/core.md#doctor-checks) | sensor | base | Guard denies reading a credential file |
 | [`core/doctor/guard-hook`](bundles/core.md#doctor-checks) | sensor | base | Guard hook rendered, non-empty, executable and parses |
@@ -275,6 +287,9 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 
 | id | domain | title |
 |---|---|---|
+| [`aws/steps/aws-cli-install`](bundles/aws.md#aws-cli-install) | infrastructure | Install the AWS CLI v2 |
+| [`aws/steps/aws-readonly-profile`](bundles/aws.md#aws-readonly-profile) | infrastructure | Make a read-only role the default profile |
+| [`aws/steps/aws-sso-login`](bundles/aws.md#aws-sso-login) | infrastructure | Configure an SSO profile and log in |
 | [`core/steps/bash4`](bundles/core.md#bash4) | base | Use bash >= 4 (macOS ships 3.2) |
 | [`core/steps/install-jq`](bundles/core.md#install-jq) | base | Install jq (the guard fails closed without it) |
 | [`core/steps/local-bin-path`](bundles/core.md#local-bin-path) | base | Put ~/.local/bin on your PATH |
@@ -337,7 +352,7 @@ Every bundle, component, provider and profile this hub ships, with its stable id
 | `profiles/github-dev` | base, scm, delivery | label-gated | core, github, ticket-workflow | claude | GitHub SCM + Issues, ticket workflow, Claude Code |
 | `profiles/gitlab-jira` | base, scm, tracker, delivery | label-gated | core, gitlab, jira, ticket-workflow | claude | GitLab MRs + Jira tickets, ticket workflow, Claude Code |
 | `profiles/minimal` | base | local | core | claude | core only, Claude Code |
-| `profiles/platform-engineer` | base, scm, tracker, delivery, kubernetes, workspace | label-gated | core, gitlab, github, jira, ticket-workflow, k8s, gdoc | claude, gemini | GitLab + GitHub + Jira + k8s + gdoc, Claude Code and Gemini CLI |
+| `profiles/platform-engineer` | base, scm, tracker, delivery, kubernetes, workspace, infrastructure | label-gated | core, gitlab, github, jira, ticket-workflow, k8s, gdoc, aws | claude, gemini | GitLab + GitHub + Jira + k8s + gdoc + aws, Claude Code and Gemini CLI |
 <!-- generated:end -->
 
 ## Posture by domain
@@ -354,7 +369,7 @@ Skills, agents, CLIs and MCP servers by domain and posture (the strongest effect
 | kubernetes | `k8s/agents/infra-architect`, `k8s/agents/k8s-auditor`, `k8s/agents/k8s-triage`, `k8s/bin/k8s`, `k8s/skills/k8s` | — | — |
 | workspace | — | — | `gdoc/bin/gdoc`, `gdoc/skills/gdoc` |
 | operations | `obs/agents/obs-triage`, `obs/bin/obs`, `obs/skills/obs` | — | — |
-| infrastructure | `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
+| infrastructure | `aws/agents/aws-triage`, `aws/bin/awsx`, `aws/skills/awsx`, `linux/agents/linux-auditor`, `linux/agents/linux-triage`, `linux/bin/lx`, `linux/skills/linux`, `provision/agents/provision-planner` | `provision/skills/provision` | — |
 | security | `supply-chain/agents/supply-architect`, `supply-chain/agents/supply-auditor`, `supply-chain/agents/supply-triage`, `supply-chain/bin/supply`, `supply-chain/skills/supply` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps` | — |
 | product | `product/skills/prioritise` | — | `product/skills/plan-epic`, `product/skills/write-prd`, `product/skills/write-release-notes` |
 | strategy | `strategy/agents/strategy-planner` | — | `strategy/skills/map-strategy` |

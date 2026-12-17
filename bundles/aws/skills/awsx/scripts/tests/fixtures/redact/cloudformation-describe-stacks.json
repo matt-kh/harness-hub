@@ -1,0 +1,29 @@
+{
+    "Stacks": [
+        {
+            "StackName": "example-app",
+            "StackStatus": "CREATE_COMPLETE",
+            "Parameters": [
+                {
+                    "ParameterKey": "DbPassword",
+                    "ParameterValue": "****"
+                },
+                {
+                    "ParameterKey": "ApiToken",
+                    "ParameterValue": "FIXTURE-SECRET-12"
+                },
+                {
+                    "ParameterKey": "DbUrlParam",
+                    "ParameterValue": "/example/db/url",
+                    "ResolvedValue": "FIXTURE-SECRET-15"
+                }
+            ],
+            "Outputs": [
+                {
+                    "OutputKey": "Endpoint",
+                    "OutputValue": "https://api.example.com"
+                }
+            ]
+        }
+    ]
+}

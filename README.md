@@ -5,7 +5,7 @@
 One governed harness for the AI coding agents your developers already use: the rules,
 skills, sub-agents, permission lists, MCP servers and command guard that make Claude Code,
 Gemini CLI, Copilot CLI, Codex and OpenCode work like a careful colleague on GitHub, GitLab,
-Jira, Kubernetes, Google Workspace and the software supply chain. Built for platform teams
+Jira, Kubernetes, AWS, Google Workspace and the software supply chain. Built for platform teams
 rolling out one baseline to many developers, and for the developer who wants that baseline on
 their own machine.
 
@@ -22,6 +22,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 <!-- generated:begin source=bundles/*/bundle.toml#readme -->
 | Bundle | Domain / posture | Stability | What agents get | One-time setup |
 |---|---|---|---|---|
+| [aws](docs/bundles/aws.md) | infrastructure / read-only | experimental | AWS client for agents (awsx CLI + skill): reads free, credential and secret output denied, every AWS change one human-approved command | [3 steps](docs/bundles/aws.md#manual-steps) |
 | [core](docs/bundles/core.md) | base / local | stable | Guard engine, credential and git rules, conventions, Plan / Auto / code-reviewer agents | [3 steps](docs/bundles/core.md#manual-steps) |
 | [gdoc](docs/bundles/gdoc.md) | workspace / label-gated | beta | gdoc CLI for Google Docs / Drive / Sheets / Gmail with provenance-gated writes; drafts only, never sends | [6 steps](docs/bundles/gdoc.md#manual-steps) |
 | [github](docs/bundles/github.md) | scm / label-gated | stable | GitHub CLI, PR-based workflow, GitHub Issues as the tracker, gh governance rules | [5 steps](docs/bundles/github.md#manual-steps) |
@@ -62,6 +63,13 @@ Pick the bundles you need; each one is a capability with its own docs page.
   each hands to the next, the gaps and the open questions) that a script has checked against
   what is installed; the first skill runs only after your yes. When the path itself is unclear
   it points at `/map-strategy` and names the `strategy` bundle.
+- Cloud accounts start with AWS (bundle `aws`): agents read freely, production included, with
+  an explicit profile and region; credentials never reach the transcript, and secret values
+  only through a redactor the guard trusts for the reads it is proven to mask;
+  every AWS change is one command a human approves (a subagent hands it back), and
+  `awsx classify` shows how the guard would decide a command without running it. The
+  `aws-triage` agent investigates incidents read-only. Google Cloud and Azure are planned as
+  their own bundles ([roadmap](docs/roadmap.md)).
 - When you know where you are and where you want to be but not how to get there, the
   experimental [`strategy`](docs/bundles/strategy.md) bundle has `/map-strategy` draft a
   strategy map: options with one recommended, now / next / later steps, assumptions and risks,
