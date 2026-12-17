@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Stub `git` for the strategy-facts suite: logs `git <argv>` to $STUB_LOG and answers only the two
+# reads the facts script may make. `rev-parse --show-toplevel` prints the first ancestor of $PWD
+# holding .git (exit 128 outside a checkout); `symbolic-ref --quiet --short
+# refs/remotes/origin/HEAD` prints $STUB_GIT_HEAD (default origin/main; `none` exits 1, as git does
+# when origin/HEAD is unset). Anything else exits 64 and shows up in the log.
+printf 'git %s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+case "$*" in
+  "rev-parse --show-toplevel")
+    d=$PWD
+    while [ -n "$d" ]; do
+      if [ -e "$d/.git" ]; then printf '%s\n' "$d"; exit 0; fi
+      d=${d%/*}
+    done
+    echo "fatal: not a git repository (or any of the parent directories): .git" >&2; exit 128 ;;
+  "symbolic-ref --quiet --short refs/remotes/origin/HEAD")
+    [ "${STUB_GIT_HEAD:-origin/main}" = none ] && exit 1
+    printf '%s\n' "${STUB_GIT_HEAD:-origin/main}" ;;
+  *) exit 64 ;;
+esac

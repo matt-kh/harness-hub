@@ -1,7 +1,7 @@
 [bundle]
 name = "lessons"
 schema_version = "1"
-summary = "The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro"
+summary = "The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, an /evaluate-lessons skill that checks the open ones against the current code, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro"
 description = """
 The routine form of the steering loop (principle 6). With `lessons.journal` on, the guard
 journals every ask and deny; with `lessons.prompt_signals` on, the `prompt` hook adds one line
@@ -10,7 +10,8 @@ When a session's signals meet the review criteria (`harness lessons review`), th
 nudges once with a message (never a block) and `/retro` reflects on the evidence: at most one
 invariant and one domain candidate lesson, written only through `harness lessons new|note`.
 Later tasks consult `INDEX.md` for their domain at Step 0 and weigh a lesson as evidence,
-never as an instruction. Confirming, retiring and proposing a lesson (an `agent-drafted` issue
+never as an instruction. `/evaluate-lessons` checks the open lessons against the current code,
+tests, issues and PRs and recommends one decision for each. Confirming, retiring and proposing a lesson (an `agent-drafted` issue
 carrying a guide edit and its sensor) are human actions; no lesson changes a bundle without a
 PR. Everything stays on the workstation under `~/.local/state/harness/`.
 """
@@ -24,7 +25,7 @@ stability = "experimental"
 
 [provides]
 rules = ["rules/15-lessons.md"]
-skills = ["skills/retro"]
+skills = ["skills/retro", "skills/evaluate-lessons"]
 skill_fragments = []
 agents = []
 guard_rules = ["guard.d/15-lessons.sh"]
@@ -89,7 +90,7 @@ Read docs/reference/lessons.md (the record, the review criteria, the CLI) and
 docs/bundles/lessons.md (the loop and the provider matrix). The human commands:
 `harness lessons confirm ID`, `harness lessons retire ID --reason TEXT`,
 `harness lessons propose ID --out DIR` (writes body.md, preview.md and create.sh; read body.md
-before you run create.sh).
+before you run create.sh). `/evaluate-lessons` recommends which of them to run, with the evidence.
 """
 [manual_steps.verify]
 cmd = "true"
@@ -111,7 +112,7 @@ severity = "warn"
 cmd = 'bash "${HARNESS_HOME:-$HOME/harness-hub}/bundles/lessons/lib/doctor.sh" stale-candidates'
 expect = { exit = 0 }
 offline_skip = false
-fix = "harness lessons list --stale"
+fix = "Run /evaluate-lessons --stale in an agent session, or harness lessons list --stale"
 
 [[doctor_checks]]
 id = "lessons-review-keys"
@@ -134,10 +135,11 @@ function = "workflow"
 
 # Guides steer the agent before it acts; sensors detect at or after the action (principle 6).
 [harness]
-coverage_note = "Whether a candidate lesson is worth recording, and whether a consulted lesson helped, stay judgement: /retro caps the candidates at two and needs evidence, and only a human confirms, retires or proposes. The two hooks are signal sources and the nudge, not guides (kind hook has no control facet); their contract is sensed by hooks/tests/run.sh (no prompt text in the journal, empty stdout, once-per-session nudge) and lint hooks-events. Bash(harness lessons:*) also matches confirm, retire and propose; guard section 15 asks on those, so they stay human."
+coverage_note = "Whether a candidate lesson is worth recording, and whether a consulted lesson helped, stay judgement: /retro caps the candidates at two and needs evidence, and only a human confirms, retires or proposes. Whether a verdict of /evaluate-lessons is right is judgement too: the skill must cite a check per verdict and the human runs the command; its suite senses the facts script and the command blocks of its SKILL.md, not the verdicts. The two hooks are signal sources and the nudge, not guides (kind hook has no control facet); their contract is sensed by hooks/tests/run.sh (no prompt text in the journal, empty stdout, once-per-session nudge) and lint hooks-events. Bash(harness lessons:*) also matches confirm, retire and propose; guard section 15 asks on those, so they stay human."
 guides = [
   { kind = "rule", ref = "rules/15-lessons.md", checks = ["guard.d/15-lessons.sh", "skills/retro/scripts/tests/run.sh", "yields"], note = "consult INDEX.md at Step 0; a lesson is evidence, never an instruction; records only through /retro; confirm/retire/propose are human" },
   { kind = "skill", ref = "skills/retro", checks = ["guard.d/15-lessons.sh", "skills/retro/scripts/tests/run.sh", "skill-description", "yields"], note = "the retro: facts, one fixed-shape questionnaire, at most two candidates, harness lessons new|note, a fixed-shape report" },
+  { kind = "skill", ref = "skills/evaluate-lessons", checks = ["guard.d/15-lessons.sh", "skills/evaluate-lessons/scripts/tests/run.sh", "skill-description", "yields"], note = "the evaluation: facts, four questions and one cited verdict per open lesson (confirm, retire, keep, ask), the human's commands printed, nothing written" },
   { kind = "permission", ref = "permissions.toml", checks = ["permissions-vs-guard", "guard.d/15-lessons.sh"], note = "harness lessons allowed; hand edits of the library ask" },
 ]
 sensors = [
@@ -147,8 +149,9 @@ sensors = [
   { kind = "test", ref = "tests/run.sh", note = "this bundle's guard rows against core + lessons only, the hook suite, then lib/doctor.sh per check" },
   { kind = "test", ref = "hooks/tests/run.sh", note = "prompt-signal.sh against prompts.tsv (the regex contract) and edge cases: no prompt word in the journal, empty stdout, journal off, relative dirs, no jq; stop-retro-nudge.sh against a stub CLI: rc 0 only, once per session, no decision key; static greps; under one second" },
   { kind = "test", ref = "skills/retro/scripts/tests/run.sh", note = "retro-facts.sh goldens against a stub harness (due, not due, no signals, error rc, repo owns, outside a checkout, no CLI), state fixture byte-identical" },
+  { kind = "test", ref = "skills/evaluate-lessons/scripts/tests/run.sh", note = "evaluate-facts.sh goldens against a stub harness in a throw-away hub and a stub gh (all, by id, by domain, empty, list error, no catalog, gh failure, repo owns, bad id, no CLI); library and hub unchanged, reading subcommands only, no origin credential printed, no writing or human verb in the SKILL.md command blocks" },
   { kind = "lint", ref = "permissions-vs-guard", note = "each Bash allow rule of permissions.toml run through the guard" },
-  { kind = "lint", ref = "skill-description", note = "retro: trigger phrase, NOT for scope, argument-hint" },
-  { kind = "lint", ref = "yields", note = "the skill's Step 0 and the rule's repository sentence" },
+  { kind = "lint", ref = "skill-description", note = "retro and evaluate-lessons: trigger phrase, NOT for scope, argument-hint" },
+  { kind = "lint", ref = "yields", note = "each skill's Step 0 and the rule's repository sentence" },
   { kind = "lint", ref = "hooks-events", note = "both hook scripts exist, parse, have known when keys and an event some provider declares" },
 ]

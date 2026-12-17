@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stub `gh` for the strategy-facts suite: logs `gh <argv>` to $STUB_LOG. `auth status` prints a
+# fake token line on stdout and stderr (the facts script must discard both) and exits
+# $STUB_GH_RC (default 0). Anything else, `auth token` included, exits 64 and shows up in the log.
+printf 'gh %s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+case "$*" in
+  "auth status")
+    echo "Logged in to example.com as u (token STUBTOKEN-gh-0000)"
+    echo "Token: STUBTOKEN-gh-0000" >&2
+    exit "${STUB_GH_RC:-0}" ;;
+  *) exit 64 ;;
+esac

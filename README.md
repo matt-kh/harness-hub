@@ -29,7 +29,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 | [gitlab](docs/bundles/gitlab.md) | scm / label-gated | stable | GitLab via glab: MR-based workflow, agent-label write gates, stacked-MR rules, Jira closing-keyword deny | [4 steps](docs/bundles/gitlab.md#manual-steps) |
 | [jira](docs/bundles/jira.md) | tracker / label-gated | stable | Jira Server client (jira CLI + skill), read-only jira-mcp server, Jira write governance in the guard | [3 steps](docs/bundles/jira.md#manual-steps) |
 | [k8s](docs/bundles/k8s.md) | kubernetes / read-only | stable | Read-only Kubernetes client (k8s CLI + skill), triage / audit / architect agents, kubeconfig and Secret guards | [4 steps](docs/bundles/k8s.md#manual-steps) |
-| [lessons](docs/bundles/lessons.md) | base / local | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro | [2 steps](docs/bundles/lessons.md#manual-steps) |
+| [lessons](docs/bundles/lessons.md) | base / local | experimental | The lessons loop: a /retro skill that turns a session's journal signals into at most two evidence-backed candidate lessons, an /evaluate-lessons skill that checks the open ones against the current code, a rule that has agents consult them, and hooks that record user corrections and nudge for a retro | [2 steps](docs/bundles/lessons.md#manual-steps) |
 | [linux](docs/bundles/linux.md) | infrastructure / read-only | experimental | Linux hosts over SSH aliases: read-only lx CLI, skill and triage / audit agents; guards on remote mutations, interactive sessions, tunnels, uploads, disabled host-key checking, copied private keys and local disk / network changes | [2 steps](docs/bundles/linux.md#manual-steps) |
 | [obs](docs/bundles/obs.md) | operations / read-only | experimental | Read-only observability client (obs CLI + skill) for SigNoz, Prometheus and Grafana, an obs-triage agent, and API-key and raw-backend guards | [2 steps](docs/bundles/obs.md#manual-steps) |
 | [product](docs/bundles/product.md) | product / label-gated | experimental | Product work for engineers: PRDs, epic breakdown and roadmap, prioritisation and release notes, drafted by the agent over jira, gh, glab and gdoc; humans decide | none |
@@ -37,6 +37,7 @@ Pick the bundles you need; each one is a capability with its own docs page.
 | [repo-bootstrap](docs/bundles/repo-bootstrap.md) | scm / label-gated | experimental | Bootstrap git repositories to a standard, locally and on GitHub or GitLab: a standard intake, architecture packs, and `repoboot` (questions, answer, plan, render, apply, check) | [1 step](docs/bundles/repo-bootstrap.md#manual-steps) |
 | [skill-router](docs/bundles/skill-router.md) | base / read-only | experimental | Routes a task to the installed skills: rule 05-routing has the agent run /route-task instead of improvising when no skill clearly fits, two fit or the task crosses domains; /route-task proposes a validated chain of skills, and the first runs only after the user's yes | none |
 | [stack](docs/bundles/stack.md) | scm / label-gated | experimental | Stacked MRs/PRs on free tiers: the `stk` CLI (plan, status, check, sync) keeps a chain of dependent parts retargeted, rebased and pushed | [3 steps](docs/bundles/stack.md#manual-steps) |
+| [strategy](docs/bundles/strategy.md) | strategy / label-gated | experimental | Turns a goal with a known start and end into a strategy map of options, phases, steps, risks and assumptions, drafted by the agent; the human chooses the option and decides priorities, dates and commitments | none |
 | [supply-chain](docs/bundles/supply-chain.md) | security / local | experimental | Software supply chain: pin what you add, install inside the project, never switch verification off (guard 38, the supply CLI, /pin-deps, /audit-deps and three read-only agents) | [2 steps](docs/bundles/supply-chain.md#manual-steps) |
 | [ticket-workflow](docs/bundles/ticket-workflow.md) | delivery / label-gated | beta | /work-ticket (ticket → governed MR/PR, stacked delivery) and /create-ticket (one drafted ticket or issue) | [1 step](docs/bundles/ticket-workflow.md#manual-steps) |
 <!-- generated:end -->
@@ -69,6 +70,12 @@ Pick the bundles you need; each one is a capability with its own docs page.
   `awsx classify` shows how the guard would decide a command without running it. The
   `aws-triage` agent investigates incidents read-only. Google Cloud and Azure are planned as
   their own bundles ([roadmap](docs/roadmap.md)).
+- When you know where you are and where you want to be but not how to get there, the
+  experimental [`strategy`](docs/bundles/strategy.md) bundle has `/map-strategy` draft a
+  strategy map: options with one recommended, now / next / later steps, assumptions and risks,
+  checked by a script and drawn as an offline `strategy.html` path map. You choose the option
+  and decide priorities and dates; the map is saved after your yes, and a PR/MR or an artifact
+  each wait for their own.
 - Every bundle pairs **guides**, which steer the agent before it acts (rules, skills,
   permissions, agent definitions), with **sensors**, which check at or after the action
   (guard sections, doctor checks, test rows, a code-review agent), after Martin Fowler's
@@ -204,7 +211,9 @@ Ten principles govern every change to the hub; each links to its document (check
   draft; nothing leaves the workstation ([lessons](docs/reference/lessons.md)). The
   experimental [`lessons`](docs/bundles/lessons.md) bundle closes the loop: an opt-in prompt
   hook records corrections (the class, never the text), a stop hook nudges once when a
-  session is due for review, and `/retro` writes at most two evidence-backed candidates.
+  session is due for review, `/retro` writes at most two evidence-backed candidates, and
+  `/evaluate-lessons` checks the open ones against the current code and recommends a decision
+  for each.
 - `harness plan` shows every path before `harness apply` writes; modified files are backed
   up; `harness uninstall` removes only the paths it recorded. Your text outside managed
   blocks is never touched.

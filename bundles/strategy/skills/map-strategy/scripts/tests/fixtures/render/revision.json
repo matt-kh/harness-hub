@@ -1,0 +1,40 @@
+{
+  "schema": "strategy_model",
+  "version": 1,
+  "slug": "invoice-export",
+  "goal": "Let finance export invoices as CSV",
+  "current_state": "Finance copies invoice totals by hand from the web view.",
+  "end_state": {
+    "summary": "Finance downloads a CSV of any month's invoices from the web view, and receives one by mail each month.",
+    "success_criteria": [
+      {"id": "SC1", "text": "A month's invoices download as one CSV", "measure": "finance confirms the export replaces the manual copy"},
+      {"id": "SC2", "text": "The monthly CSV arrives without a click", "measure": "finance receives the CSV on the first working day of the month"}
+    ]
+  },
+  "non_goals": ["PDF exports"],
+  "assumptions": [
+    {"id": "A1", "text": "The mail relay accepts attachments of a month's CSV", "confidence": "low", "test": "S3"}
+  ],
+  "options": [
+    {"id": "O1", "title": "CSV button in the web view", "summary": "Add an export button that streams CSV.", "trade_offs": {"pros": ["small change"], "cons": ["no scheduling"]}, "effort": "S", "risk": "low", "recommended": false},
+    {"id": "O2", "title": "Nightly export job", "summary": "Write a CSV to shared storage every night.", "trade_offs": {"pros": ["no clicks"], "cons": ["new job to run"]}, "effort": "M", "risk": "medium", "recommended": false},
+    {"id": "O3", "title": "Button plus monthly mail", "summary": "The export button, and a monthly job that mails the same CSV.", "trade_offs": {"pros": ["covers both needs", "one CSV writer"], "cons": ["a scheduled job"]}, "effort": "M", "risk": "medium", "recommended": true}
+  ],
+  "phases": [
+    {"id": "P1", "title": "Ship the export", "horizon": "now", "steps": [
+      {"id": "S1", "title": "Ticket the export", "deliverable": "an issue labelled agent-drafted", "exit_criteria": ["the issue states the CSV columns"], "next_skill": "create-ticket", "rationale": "The work has no ticket yet."},
+      {"id": "S2", "title": "Build the button", "deliverable": "a PR with the export button", "exit_criteria": ["finance downloads a test month"], "depends_on": ["S1"], "covers": ["SC1"], "next_skill": "work-ticket", "rationale": "The button is the shared CSV writer."}
+    ]},
+    {"id": "P2", "title": "Monthly mail", "horizon": "next", "steps": [
+      {"id": "S3", "title": "Spike: mail a test CSV", "deliverable": "a test mail with a month's CSV attached", "exit_criteria": ["the relay delivered the attachment"], "depends_on": ["S2"], "next_skill": "manual", "rationale": "A1 has low confidence."},
+      {"id": "S4", "title": "Schedule the monthly mail", "deliverable": "a PR with the monthly job", "exit_criteria": ["finance received a test month"], "depends_on": ["S3"], "covers": ["SC2"], "relies_on": ["A1"], "next_skill": "work-ticket", "rationale": "Delivers the scheduled half of the option."}
+    ]}
+  ],
+  "risks": [
+    {"id": "R1", "text": "The relay strips attachments", "likelihood": "low", "impact": "medium", "mitigation": "Fall back to a link to shared storage", "step": "S3"}
+  ],
+  "decisions": [
+    {"id": "D1", "question": "Which mailbox receives the monthly CSV?", "owner": "human", "options": ["the finance team list", "a named person"]}
+  ],
+  "sources": ["finance's request in the review of the first map"]
+}

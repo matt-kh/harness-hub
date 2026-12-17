@@ -60,6 +60,7 @@ FACETS: Dict[str, "OrderedDict[str, str]"] = {
         ("infrastructure", "hosts, operating systems, provisioning, cloud accounts, containers, databases and IaC outside Kubernetes"),
         ("security", "security posture of code, dependencies, artefacts and credentials: supply chain, appsec, vulnerabilities"),
         ("product", "product requirements, roadmaps, prioritisation and release communication"),
+        ("strategy", "turning a goal with a known start and end into options, phases, steps, risks and assumptions"),
     ]),
     "function": OrderedDict([
         ("govern", "constrains the agent and says what to do instead"),

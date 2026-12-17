@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Stub `harness` for the evaluate-facts suite: logs its argv to $STUB_LOG and answers
+# `lessons list|stats --json`, `lessons show ID` and `catalog --json`. Any other command exits 64
+# (a write the facts script must never make shows up in the log and fails the suite).
+printf '%s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+cli="${STUB_FIXTURES:?}/cli"
+case "${1:-} ${2:-}" in
+  'lessons list') case " $* " in *' --domain '*) cat "$cli/list-domain.json" ;; *) cat "$cli/${STUB_LIST:-list}.json" ;; esac
+                  exit "${STUB_LIST_RC:-0}" ;;
+  'lessons stats') [ "${STUB_READ_RC:-0}" = 0 ] || exit "$STUB_READ_RC"; cat "$cli/stats.json" ;;
+  'lessons show') [ "${STUB_READ_RC:-0}" = 0 ] || exit "$STUB_READ_RC"; cat "$XDG_STATE_HOME/harness/lessons/$3.md" ;;
+  'catalog --json') [ "${STUB_CATALOG_RC:-0}" = 0 ] || exit "$STUB_CATALOG_RC"; cat "$cli/catalog.json" ;;
+  *) exit 64 ;;
+esac

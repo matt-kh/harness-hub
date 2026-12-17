@@ -61,7 +61,7 @@ project = "PROJ"
 
 [owns]
 # Domains this repository's own harness covers: every hub component in them yields here.
-# Values: base, scm, tracker, delivery, kubernetes, workspace, operations, infrastructure, security, product (docs/reference/taxonomy.md).
+# Values: base, scm, tracker, delivery, kubernetes, workspace, operations, infrastructure, security, product, strategy (docs/reference/taxonomy.md).
 domains = ["delivery"]
 # Single components by id (`harness catalog`) when a whole domain is too much.
 components = ["core/guard.d/30-git"]
@@ -87,7 +87,7 @@ WORK_TICKET_LABELED_DECISION = "allow"
   argument that does not fit (a Jira key in a `github-issues` repository, `#N` in a `jira` one)
   stops the skill, and an unknown value stops it too instead of falling back to the host.
 - **`[owns] domains`** takes the taxonomy domains (`base`, `scm`, `tracker`, `delivery`,
-  `kubernetes`, `workspace`, `operations`, `infrastructure`, `security`, `product`; [taxonomy](reference/taxonomy.md)). Every hub component in an
+  `kubernetes`, `workspace`, `operations`, `infrastructure`, `security`, `product`, `strategy`; [taxonomy](reference/taxonomy.md)). Every hub component in an
   owned domain yields here.
 - **`[owns] components`** takes component ids as `harness catalog` prints them
   (`core/guard.d/30-git`, `ticket-workflow/skills/work-ticket`), for when a whole domain is
@@ -243,7 +243,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 
 | domain | guard sections that yield | skills that yield |
 |---|---|---|
-| `base` | `core/guard.d/35-shell-hygiene`, `lessons/guard.d/15-lessons` | `lessons/skills/retro`, `skill-router/skills/route-task` |
+| `base` | `core/guard.d/35-shell-hygiene`, `lessons/guard.d/15-lessons` | `lessons/skills/evaluate-lessons`, `lessons/skills/retro`, `skill-router/skills/route-task` |
 | `scm` | `core/guard.d/30-git`, `github/guard.d/60-github`, `gitlab/guard.d/50-gitlab`, `repo-bootstrap/guard.d/67-repo-bootstrap`, `stack/guard.d/65-stack` | `repo-bootstrap/skills/bootstrap-repo`, `stack/skills/stk` |
 | `tracker` | `github/guard.d/41-github-closing`, `gitlab/guard.d/40-gitlab-closing`, `jira/guard.d/70-jira` | `jira/skills/jira` |
 | `delivery` | `ticket-workflow/guard.d/75-ticket-workflow` | `ticket-workflow/skills/create-ticket`, `ticket-workflow/skills/work-ticket` |
@@ -253,6 +253,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `infrastructure` | `aws/guard.d/27-aws`, `linux/guard.d/83-linux-rules`, `provision/guard.d/85-provision` | `aws/skills/awsx`, `linux/skills/linux`, `provision/skills/provision` |
 | `security` | `supply-chain/guard.d/38-supply-chain` | `supply-chain/skills/audit-deps`, `supply-chain/skills/pin-deps`, `supply-chain/skills/supply` |
 | `product` | — | `product/skills/plan-epic`, `product/skills/prioritise`, `product/skills/write-prd`, `product/skills/write-release-notes` |
+| `strategy` | — | `strategy/skills/map-strategy` |
 
 | id | kind | domain | bundle |
 |---|---|---|---|
@@ -271,6 +272,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `k8s/guard.d/25-k8s-rules` | guard | kubernetes | k8s |
 | `k8s/skills/k8s` | skill | kubernetes | k8s |
 | `lessons/guard.d/15-lessons` | guard | base | lessons |
+| `lessons/skills/evaluate-lessons` | skill | base | lessons |
 | `lessons/skills/retro` | skill | base | lessons |
 | `linux/guard.d/83-linux-rules` | guard | infrastructure | linux |
 | `linux/skills/linux` | skill | infrastructure | linux |
@@ -287,6 +289,7 @@ Components that yield by declaration: listing a domain in `[owns] domains` cover
 | `skill-router/skills/route-task` | skill | base | skill-router |
 | `stack/guard.d/65-stack` | guard | scm | stack |
 | `stack/skills/stk` | skill | scm | stack |
+| `strategy/skills/map-strategy` | skill | strategy | strategy |
 | `supply-chain/guard.d/38-supply-chain` | guard | security | supply-chain |
 | `supply-chain/skills/audit-deps` | skill | security | supply-chain |
 | `supply-chain/skills/pin-deps` | skill | security | supply-chain |

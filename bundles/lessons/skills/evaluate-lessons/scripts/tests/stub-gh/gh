@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stub `gh`: logs its argv to $STUB_LOG, answers `issue list` and `pr list`, exits 64 otherwise.
+printf 'gh %s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+[ "${STUB_GH_RC:-0}" = 0 ] || exit "$STUB_GH_RC"
+case "${1:-} ${2:-}" in
+  'issue list') if [ -n "${STUB_GH_MANY:-}" ]; then jq -nc '[range(200) | {number: ., title: "t", state: "OPEN", labels: [], updatedAt: ""}]'
+                else cat "${STUB_FIXTURES:?}/gh/issue.json"; fi ;;
+  'pr list') cat "${STUB_FIXTURES:?}/gh/$1.json" ;;
+  *) exit 64 ;;
+esac

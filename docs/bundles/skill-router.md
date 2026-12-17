@@ -89,6 +89,7 @@ skill runs only after the user's yes. A facts script reads the harness read-only
 validates the model's route against those facts before it is shown.
 
 - **Depends on:** `core`
+- **Recommends:** `strategy`
 - **Stability:** experimental
 - **Domain / posture:** base / read-only
 

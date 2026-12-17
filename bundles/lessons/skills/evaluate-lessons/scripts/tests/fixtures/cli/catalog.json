@@ -1,0 +1,43 @@
+[
+  {
+    "id": "demo",
+    "kind": "bundle",
+    "bundle": "demo"
+  },
+  {
+    "id": "demo/rules/10-demo",
+    "kind": "rule",
+    "bundle": "demo",
+    "ref": "rules/10-demo.md"
+  },
+  {
+    "id": "demo/guard.d/10-demo",
+    "kind": "guard",
+    "bundle": "demo",
+    "ref": "guard.d/10-demo.sh"
+  },
+  {
+    "id": "demo/skills/demo",
+    "kind": "skill",
+    "bundle": "demo",
+    "ref": "skills/demo"
+  },
+  {
+    "id": "demo/doctor/demo-check",
+    "kind": "doctor",
+    "bundle": "demo",
+    "ref": "demo-check"
+  },
+  {
+    "id": "site/rules/20-site",
+    "kind": "rule",
+    "bundle": "site",
+    "ref": "rules/20-site.md"
+  },
+  {
+    "id": "demo/rules/50-topic",
+    "kind": "rule",
+    "bundle": "demo",
+    "ref": "rules/50-topic.md"
+  }
+]

@@ -1,0 +1,48 @@
+{
+  "schema": "strategy_model",
+  "version": 1,
+  "slug": "self-serve-onboarding",
+  "goal": "Cut the time a new team needs to deploy its first service",
+  "current_state": "New teams open a request and wait for the platform team to create the repository, pipeline and namespace by hand.\nThe steps live in a wiki page that is out of date.",
+  "end_state": {
+    "summary": "A new team creates a repository from a template and deploys a sample service without a platform-team ticket.",
+    "success_criteria": [
+      {"id": "SC1", "text": "A team deploys its first service without a ticket", "measure": "first-deploy requests to the platform team drop to zero for teams that used the template"},
+      {"id": "SC2", "text": "The onboarding steps are documented in one place", "measure": "the template's README covers every step; the wiki page redirects to it"},
+      {"id": "SC3", "text": "Template repositories pass the standard checks", "measure": "the repository standard check reports no drift on a fresh template repository"}
+    ]
+  },
+  "constraints": ["No new paid services", "The deploy path stays through the existing GitOps repository"],
+  "non_goals": ["Migrating existing services", "Multi-region deploys"],
+  "assumptions": [
+    {"id": "A1", "text": "Teams accept a fixed template for their first service", "confidence": "low", "test": "S1"},
+    {"id": "A2", "text": "The GitOps repository can take one directory per new team", "confidence": "medium", "test": null},
+    {"id": "A3", "text": "The repository bootstrap tool covers the template's files", "confidence": "high"}
+  ],
+  "options": [
+    {"id": "O1", "title": "Template plus bootstrap", "summary": "A template repository bootstrapped with the standard tool and a GitOps opt-in file.", "trade_offs": {"pros": ["reuses existing tools", "teams own their repository from day one"], "cons": ["one template for every stack"]}, "effort": "M", "risk": "medium", "recommended": true},
+    {"id": "O2", "title": "Self-service portal", "summary": "A web portal that creates the repository, pipeline and namespace.", "trade_offs": {"pros": ["guided flow"], "cons": ["a new service to run", "longer to build"]}, "effort": "XL", "risk": "high", "recommended": false},
+    {"id": "O3", "title": "Better wiki only", "summary": "Rewrite the wiki page and keep the manual steps.", "trade_offs": {"pros": ["no build work"], "cons": ["still needs the platform team"]}, "effort": "S", "risk": "low", "recommended": false}
+  ],
+  "phases": [
+    {"id": "P1", "title": "Prove the template", "horizon": "now", "steps": [
+      {"id": "S1", "title": "Spike: interview two new teams", "deliverable": "notes on what a first service needs", "exit_criteria": ["two teams interviewed", "A1 confirmed or rejected"], "relies_on": [], "next_skill": "manual", "rationale": "A1 has low confidence; everything after it relies on it."},
+      {"id": "S2", "title": "Write the PRD", "deliverable": "a PRD for the template and the opt-in file", "exit_criteria": ["the PRD lists the template's files"], "depends_on": ["S1"], "covers": ["SC2"], "relies_on": ["A1"], "next_skill": "write-prd", "rationale": "Turns the interview notes into requirements."}
+    ]},
+    {"id": "P2", "title": "Build and adopt", "horizon": "next", "steps": [
+      {"id": "S3", "title": "Plan the epic", "deliverable": "an epic with child issues", "exit_criteria": ["every PRD requirement has a child"], "depends_on": ["S2"], "next_skill": "plan-epic", "rationale": "Splits the build into reviewable pieces."},
+      {"id": "S4", "title": "Build the template", "deliverable": "a template repository and its GitOps opt-in", "exit_criteria": ["a fresh repository passes the standard check", "a sample service deploys"], "depends_on": ["S3"], "covers": ["SC3", "SC1"], "relies_on": ["A1", "A2"], "next_skill": "work-ticket", "rationale": "Implements the recommended option."},
+      {"id": "S5", "title": "Onboard a pilot team", "deliverable": "one team deployed through the template", "exit_criteria": ["the pilot team deployed without a ticket"], "depends_on": ["S4"], "horizon": "later", "covers": ["SC1"], "next_skill": "manual", "rationale": "Proves the end state with a real team."}
+    ]}
+  ],
+  "risks": [
+    {"id": "R1", "text": "Teams need stacks the template does not cover", "likelihood": "medium", "impact": "high", "mitigation": "Interview teams first and keep the template's stack list in the PRD", "step": "S1"},
+    {"id": "R2", "text": "GitOps review becomes a bottleneck", "likelihood": "low", "impact": "medium", "mitigation": "Pre-approve the opt-in file shape", "step": "S4"}
+  ],
+  "decisions": [
+    {"id": "D1", "question": "Which stack does the first template target?", "owner": "human", "options": ["Python service", "Node service"]},
+    {"id": "D2", "question": "Who owns the template after the pilot?", "owner": "human", "options": []}
+  ],
+  "sources": ["issue #42 (onboarding requests)", "the onboarding wiki page"],
+  "questions": ["Is the platform team available for the pilot?", "Thanks to @alice for the interview list; who joins the second interview?"]
+}

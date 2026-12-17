@@ -1,0 +1,23 @@
+{
+  "declaration": {
+    "root": "/home/u/src/plain",
+    "file": "/home/u/src/plain/.harness.toml",
+    "repo": {
+      "tracker": "github-issues"
+    },
+    "owns": {
+      "domains": [],
+      "components": []
+    },
+    "overrides": {},
+    "problems": []
+  },
+  "yielding": [],
+  "never": [
+    "core/guard.d/20-credentials",
+    "core/permissions"
+  ],
+  "collisions": [],
+  "overrides": [],
+  "warnings": []
+}

@@ -1,0 +1,5 @@
+[
+  {"id": "core/agents/code-reviewer", "kind": "agent", "bundle": "core", "ref": "agents/code-reviewer", "control": "guide", "domain": "base", "function": "review", "posture": "read-only", "model": "execute", "decisions": null, "yields": "name", "stability": "stable", "summary": "Expert code review specialist.", "note": ""},
+  {"id": "k8s/agents/k8s-triage", "kind": "agent", "bundle": "k8s", "ref": "agents/k8s-triage", "control": "guide", "domain": "kubernetes", "function": "triage", "posture": "read-only", "model": "execute", "decisions": null, "yields": "name", "stability": "stable", "summary": "Read-only Kubernetes incident triage.", "note": "inactive bundle: left out"},
+  {"id": "strategy/agents/strategy-planner", "kind": "agent", "bundle": "strategy", "ref": "agents/strategy-planner", "control": "guide", "domain": "strategy", "function": "plan", "posture": "read-only", "model": "plan", "decisions": null, "yields": "name", "stability": "experimental", "summary": "Design-only strategy planner.", "note": ""}
+]

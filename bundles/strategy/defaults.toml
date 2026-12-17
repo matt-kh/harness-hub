@@ -1,0 +1,5 @@
+# Defaults for bundle `strategy` (lowest layer; override in local/harness.toml).
+
+[strategy]
+dir = "~/.local/state/harness/strategy"
+max_options = 3

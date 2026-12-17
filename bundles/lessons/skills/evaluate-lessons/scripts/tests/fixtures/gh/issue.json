@@ -1,0 +1,14 @@
+[
+  {
+    "number": 7,
+    "title": "Fix the demo rule",
+    "state": "OPEN",
+    "labels": [
+      {
+        "name": "bug",
+        "color": "f00"
+      }
+    ],
+    "updatedAt": "2026-10-21T00:00:00Z"
+  }
+]

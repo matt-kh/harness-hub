@@ -312,6 +312,7 @@ class ClassifyTest(HubTestCase):
             "supply-chain/agents/supply-auditor": ("review", "read-only", "execute", "guide + sensor (inferential)"),
             "supply-chain/agents/supply-triage": ("investigate", "read-only", "execute", "guide"),
             "aws/agents/aws-triage": ("investigate", "read-only", "execute", "guide"),
+            "strategy/agents/strategy-planner": ("plan", "read-only", "plan", "guide"),
         })
 
     # ------------------------------------------------------------------ docs

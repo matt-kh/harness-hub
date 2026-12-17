@@ -1,0 +1,237 @@
+{
+  "assumptions": [],
+  "constraints": [],
+  "current_state": "Finance copies invoice totals by hand from the web view.",
+  "decisions": [],
+  "end_state": {
+    "success_criteria": [
+      {
+        "id": "SC1",
+        "measure": "checked by hand",
+        "text": "Criterion SC1 holds"
+      }
+    ],
+    "summary": "Finance downloads a CSV of any month's invoices from the web view."
+  },
+  "goal": "Let finance export invoices as CSV",
+  "layout": {
+    "critical_path": [
+      "S1",
+      "S2",
+      "S3",
+      "S4"
+    ],
+    "edges": [
+      {
+        "critical": false,
+        "from": "_goal",
+        "kind": "phase",
+        "to": "P1"
+      },
+      {
+        "critical": false,
+        "from": "P1",
+        "kind": "phase",
+        "to": "S1"
+      },
+      {
+        "critical": true,
+        "from": "S1",
+        "kind": "depends",
+        "to": "S2"
+      },
+      {
+        "critical": true,
+        "from": "S2",
+        "kind": "depends",
+        "to": "S3"
+      },
+      {
+        "critical": true,
+        "from": "S3",
+        "kind": "depends",
+        "to": "S4"
+      },
+      {
+        "critical": false,
+        "from": "S4",
+        "kind": "covers",
+        "to": "SC1"
+      }
+    ],
+    "height": 1,
+    "nodes": [
+      {
+        "id": "_goal",
+        "kind": "goal",
+        "layer": 0,
+        "order": 0,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "P1",
+        "kind": "phase",
+        "layer": 1,
+        "order": 0,
+        "x": 1,
+        "y": 0
+      },
+      {
+        "id": "S1",
+        "kind": "step",
+        "layer": 2,
+        "order": 0,
+        "x": 2,
+        "y": 0
+      },
+      {
+        "id": "S2",
+        "kind": "step",
+        "layer": 3,
+        "order": 0,
+        "x": 3,
+        "y": 0
+      },
+      {
+        "id": "S3",
+        "kind": "step",
+        "layer": 4,
+        "order": 0,
+        "x": 4,
+        "y": 0
+      },
+      {
+        "id": "S4",
+        "kind": "step",
+        "layer": 5,
+        "order": 0,
+        "x": 5,
+        "y": 0
+      },
+      {
+        "id": "SC1",
+        "kind": "criterion",
+        "layer": 6,
+        "order": 0,
+        "x": 6,
+        "y": 0
+      }
+    ],
+    "width": 7
+  },
+  "non_goals": [],
+  "options": [
+    {
+      "effort": "S",
+      "id": "O1",
+      "recommended": true,
+      "risk": "low",
+      "summary": "Add an export button that streams CSV.",
+      "title": "CSV button in the web view",
+      "trade_offs": {
+        "cons": [
+          "no scheduling"
+        ],
+        "pros": [
+          "small change"
+        ]
+      }
+    },
+    {
+      "effort": "M",
+      "id": "O2",
+      "recommended": false,
+      "risk": "medium",
+      "summary": "Write a CSV to shared storage every night.",
+      "title": "Nightly export job",
+      "trade_offs": {
+        "cons": [
+          "new job to run"
+        ],
+        "pros": [
+          "no clicks"
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "horizon": "now",
+      "id": "P1",
+      "steps": [
+        {
+          "covers": [],
+          "deliverable": "the S1 deliverable",
+          "depends_on": [],
+          "exit_criteria": [
+            "S1 done"
+          ],
+          "horizon": "now",
+          "id": "S1",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S1"
+        },
+        {
+          "covers": [],
+          "deliverable": "the S2 deliverable",
+          "depends_on": [
+            "S1"
+          ],
+          "exit_criteria": [
+            "S2 done"
+          ],
+          "horizon": "now",
+          "id": "S2",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S2"
+        },
+        {
+          "covers": [],
+          "deliverable": "the S3 deliverable",
+          "depends_on": [
+            "S2"
+          ],
+          "exit_criteria": [
+            "S3 done"
+          ],
+          "horizon": "now",
+          "id": "S3",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S3"
+        },
+        {
+          "covers": [
+            "SC1"
+          ],
+          "deliverable": "the S4 deliverable",
+          "depends_on": [
+            "S3"
+          ],
+          "exit_criteria": [
+            "S4 done"
+          ],
+          "horizon": "now",
+          "id": "S4",
+          "next_skill": "manual",
+          "rationale": "Part of the path.",
+          "relies_on": [],
+          "title": "Step S4"
+        }
+      ],
+      "title": "Phase P1"
+    }
+  ],
+  "questions": [],
+  "risks": [],
+  "schema": "strategy_model",
+  "slug": "layout-linear",
+  "sources": [],
+  "version": 1
+}

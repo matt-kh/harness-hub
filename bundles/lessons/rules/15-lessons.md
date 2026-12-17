@@ -13,5 +13,7 @@
   (the guard asks if you try), and never run a `create.sh` that `propose` wrote.
 - After a wrong or interrupted investigation, or when the user corrected you more than once,
   run `/retro` by hand.
+- To go through the library (which lessons are still true, fixed, duplicates or ready to confirm),
+  run `/evaluate-lessons`: it recommends one decision per lesson and writes nothing.
 
 A repository's own instructions for the same action replace this block.
