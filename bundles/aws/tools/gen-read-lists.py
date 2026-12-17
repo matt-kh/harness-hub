@@ -147,7 +147,7 @@ def _text_leaves(shapes: Shapes, name: str, path: str, plain: str, depth: int,
         _text_leaves(shapes, s["value"]["shape"], path + "{}", plain, depth + 1, seen, out)
 
 
-def secret_leaves(shapes: Shapes, root: str) -> List[str]:
+def redact_leaf_paths(shapes: Shapes, root: str) -> List[str]:
     """The text leaf paths at or below every secret hit of `root` (the walk of secret_hits, with
     `[]`/`{}` marking list elements and map values), kept-off hits (tags, the masked pending
     password) left out."""
@@ -205,7 +205,7 @@ def generate(data_dir: str) -> Tuple[List[str], List[Tuple[str, str]], List[str]
             if hits and not kept_off(hits):
                 sens.append("%s:%s" % (svc, name))
                 leaves.append("%s:%s" % (svc, name))
-                leaves.extend("%s:%s %s" % (svc, name, p) for p in secret_leaves(shapes, root))
+                leaves.extend("%s:%s %s" % (svc, name, p) for p in redact_leaf_paths(shapes, root))
             if outfile_payload(shapes, root):
                 outfile.append((svc, name))
     return sorted(sens), outfile, sorted(leaves)
