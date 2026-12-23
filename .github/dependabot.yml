@@ -28,8 +28,9 @@ updates:
       lint-tools:
         patterns: ["*"]
     ignore:
-      # mypy 2.x dropped the python 3.9 target, which the engine still supports
+      # mypy 1.20 requires python >= 3.10 and the lock must still resolve for the engine's
+      # 3.9 floor (tests/unit/test_lint_tools.py); lift this when the floor moves
       - dependency-name: mypy
-        versions: [">=2"]
+        versions: [">=1.20"]
     commit-message:
       prefix: ci
