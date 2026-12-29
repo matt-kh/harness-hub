@@ -108,6 +108,14 @@ GIT_AUTHOR_EMAIL="$EMAIL_BAD" git -C "$R" commit -q --no-verify --allow-empty -m
 out=$(cd "$R" && GATE_PRIVATE_DENYLIST="$PRIV" bash "$G" --ci --no-tree --range "HEAD~1..HEAD" 2>&1)
 has   "non-noreply author email flagged" '^commit:[0-9a-f]{7}:author-email: not a users\.noreply' "$out"
 hasnt "ci does not echo the address" 'corp-mail' "$out"
+BOT="support""@""github.com"     # Dependabot's Signed-off-by address: public, never a hit
+git -C "$R" commit -q --no-verify --allow-empty -m "bump x" -m "Signed-off-by: dependabot[bot] <$BOT>"
+out=$(cd "$R" && GATE_PRIVATE_DENYLIST="$PRIV" bash "$G" --ci --no-tree --range "HEAD~1..HEAD" 2>&1); rc=$?
+expect_rc "dependabot sign-off passes" 0 $rc "$out"
+git -C "$R" commit -q --no-verify --allow-empty -m "bump y" -m "Signed-off-by: someone <$EMAIL_BAD>"
+out=$(cd "$R" && GATE_PRIVATE_DENYLIST="$PRIV" bash "$G" --ci --no-tree --range "HEAD~1..HEAD" 2>&1); rc=$?
+expect_rc "other sign-off address still fails" 1 $rc "$out"
+has   "other sign-off address is a public email hit" '^commit:[0-9a-f]{7}:3: public:email' "$out"
 
 # ---- 7. commit-msg hook mode ---------------------------------------------------------------
 printf 'Add the %s adapter\n# Please enter the commit message\n' "$PRIV" >"$T/COMMIT_EDITMSG"
