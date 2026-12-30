@@ -87,7 +87,8 @@ pinned by hash in `tools/lint/requirements.txt`. CI's `lint` job, the pre-commit
   `make lint` skips it on older pythons; CI always runs it, with the online audits. A finding
   that is intended gets an inline `# zizmor: ignore[<rule>]` with the reason.
 - **mypy** checks the files listed in `mypy.ini` against python 3.9, with no baseline. The
-  pin stays below mypy 2, the first release that cannot target 3.9.
+  pin stays below mypy 1.20, the first release that needs python 3.10 to run, because the
+  lock must resolve for the engine's 3.9 floor.
   `tests/unit/test_lint_tools.py` keeps the pre-commit versions equal to
   `tools/lint/requirements.in`.
 

@@ -86,7 +86,7 @@ repos:
         name: ruff (ratchet on tools/lint/ruff-baseline.json)
         entry: python tools/lint/ruff_ratchet.py
         language: python
-        additional_dependencies: ["ruff==0.17.6"]
+        additional_dependencies: ["ruff==0.17.8"]
         files: (\.py$|^(ruff\.toml|mypy\.ini|tools/lint/ruff-baseline\.json)$)
         pass_filenames: false
         stages: [pre-commit]
