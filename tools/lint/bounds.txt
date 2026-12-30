@@ -1,0 +1,6 @@
+# Upper bounds for tools/lint/bump.sh, passed to uv as constraints (dev-only lint tools).
+# tests/unit/test_lint_tools.py checks that requirements.in stays below every bound here.
+#
+# mypy 1.20 needs python >= 3.10 to run, and the lock must resolve for the engine's 3.9
+# floor; lift this when the floor moves.
+mypy<1.20

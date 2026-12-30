@@ -1,0 +1,183 @@
+name: lint-tools-bump
+
+# Weekly: bump the dev-only Python lint tools (ruff, mypy, zizmor) with tools/lint/bump.sh,
+# which keeps the lock on the python 3.9 floor and the pre-commit pins in step, something
+# Dependabot cannot do (#182). When a bump is due, the job pushes the bot-owned
+# `lint-tools-bump` branch and opens or comments on one tracking issue, "Lint tool bump ready",
+# with a link that opens the PR. A maintainer opens the PR: Actions may not open PRs in this
+# repository, and a PR opened with the workflow token would not start CI. The branch is never
+# overwritten once it carries someone's commits (a baseline update, a mypy fix). When nothing
+# is due, the job closes the tracking issue; a failed run comments on it.
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-tools-bump
+  cancel-in-progress: false
+
+env:
+  BRANCH: lint-tools-bump
+  ISSUE_TITLE: Lint tool bump ready
+  BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # push the lint-tools-bump branch
+      issues: write    # open, comment on or close the tracking issue
+      actions: write   # dispatch ci.yml on the branch when its PR is already open
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          require-checksums: "true"
+          enable-cache: "false"
+
+      - name: Bump the lint tools
+        id: bump
+        run: |
+          tools/lint/bump.sh >"$RUNNER_TEMP/bumps.txt"
+          cat "$RUNNER_TEMP/bumps.txt"
+          if [ -s "$RUNNER_TEMP/bumps.txt" ]; then due=1; else due=0; fi
+          echo "due=$due" >>"$GITHUB_OUTPUT"
+
+      - name: Check the pins
+        if: steps.bump.outputs.due == '1'
+        run: python3 -m unittest discover -s tests/unit -p test_lint_tools.py
+
+      - name: Push the branch and report on the tracking issue
+        if: steps.bump.outputs.due == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          BASE: ${{ github.event.repository.default_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          files="tools/lint/requirements.in tools/lint/requirements.txt .pre-commit-config.yaml"
+          summary=$(awk 'NR > 1 { printf ", " } { printf "%s", $0 }' "$RUNNER_TEMP/bumps.txt")
+
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "$BOT_EMAIL"
+          git switch -c "$BRANCH"
+          # shellcheck disable=SC2086  # $files is a fixed list of paths without spaces
+          git add $files
+          git commit -q -m "ci: bump lint tools ($summary)" -m "Made by tools/lint/bump.sh in the lint-tools-bump workflow: $RUN_URL"
+
+          # state: pushed (branch updated), same (it already carries these pins) or manual
+          # (it carries someone's commits, so it is left alone)
+          state=pushed
+          if git fetch -q origin "refs/heads/$BRANCH" 2>/dev/null; then
+            # shellcheck disable=SC2086
+            if git diff --quiet FETCH_HEAD HEAD -- $files; then
+              state=same
+            else
+              others=$(gh api "repos/$REPO/compare/$BASE...$BRANCH" \
+                         --jq "[.commits[].commit.author.email | select(. != \"$BOT_EMAIL\")] | length")
+              if [ "$others" != 0 ]; then state=manual; fi
+            fi
+          fi
+          if [ "$state" = pushed ]; then
+            git push -q --force origin "HEAD:refs/heads/$BRANCH"
+          fi
+
+          # Only a same-repository PR from the branch counts (a fork may use the same name).
+          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number,isCrossRepository \
+                 --jq 'map(select(.isCrossRepository | not)) | .[0].number // empty')
+          # A push made with the workflow token starts no CI on an open PR: dispatch ci.yml so the
+          # required checks land on the new head commit.
+          if [ "$state" = pushed ] && [ -n "$pr" ]; then
+            gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
+          fi
+
+          n=$(gh issue list -R "$REPO" --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title \
+                --jq "map(select(.title == \"$ISSUE_TITLE\")) | .[0].number // empty")
+          created=0
+          if [ -z "$n" ]; then
+            printf 'Tracking issue for the weekly lint-tool bump (.github/workflows/lint-tools-bump.yml). The workflow comments here when a bump is ready and closes this issue once nothing is due.\n' >"$RUNNER_TEMP/issue.md"
+            url=$(gh issue create -R "$REPO" -t "$ISSUE_TITLE" -F "$RUNNER_TEMP/issue.md")
+            n=${url##*/}
+            created=1
+          fi
+          # Already reported and nothing changed: stay quiet.
+          if [ "$state" = same ] && [ "$created" = 0 ]; then
+            echo "::notice::$BRANCH already carries $summary and issue #$n reports it"
+            exit 0
+          fi
+
+          pr_title="ci: bump lint tools ($summary)"
+          printf 'Issue: #%s\n\nWeekly lint-tool bump made by tools/lint/bump.sh: %s. The lock stays on the python 3.9 floor and the pre-commit pins match requirements.in.\n\nRun: %s\n' \
+            "$n" "$summary" "$RUN_URL" >"$RUNNER_TEMP/pr-body.md"
+          enc_title=$(jq -rn --arg s "$pr_title" '$s | @uri')
+          enc_body=$(jq -rn --rawfile s "$RUNNER_TEMP/pr-body.md" '$s | @uri')
+          compare="$SERVER/$REPO/compare/$BASE...$BRANCH?expand=1&title=$enc_title&body=$enc_body"
+
+          {
+            if [ "$state" = manual ]; then
+              echo "A newer lint-tool bump is due, but \`$BRANCH\` carries commits by people, so it was left as is:"
+            else
+              echo "The weekly lint-tool bump is on \`$BRANCH\`:"
+            fi
+            echo
+            sed 's/^/- /' "$RUNNER_TEMP/bumps.txt"
+            echo
+            if [ "$state" = manual ]; then
+              echo "Merge or close ${pr:+PR #$pr }and delete the branch; the next run then pushes the newer bump."
+            elif [ -n "$pr" ] && [ "$state" = pushed ]; then
+              echo "PR #$pr was refreshed, and ci was dispatched on its new head commit."
+            elif [ -n "$pr" ]; then
+              echo "PR #$pr carries it."
+            else
+              echo "[Open the pull request]($compare). The title and description are filled in."
+              echo "Open it yourself: a PR you open starts CI as usual, and one opened by this workflow would not."
+            fi
+            echo
+            echo "Run: $RUN_URL"
+          } >"$RUNNER_TEMP/comment.md"
+          gh issue comment "$n" -R "$REPO" -F "$RUNNER_TEMP/comment.md"
+
+      - name: Close the tracking issue when nothing is due
+        if: steps.bump.outputs.due == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          n=$(gh issue list -R "$REPO" --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title \
+                --jq "map(select(.title == \"$ISSUE_TITLE\")) | .[0].number // empty")
+          if [ -n "$n" ]; then
+            gh issue close "$n" -R "$REPO" --reason completed --comment "The lint tools are current; nothing is due. Run: $RUN_URL"
+          fi
+
+      - name: Report a failed run on the tracking issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          n=$(gh issue list -R "$REPO" --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title \
+                --jq "map(select(.title == \"$ISSUE_TITLE\")) | .[0].number // empty")
+          msg="The weekly lint-tool bump failed: $RUN_URL. The step log says what to do. A tool that dropped python 3.9 needs a bound in tools/lint/bounds.txt; a lock that would move backwards waits for the next run."
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "$REPO" --body "$msg"
+          else
+            gh issue create -R "$REPO" -t "$ISSUE_TITLE" --body "$msg"
+          fi
