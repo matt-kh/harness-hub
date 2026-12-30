@@ -79,8 +79,11 @@ github-issues). "KEY" means the Jira key or `#N`; "MR" means PR on GitHub.
    delivery: pushed by the main thread from the main checkout, one MR each. Jira sub-tickets
    only via Step 3b (L/XL, after the label gate, `agent-created`+`agent-worked`, Issue split
    from the parent, only where the project grants create + link).
-6. **Deterministic checks live in CI.** Run locally only what CI does not run; never edit
-   `.gitlab-ci.yml` (or `.github/workflows/*`) from this skill — recommend in the MR instead.
+6. **Deterministic checks live in CI.** Run locally only what CI does not run. Edit CI files
+   (`.gitlab-ci.yml` and its local includes, `.github/workflows/*`) only when the ticket's scope
+   or the user asks for it; otherwise recommend the change in the MR. Never weaken or skip a
+   check to get a pipeline green. After a CI edit run `supply ci FILE…` on the changed files when
+   `supply` is installed, and list the CI change in the MR description.
 7. Never create milestones or components; create tickets only as Step 3b sub-tickets.
    Discover, don't hardcode. Use **literal ticket keys** in every write command (the hook
    verifies labels from the command text). Never read or echo token files.

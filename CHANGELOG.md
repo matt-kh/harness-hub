@@ -258,6 +258,13 @@ prints every one between your applied version and the new one.
 
 ### Changed
 
+- **work-ticket may edit CI files when that is the work** (#184). The skill banned every edit of
+  `.gitlab-ci.yml` and `.github/workflows/*`, so it could not work a ticket about CI. It now
+  edits them when the ticket's scope or the user asks for it, on GitLab and GitHub alike, never
+  weakens or skips a check to get a pipeline green, runs `supply ci` on the changed files when
+  `supply` is installed and lists the change in the MR/PR description. Any other CI change stays a
+  recommendation. No migration needed: no config key, default or guard decision changes.
+
 - **`skill-router` recommends `strategy`** (#150). `bundles/skill-router/bundle.toml` now lists
   `strategy` in `recommends`, matching rule `05-routing`, which suggests `/map-strategy` when a
   task's end is clear but its path is not (`strategy` already recommended `skill-router`). No
