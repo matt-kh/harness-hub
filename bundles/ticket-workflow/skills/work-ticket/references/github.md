@@ -215,7 +215,8 @@ ticket refs out of commit subjects; the `## Issue` mention carries the link). Su
   when `github.event.changes.base` is set gives it the full run. The stack's main PR then tests the
   integrated branch; `gh workflow run <file> --ref <sub branch>` runs a part on demand."
 - `ci.paths_filters` present: note which parts will skip which workflows.
-Never edit `.github/workflows/*` from this skill.
+These stay recommendations unless the ticket's scope or the user asks for the workflow change
+(SKILL.md non-negotiable 6, the same rule as for `.gitlab-ci.yml`).
 
 ## §6a Single delivery
 
