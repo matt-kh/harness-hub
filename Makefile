@@ -1,5 +1,5 @@
 # harness-hub developer loop. Every target delegates to bin/harness or tools/gate.
-.PHONY: all test lint lint-python lint-tools gate docs docs-generate render-check install release-check release-build
+.PHONY: all test lint lint-python lint-tools bump-lint-tools gate docs docs-generate render-check install release-check release-build
 
 HARNESS    ?= bin/harness
 CI_CONFIG  ?= tests/fixtures/harness.ci.toml
@@ -30,6 +30,11 @@ lint-tools:
 	@python3 -m venv $(LINT_VENV)
 	@$(LINT_VENV)/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes -r tools/lint/requirements.txt
 	@$(LINT_VENV)/bin/ruff --version && $(LINT_VENV)/bin/mypy --version
+
+# Bump ruff, mypy and zizmor (tools/lint/bump.sh: cooldown, bounds, lock on the 3.9 floor,
+# pre-commit pins); needs uv. The lint-tools-bump workflow runs the same script weekly.
+bump-lint-tools:
+	@tools/lint/bump.sh
 
 gate:
 	@tools/gate/private-ids.sh

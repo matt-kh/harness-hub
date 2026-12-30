@@ -87,14 +87,23 @@ pinned by hash in `tools/lint/requirements.txt`. CI's `lint` job, the pre-commit
   `make lint` skips it on older pythons; CI always runs it, with the online audits. A finding
   that is intended gets an inline `# zizmor: ignore[<rule>]` with the reason.
 - **mypy** checks the files listed in `mypy.ini` against python 3.9, with no baseline. The
-  pin stays below mypy 1.20, the first release that needs python 3.10 to run, because the
-  lock must resolve for the engine's 3.9 floor.
+  pin stays below mypy 1.20 (`tools/lint/bounds.txt`), the first release that needs python
+  3.10 to run, because the lock must resolve for the engine's 3.9 floor.
   `tests/unit/test_lint_tools.py` keeps the pre-commit versions equal to
-  `tools/lint/requirements.in`.
+  `tools/lint/requirements.in` and every pin below its bound.
 
-To bump a tool, edit `tools/lint/requirements.in`, regenerate `requirements.txt` with the
-command in its header, and update the two `additional_dependencies` in
-`.pre-commit-config.yaml`. Dependabot proposes the first two steps.
+Bumping a tool touches three files: the pin in `tools/lint/requirements.in`, the lock
+`requirements.txt` (compiled with the command in its header, for python 3.9), and the two
+`additional_dependencies` in `.pre-commit-config.yaml`. `make bump-lint-tools` (needs
+[uv](https://docs.astral.sh/uv/)) runs `tools/lint/bump.sh`, which does all three for the
+newest releases that are at least a week old and within `tools/lint/bounds.txt`. Dependabot
+does not handle these tools: it cannot keep the 3.9 floor in the lock. Instead the weekly
+`lint-tools-bump` workflow runs the same script. When something is due, it pushes the
+`lint-tools-bump` branch and opens or comments on the "Lint tool bump ready" issue, with a
+link that opens the PR. Open the PR from that link so CI runs as usual. Commit any follow-up
+(a lower ruff baseline, a mypy fix) to that branch; once it carries your commits the workflow
+never overwrites it. A pin never moves backwards, and a tool that drops python 3.9 stops the
+script with a message: add a bound for it to `tools/lint/bounds.txt`.
 
 Work against a throw-away home so nothing touches your real provider directories:
 

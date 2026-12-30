@@ -1,5 +1,7 @@
-# The engine is python stdlib only and vendors what it needs. Dependabot updates the Actions
-# and the dev-only Python lint tools; Actions are pinned by commit sha with the version as a comment.
+# The engine is python stdlib only and vendors what it needs. Dependabot updates the Actions,
+# pinned by commit sha with the version as a comment. The dev-only Python lint tools are not
+# here: Dependabot cannot keep their lock on the python 3.9 floor or update the pre-commit pins,
+# so .github/workflows/lint-tools-bump.yml bumps them weekly with tools/lint/bump.sh (#182).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -13,24 +15,5 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-    commit-message:
-      prefix: ci
-
-  # Dev-only Python lint tools (tools/lint/requirements.txt, compiled with hashes from
-  # requirements.in). Never part of an install path.
-  - package-ecosystem: pip
-    directory: /tools/lint
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    groups:
-      lint-tools:
-        patterns: ["*"]
-    ignore:
-      # mypy 1.20 requires python >= 3.10 and the lock must still resolve for the engine's
-      # 3.9 floor (tests/unit/test_lint_tools.py); lift this when the floor moves
-      - dependency-name: mypy
-        versions: [">=1.20"]
     commit-message:
       prefix: ci
